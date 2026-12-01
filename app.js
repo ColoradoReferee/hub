@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-01 (b: the National track on the
+// app.js · Colorado Referees Hub · 2026-12-01 (c: the National numbers stand
+// confirmed against the current Eligibility and Requirements document, so
+// the tracker hint stops hedging; b: the National track on the
 // upgrade tracker (40 centers, 25 ARs, figures to confirm) and the games
 // leaderboard list gated to staff, the referee's own rank line kept;
 // a: premium pay 2027: the
@@ -24,7 +26,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.01-b';
+  var VERSION = '2026.12.01-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
