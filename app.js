@@ -1,4 +1,7 @@
-// app.js · Colorado Referees Hub · 2026-12-01 (a: premium pay 2027: the
+// app.js · Colorado Referees Hub · 2026-12-01 (b: the National track on the
+// upgrade tracker (40 centers, 25 ARs, figures to confirm) and the games
+// leaderboard list gated to staff, the referee's own rank line kept;
+// a: premium pay 2027: the
 // current-year license gate on the application, fix-and-resubmit on a
 // returned one, the registered flag in the review queue, and the approved
 // list exported in Assignr's shape; f: a failed draft says why
@@ -21,7 +24,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.01-a';
+  var VERSION = '2026.12.01-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -868,6 +871,13 @@
     var ok = function (b) { return '<span class="pill' + (b ? ' ok' : '') + '" style="white-space:nowrap;flex-shrink:0">' + esc(b ? t('upDone') : t('upNot')) + '</span>'; };
     var row = function (label, state, detail) { return '<div class="rowline"><div><b>' + esc(label) + '</b>' + (detail ? '<div class="hint">' + detail + '</div>' : '') + '</div>' + ok(state) + '</div>'; };
     var centers = Number(d.centers_synced) + Number(d.centers_logged), ars = Number(d.ars_synced) + Number(d.ars_logged);
+    // Regional or National track: the same game counts against that
+    // pathway's minimums (163). Only adult amateur and professional games
+    // are in the counts either way.
+    var nat = UP.track === 'national' && d.national_centers_need;
+    var needC = nat ? Number(d.national_centers_need) : Number(d.centers_need);
+    var needA = nat ? Number(d.national_ars_need) : Number(d.ars_need);
+    var trackChips = d.national_centers_need ? '<div class="chips" style="padding:0 20px 4px">' + [['regional', t('upTrackRegional')], ['national', t('upTrackNational')]].map(function (x) { return '<button class="chip-btn small' + ((UP.track || 'regional') === x[0] ? ' on' : '') + '" data-uptrack="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' + (nat ? '<div class="pad hint" style="padding-top:0">' + esc(t('upNatHint')) + '</div>' : '') : '';
     var evs = d.evals || [], upEvs = evs.filter(function (e) { return (e.purpose || '').indexOf('upgrade') === 0; });
     var coachesOk = Number(d.eval_coaches) >= 3, avgOk = d.eval_avg != null && Number(d.eval_avg) >= 8, mixOk = Number(d.eval_adult) >= 2 && Number(d.eval_youth) >= 1;
     var nextOk = d.last_fail ? shiftDate(d.last_fail, 30) : null, waitOn = nextOk && nextOk > todayStr();
@@ -891,12 +901,12 @@
     body.innerHTML =
       '<div class="pad" style="padding-top:16px"><div class="lead">' + esc(t('upTrackerTitle')) + '</div><div class="disp" style="font-size:36px">' + esc(d.name || '') + '</div><div class="hint">' + esc(t('upSeason').replace('{y}', d.season)) + '</div></div>' +
       '<div class="pad hint" style="padding-top:8px">' + esc(t('upLead')) + ' <a href="' + (C.library || 'library.html') + '#career-upgrade" style="font-weight:700">' + esc(t('upGuide')) + '</a></div>' +
-      '<div class="disp h2">' + esc(t('upChecklist')) + '</div><div class="pad">' +
+      '<div class="disp h2">' + esc(t('upChecklist')) + '</div>' + trackChips + '<div class="pad">' +
         row(t('upAge'), d.age_ok) +
         row(t('upLicensed'), Number(d.licensed_prior_years) >= 2, esc(t('upLicensedDetail').replace('{n}', d.licensed_prior_years))) +
         row(t('upClearances'), d.clearances_ok, esc(t('upClearancesDetail'))) +
-        row(t('upCenters'), centers >= Number(d.centers_need), esc(t('upGamesDetail').replace('{n}', centers).replace('{need}', d.centers_need).replace('{s}', d.centers_synced).replace('{l}', d.centers_logged))) +
-        row(t('upArs'), ars >= Number(d.ars_need), esc(t('upGamesDetail').replace('{n}', ars).replace('{need}', d.ars_need).replace('{s}', d.ars_synced).replace('{l}', d.ars_logged))) +
+        row(t('upCenters'), centers >= needC, esc(t('upGamesDetail').replace('{n}', centers).replace('{need}', needC).replace('{s}', d.centers_synced).replace('{l}', d.centers_logged))) +
+        row(t('upArs'), ars >= needA, esc(t('upGamesDetail').replace('{n}', ars).replace('{need}', needA).replace('{s}', d.ars_synced).replace('{l}', d.ars_logged))) +
         row(t('upFitness'), !!d.fitness, d.fitness ? esc(dayLong(d.fitness.date) + (d.fitness.standard ? ', ' + d.fitness.standard : '')) : esc(t('upFitnessDetail'))) +
         row(t('upEvals'), coachesOk && avgOk && mixOk && !waitOn, evalDetail) +
       '</div>' +
@@ -906,6 +916,7 @@
       ceuBlock(ceuRows, UP.ceuAdd);
     wireCeu(body, pid || (S.me && S.me.person_id), UP, function () { renderUpgrade(pid); });
     body.querySelectorAll('[data-uprole]').forEach(function (c) { c.onclick = function () { UP.role = c.getAttribute('data-uprole'); renderUpgradeFromData(pid); }; });
+    body.querySelectorAll('[data-uptrack]').forEach(function (c) { c.onclick = function () { UP.track = c.getAttribute('data-uptrack'); renderUpgradeFromData(pid); }; });
     var ex = $('upExport'); if (ex) ex.onclick = async function () {
       ex.disabled = true; busy(true);
       try { var n = await exportGameLog(d); busy(false); ex.disabled = false; say('upExpMsg', t('upExportDone').replace('{r}', n.refs).replace('{a}', n.ars), 'ok'); }
@@ -1147,10 +1158,13 @@
     var curY = new Date().getFullYear(), years = [];
     for (var yy = curY; yy >= 2024; yy--) years.push(yy);
     var y = WRAP.pick || wrapYear() || (curY - 1);
+    // The full leaderboard list is staff work (referee of the year); every
+    // referee keeps their own rank line. 163 gates the data the same way.
+    var boardOk = iCan('people') || iCan('state_view') || iCan('command_center');
     if (WRAP.year !== y || !WRAP.me) {
       WRAP.year = y;
-      var r = await Promise.all([sb.rpc('my_season', { p_year: y }), sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })]);
-      WRAP.me = r[0].data || {}; WRAP.board = r[1].data || [];
+      var r = await Promise.all([sb.rpc('my_season', { p_year: y })].concat(boardOk ? [sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })] : []));
+      WRAP.me = r[0].data || {}; WRAP.board = boardOk && r[1] ? (r[1].data || []) : [];
     }
     var m = WRAP.me, stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var mine = '<div class="stats">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
@@ -1161,9 +1175,9 @@
       (WRAP.board.length ? '<table class="dt" style="margin:8px 20px 0;width:calc(100% - 40px)"><thead><tr><th class="n">#</th><th>' + esc(t('fitName')) + '</th><th class="n">' + esc(t('wrapGames')) + '</th><th class="n">' + esc(t('refCenter')) + '</th></tr></thead><tbody>' + WRAP.board.map(function (r, i) { return '<tr' + (r.is_me ? ' class="mine"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="n">' + esc(String(r.games)) + '</td><td class="n">' + esc(String(r.as_center)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pad hint">' + esc(t('wrapNobody')) + '</div>') +
       '<div class="pad hint" style="padding-top:8px">' + esc(t('wrapBoardHint')) + '</div>';
     var chips = '<div class="pad" style="padding-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + years.map(function (yy2) { return '<button class="btn small ' + (yy2 === y ? 'primary' : 'outline') + '" data-wy="' + yy2 + '" style="flex-grow:0;min-height:36px;font-size:' + (yy2 === y ? '18px' : '14px') + '">' + yy2 + '</button>'; }).join('') + '</div>';
-    el.innerHTML = fold('wrap', t('wrapTitle').replace('{y}', y), m.games || '', chips + mine + fold('wrapboard', t('wrapBoard').replace('{y}', y), WRAP.board.length || '', board, false), true);
+    el.innerHTML = fold('wrap', t('wrapTitle').replace('{y}', y), m.games || '', chips + mine + (boardOk ? fold('wrapboard', t('wrapBoard').replace('{y}', y), WRAP.board.length || '', board, false) : ''), true);
     var go = async function () { WRAP.club = $('wrapClub').value.trim(); WRAP.open = true; busy(true); var r = await sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 }); busy(false); WRAP.board = r.data || []; renderWrap(); };
-    $('wrapGo').onclick = go; $('wrapClub').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    var wg = $('wrapGo'); if (wg) { wg.onclick = go; $('wrapClub').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }
     el.querySelectorAll('[data-wy]').forEach(function (b) { b.onclick = function () { WRAP.pick = parseInt(b.getAttribute('data-wy'), 10); WRAP.me = null; WRAP.open = true; renderWrap(); }; });
   }
   function ago(ts) { var m = Math.round((Date.now() - Date.parse(ts)) / 60000); if (m < 2) return t('agoNow'); if (m < 60) return t('agoMin').replace('{n}', m); var h = Math.round(m / 60); if (h < 36) return t('agoHour').replace('{n}', h); return t('agoDay').replace('{n}', Math.round(h / 24)); }
