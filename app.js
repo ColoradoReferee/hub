@@ -1,4 +1,7 @@
-// app.js · Colorado Referees Hub · 2026-11-27 (f: a failed draft says why
+// app.js · Colorado Referees Hub · 2026-12-01 (a: premium pay 2027: the
+// current-year license gate on the application, fix-and-resubmit on a
+// returned one, the registered flag in the review queue, and the approved
+// list exported in Assignr's shape; f: a failed draft says why
 // (the Edge Function's own message, never a bare non-2xx) and a fresh
 // draft names the model that wrote it; e: Start an evaluation
 // button on Coaching, payment pills on My evaluations rows, the RefEval
@@ -18,7 +21,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.11.27-f';
+  var VERSION = '2026.12.01-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2368,23 +2371,30 @@
 
   // ── Premium pay (Tiers 1 to 3; grassroots only; Director of Referee
   //    Operations FAQ, October 2026 R2) ─────────────────────────────
-  var PREM = { tier: 0, edu: '', dg: '' };
+  var PREM = { tier: 0, edu: '', dg: '', editing: false };
   function premiumHtml() {
     var p = S.prem;
     if (!p || !p.check || p.check.advanced) return '';
-    var c = p.check, a = p.app && p.app.status !== 'withdrawn' ? p.app : null;
+    // PREM.editing reopens a returned application in the form, prefilled.
+    var c = p.check, a = p.app && p.app.status !== 'withdrawn' && !PREM.editing ? p.app : null;
     var inner;
     if (a) {
       inner = '<div><span class="pill' + (a.status === 'approved' ? ' ok' : a.status === 'denied' ? ' bad' : '') + '">' + esc(t('premTier').replace('{n}', a.status === 'approved' && a.tier_approved ? a.tier_approved : a.tier)) + ' · ' + esc(t('premSt.' + a.status)) + '</span></div>' +
         (a.note ? '<div class="hint" style="padding-top:6px">' + esc(a.note) + '</div>' : '') +
         ((a.education || []).length ? '<div class="hint" style="padding-top:6px">' + a.education.map(function (e) { return '• ' + esc(e.text || ''); }).join('<br>') + '</div>' : '') +
-        (a.status === 'submitted' ? '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" id="premWd">' + esc(t('premWithdraw')) + '</button></div>' : '');
+        (a.status === 'submitted' ? '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" id="premWd">' + esc(t('premWithdraw')) + '</button></div>' :
+         a.status === 'denied' ? '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" id="premReopen">' + esc(t('premResume')) + '</button></div>' : '');
     } else if (c.drl) {
       inner = '<div class="hint">' + esc(t('premDrlNo')) + '</div>';
     } else {
       var okRow = function (b, txt) { return '<div class="hint">' + (b ? '✓ ' : '✗ ') + esc(txt) + '</div>'; };
-      var eligible = (c.seasons || 0) >= 2 && (c.centers || 0) >= 10;
-      inner = okRow((c.seasons || 0) >= 2, t('premReqCert')) + okRow((c.centers || 0) >= 10, t('premReqCenters').replace('{n}', c.centers || 0)) + okRow(!!c.fitness_date, t('premReqFit')) +
+      // The registered flag arrives with 162; until the database sends it,
+      // the row stays off and the gate stays open, so the page and the
+      // migration can go live in either order.
+      var regKnown = ('registered' in c);
+      var eligible = (c.seasons || 0) >= 2 && (c.centers || 0) >= 10 && (!regKnown || !!c.registered);
+      inner = (regKnown ? okRow(!!c.registered, t('premReqReg').replace('{y}', p.season || '')) : '') + okRow((c.seasons || 0) >= 2, t('premReqCert')) + okRow((c.centers || 0) >= 10, t('premReqCenters').replace('{n}', c.centers || 0)) + okRow(!!c.fitness_date, t('premReqFit')) +
+        (!regKnown || c.registered ? '' : '<div class="hint" style="padding-top:6px">' + esc(t('premNotReg').replace(/\{y\}/g, p.season || '')) + '</div>') +
         '<div class="hint" style="padding-top:6px">' + esc(t('premPick')) + '</div><div class="chips">' + [1, 2, 3].map(function (n) { return '<button class="chip-btn small' + (PREM.tier === n ? ' on' : '') + '" data-prem-tier="' + n + '">' + esc(t('premTier').replace('{n}', n)) + ' · $' + (n === 1 ? '5' : n === 2 ? '7.50' : '10') + '</button>'; }).join('') + '</div>' +
         (PREM.tier ? '<label class="hint" for="premEdu" style="display:block;padding-top:8px">' + esc(t('premEduLabel')) + '</label><textarea id="premEdu" style="min-height:80px">' + esc(PREM.edu || '') + '</textarea>' +
           (PREM.tier >= 2 ? '<label class="hint" for="premDgIn" style="display:block;padding-top:8px">' + esc(t('premDgLabel')) + '</label><input id="premDgIn" value="' + esc(PREM.dg || '') + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' : '') +
@@ -2416,9 +2426,18 @@
       if (!PREM.edu) { say('premMsg', t('premNeedEdu'), 'bad'); return; }
       go.disabled = true;
       var rows = PREM.edu.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) { return { text: l }; });
-      var r = await sb.from('premium_apps').insert({ org_id: S.me.org_id, person_id: S.me.person_id, season: S.prem.season, tier: PREM.tier, education: rows, dg_note: PREM.tier >= 2 && PREM.dg ? PREM.dg : null });
+      // Upsert, not insert: a withdrawn or returned application lives on the
+      // same unique row per referee and season, so resubmitting writes over
+      // it, clears the old decision, and rearms the decision email (162).
+      var r = await sb.from('premium_apps').upsert({ org_id: S.me.org_id, person_id: S.me.person_id, season: S.prem.season, tier: PREM.tier, education: rows, dg_note: PREM.tier >= 2 && PREM.dg ? PREM.dg : null, status: 'submitted', note: null, tier_approved: null, reviewed_by: null, reviewed_at: null, emailed_at: null, submitted_at: new Date().toISOString() }, { onConflict: 'org_id,person_id,season' });
       if (r.error) { go.disabled = false; say('premMsg', r.error.message, 'bad'); return; }
-      var m = await sb.rpc('premium_mine'); S.prem = m.data || S.prem; PREM.tier = 0; PREM.edu = ''; PREM.dg = '';
+      var m = await sb.rpc('premium_mine'); S.prem = m.data || S.prem; PREM.tier = 0; PREM.edu = ''; PREM.dg = ''; PREM.editing = false;
+      $('premiumLine').innerHTML = premiumHtml(); wirePremium($('premiumLine'));
+    };
+    var ro = $('premReopen'); if (ro) ro.onclick = function () {
+      var a2 = S.prem && S.prem.app;
+      if (a2) { PREM.tier = a2.tier || 0; PREM.edu = (a2.education || []).map(function (e) { return e.text || ''; }).join('\n'); PREM.dg = a2.dg_note || ''; }
+      PREM.editing = true;
       $('premiumLine').innerHTML = premiumHtml(); wirePremium($('premiumLine'));
     };
     var wd = $('premWd'); if (wd) wd.onclick = async function () {
@@ -3814,8 +3833,11 @@
          fb.map(function (x) { return '<div class="card" style="gap:6px' + (x.done_at ? ';opacity:.55' : '') + '"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(x.name || '') + '</b><span class="hint">' + esc(dayShort(String(x.created_at).slice(0, 10))) + ', ' + esc(x.screen || '') + '</span></div><div>' + esc(x.body || '') + '</div>' + (x.done_at ? '<div class="hint">' + esc(t('fbDoneBy').replace('{by}', x.done_by || '')) + '</div>' : '<div class="actions" style="padding:0"><button class="btn outline small" data-fbdone="' + x.id + '">' + esc(t('fbDone')) + '</button></div>') + '</div>'; }).join(''));
     } else if (OPS.tab === 'premium') {
       var pq = OPS.prem;
-      var chk = function (c) { if (!c) return ''; return esc(t('premCenters').replace('{n}', c.centers || 0)) + (c.drl ? ' · DRL' : '') + (c.advanced ? ' · ' + esc(t('premAdvanced')) : '') + (c.fitness_date ? ' · ' + esc(t('premFitPass')) + ' ' + esc(dayShort(c.fitness_date)) : '') + ' · ' + esc(t('premEvals').replace('{n}', c.evals || 0)); };
-      body = '<div class="pad lead" style="padding-top:12px">' + esc(t('premQueueLead')) + '</div><div class="pad">' +
+      var chk = function (c) { if (!c) return ''; return (('registered' in c) ? (c.registered ? '✓ ' : '✗ ') + esc(t('premRegShort')) + ' · ' : '') + esc(t('premCenters').replace('{n}', c.centers || 0)) + (c.drl ? ' · DRL' : '') + (c.advanced ? ' · ' + esc(t('premAdvanced')) : '') + (c.fitness_date ? ' · ' + esc(t('premFitPass')) + ' ' + esc(dayShort(c.fitness_date)) : '') + ' · ' + esc(t('premEvals').replace('{n}', c.evals || 0)); };
+      var approvedN = (pq || []).filter(function (a) { return a.status === 'approved'; }).length;
+      body = '<div class="pad lead" style="padding-top:12px">' + esc(t('premQueueLead')) + '</div>' +
+        (approvedN ? '<div class="pad no-print" style="padding-top:0"><button class="btn outline small" id="premCsv">' + esc(t('premExport').replace('{n}', approvedN)) + '</button></div>' : '') +
+        '<div class="pad">' +
         (pq == null ? '<div class="hint">' + esc(t('loadingReview')) + '</div>' :
          !pq.length ? '<div class="hint">' + esc(t('noneHere')) + '</div>' :
          pq.map(function (a) {
@@ -3869,16 +3891,33 @@
       OPS.mx = null; loadMatrix();
     }; });
     $('opsBody').querySelectorAll('[data-fbdone]').forEach(function (b) { b.onclick = async function () { b.disabled = true; var r = await sb.from('feedback').update({ done_at: new Date().toISOString(), done_by: S.me.first_name + ' ' + S.me.last_name }).eq('id', parseInt(b.getAttribute('data-fbdone'), 10)); if (r.error) { b.disabled = false; return; } OPS.fb = null; sb.from('feedback').select('id,name,screen,body,created_at,done_at,done_by').order('created_at', { ascending: false }).limit(60).then(function (r2) { OPS.fb = r2.data || []; renderOps(); }); }; });
+    // The approved list in Assignr's working shape: one row per referee with
+    // the tier that was approved, for the premium pay group work before March 1.
+    var pcsv = $('premCsv'); if (pcsv) pcsv.onclick = function () {
+      var rows = (OPS.prem || []).filter(function (a) { return a.status === 'approved'; });
+      rows.sort(function (x, y) { return (y.tier_approved || y.tier || 0) - (x.tier_approved || x.tier || 0) || String(x.name || '').localeCompare(String(y.name || '')); });
+      var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      var csv = 'Tier,Premium per match,Name,Email,USSF ID\n' + rows.map(function (a) {
+        var tn = a.tier_approved || a.tier || '';
+        return [tn, tn === 1 ? '$5.00' : tn === 2 ? '$7.50' : tn === 3 ? '$10.00' : '', a.name || '', a.email || '', a.ussf_id || ''].map(q).join(',');
+      }).join('\n') + '\n';
+      var season = (rows[0] && rows[0].season) || '';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+      aEl.download = 'premium-pay-' + (season || 'approved') + '-assignr.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 2000);
+    };
     $('opsBody').querySelectorAll('[data-prem-ok]').forEach(function (b) { b.onclick = async function () {
       b.disabled = true;
-      var r = await sb.from('premium_apps').update({ status: 'approved', tier_approved: parseInt(b.getAttribute('data-tier'), 10), reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString() }).eq('id', parseInt(b.getAttribute('data-prem-ok'), 10));
+      var r = await sb.from('premium_apps').update({ status: 'approved', tier_approved: parseInt(b.getAttribute('data-tier'), 10), reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), emailed_at: null }).eq('id', parseInt(b.getAttribute('data-prem-ok'), 10));
       if (r.error) { b.disabled = false; window.alert(r.error.message); return; }
       var q = await sb.rpc('premium_queue'); OPS.prem = q.data || []; renderOps();
     }; });
     $('opsBody').querySelectorAll('[data-prem-no]').forEach(function (b) { b.onclick = async function () {
       var why = window.prompt(t('premDenyWhy')); if (why === null) return;
       b.disabled = true;
-      var r = await sb.from('premium_apps').update({ status: 'denied', note: why.trim() || null, reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString() }).eq('id', parseInt(b.getAttribute('data-prem-no'), 10));
+      var r = await sb.from('premium_apps').update({ status: 'denied', note: why.trim() || null, reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), emailed_at: null }).eq('id', parseInt(b.getAttribute('data-prem-no'), 10));
       if (r.error) { b.disabled = false; window.alert(r.error.message); return; }
       var q = await sb.rpc('premium_queue'); OPS.prem = q.data || []; renderOps();
     }; });

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- library.html v2026.11.27-a · 2026-11-24 · Colorado Referees Library -->
+<!-- library.html v2026.12.01-a · 2026-12-01 · Colorado Referees Library -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -493,7 +493,7 @@ a{color:inherit;text-decoration:none;}
       <img src="assets/co-referee-program.png" alt="Colorado Soccer Referee Program">
     </div>
     <div class="footer-text">
-      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.11.27-a<br>
+      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.01-a<br>
       <a href="https://coloradosoccer.org" class="footer-link">ColoradoSoccer.org</a> &middot;
       <span data-l="questions">Questions:</span> <a href="mailto:refeducation@coloradoreferees.com" class="footer-link">refeducation@coloradoreferees.com</a> &middot; 303.888.6863
     </div>
@@ -1930,7 +1930,7 @@ var MODULES = [
     keywords:"premium pay tier 1 2 3 extra per match grassroots education D&G evaluation fitness test $5 $7.50 $10 apply application deadline february march DRL digital bridge",
     build: function() {
       var tiers = [
-        ["Tier 1","$5 per match","5 hours of continuing education during the cycle"],
+        ["Tier 1","$5 per match","At least 5 hours of continuing education beyond the hours required for recertification"],
         ["Tier 2","$7.50 per match","Tier 1, plus a D&G evaluation"],
         ["Tier 3","$10 per match","Tier 2, plus the fitness test"]
       ];
@@ -1946,6 +1946,7 @@ var MODULES = [
         dt("<strong>Which games pay it?</strong> Colorado Advanced League and MRL games, plus tournaments that opt in. FRL, in-house, recreational, and interbranch leagues do not participate. Check with your tournament assignor whether an event uses the premium pay scale.") +
         dt("<strong>Is the fitness test required to referee?</strong> No. It is only required for Tier 3. Referees who skip it can still earn Tier 1 or Tier 2, or standard game fees.")) +
       ds("Who is eligible",
+        chk("Already certified for the 2027 registration year, in the U.S. Soccer Learning Center, before applying") +
         chk("Grassroots referees certified for at least one year") +
         chk("At least 10 competitive games worked as center referee") +
         bul("<strong>Regional and above</strong> are not part of this program; they receive separate advanced-grade premiums ($20 Regional, $30 National or Pro, $40 International)") +
@@ -3362,7 +3363,7 @@ var ES = {
     keywords: "pago premium nivel 1 2 3 extra por partido grassroots educación evaluación D&G prueba física $5 $7.50 $10 aplicar solicitud fecha límite febrero marzo DRL puente digital",
     build: function() {
       var tiers = [
-        ["Nivel 1","$5 por partido","5 horas de educación continua durante el ciclo"],
+        ["Nivel 1","$5 por partido","Al menos 5 horas de educación continua además de las horas requeridas para la recertificación"],
         ["Nivel 2","$7.50 por partido","Nivel 1, más una evaluación D&G"],
         ["Nivel 3","$10 por partido","Nivel 2, más la prueba física"]
       ];
@@ -3378,6 +3379,7 @@ var ES = {
         dt("<strong>¿Qué partidos lo pagan?</strong> Los partidos de la Colorado Advanced League y de MRL, más los torneos que decidan participar. FRL, las ligas internas, recreativas e interbranch no participan. Pregunta al asignador de tu torneo si el evento usa la escala de pago premium.") +
         dt("<strong>¿La prueba física es obligatoria para arbitrar?</strong> No. Solo se requiere para el Nivel 3. Quien no la tome puede ganar el premium de Nivel 1 o 2, o las tarifas estándar.")) +
       ds("Quién es elegible",
+        chk("Ya certificado para el año de registro 2027, en el U.S. Soccer Learning Center, antes de aplicar") +
         chk("Árbitros grassroots con al menos un año de certificación") +
         chk("Al menos 10 partidos competitivos trabajados como árbitro central") +
         bul("<strong>Regional y superiores</strong> no forman parte de este programa; reciben premiums de grado avanzado por separado ($20 Regional, $30 Nacional o Pro, $40 Internacional)") +
