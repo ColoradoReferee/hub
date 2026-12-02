@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-01 (c: the National numbers stand
+// app.js · Colorado Referees Hub · 2026-12-02 (a: DSC decoded, the diagonal
+// system of control: the National track counts only full-crew games, its
+// own synced and logged numbers from 166; 2026-12-01 c: the National numbers stand
 // confirmed against the current Eligibility and Requirements document, so
 // the tracker hint stops hedging; b: the National track on the
 // upgrade tracker (40 centers, 25 ARs, figures to confirm) and the games
@@ -26,7 +28,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.01-c';
+  var VERSION = '2026.12.02-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -872,11 +874,16 @@
     var mine = !pid || pid === S.me.person_id, canEdit = mine || iCan('review');
     var ok = function (b) { return '<span class="pill' + (b ? ' ok' : '') + '" style="white-space:nowrap;flex-shrink:0">' + esc(b ? t('upDone') : t('upNot')) + '</span>'; };
     var row = function (label, state, detail) { return '<div class="rowline"><div><b>' + esc(label) + '</b>' + (detail ? '<div class="hint">' + detail + '</div>' : '') + '</div>' + ok(state) + '</div>'; };
-    var centers = Number(d.centers_synced) + Number(d.centers_logged), ars = Number(d.ars_synced) + Number(d.ars_logged);
-    // Regional or National track: the same game counts against that
-    // pathway's minimums (163). Only adult amateur and professional games
-    // are in the counts either way.
+    // Regional or National track (163, 166). Only adult amateur and
+    // professional games count either way; the National count also
+    // requires the full crew, the diagonal system of control, so it uses
+    // its own synced and logged numbers when the database sends them.
     var nat = UP.track === 'national' && d.national_centers_need;
+    var dscKnown = nat && ('national_centers_synced' in d);
+    var centers = dscKnown ? Number(d.national_centers_synced) + Number(d.national_centers_logged)
+                           : Number(d.centers_synced) + Number(d.centers_logged);
+    var ars = dscKnown ? Number(d.national_ars_synced) + Number(d.national_ars_logged)
+                       : Number(d.ars_synced) + Number(d.ars_logged);
     var needC = nat ? Number(d.national_centers_need) : Number(d.centers_need);
     var needA = nat ? Number(d.national_ars_need) : Number(d.ars_need);
     var trackChips = d.national_centers_need ? '<div class="chips" style="padding:0 20px 4px">' + [['regional', t('upTrackRegional')], ['national', t('upTrackNational')]].map(function (x) { return '<button class="chip-btn small' + ((UP.track || 'regional') === x[0] ? ' on' : '') + '" data-uptrack="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' + (nat ? '<div class="pad hint" style="padding-top:0">' + esc(t('upNatHint')) + '</div>' : '') : '';
@@ -907,8 +914,8 @@
         row(t('upAge'), d.age_ok) +
         row(t('upLicensed'), Number(d.licensed_prior_years) >= 2, esc(t('upLicensedDetail').replace('{n}', d.licensed_prior_years))) +
         row(t('upClearances'), d.clearances_ok, esc(t('upClearancesDetail'))) +
-        row(t('upCenters'), centers >= needC, esc(t('upGamesDetail').replace('{n}', centers).replace('{need}', needC).replace('{s}', d.centers_synced).replace('{l}', d.centers_logged))) +
-        row(t('upArs'), ars >= needA, esc(t('upGamesDetail').replace('{n}', ars).replace('{need}', needA).replace('{s}', d.ars_synced).replace('{l}', d.ars_logged))) +
+        row(t('upCenters'), centers >= needC, esc(t('upGamesDetail').replace('{n}', centers).replace('{need}', needC).replace('{s}', dscKnown ? d.national_centers_synced : d.centers_synced).replace('{l}', dscKnown ? d.national_centers_logged : d.centers_logged))) +
+        row(t('upArs'), ars >= needA, esc(t('upGamesDetail').replace('{n}', ars).replace('{need}', needA).replace('{s}', dscKnown ? d.national_ars_synced : d.ars_synced).replace('{l}', dscKnown ? d.national_ars_logged : d.ars_logged))) +
         row(t('upFitness'), !!d.fitness, d.fitness ? esc(dayLong(d.fitness.date) + (d.fitness.standard ? ', ' + d.fitness.standard : '')) : esc(t('upFitnessDetail'))) +
         row(t('upEvals'), coachesOk && avgOk && mixOk && !waitOn, evalDetail) +
       '</div>' +

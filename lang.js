@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-01
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-02
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -1039,7 +1039,7 @@ window.LANG = {
     upTrackerTitle: 'Upgrade tracker',
     upTrackRegional: 'Regional',
     upTrackNational: 'National',
-    upNatHint: 'National pathway: 40 adult amateur centers and 25 adult AR games, career-long, per the current Eligibility and Requirements document; only adult amateur and professional games count, and formal evaluations come from National Referee Coaches.',
+    upNatHint: 'National pathway: 40 adult amateur centers and 25 adult AR games, career-long, per the current Eligibility and Requirements document; only adult amateur and professional games refereed with a full crew (the diagonal system of control) count, and formal evaluations come from National Referee Coaches. Logged games count here once their crew line is filled in.',
     upSeason: 'Registration year {y} (July to June)',
     upLead: 'Everything US Soccer and Colorado ask for, in one place. Games the Hub already knows about count on their own; add the rest to the log.',
     upChecklist: 'Requirements',
@@ -2428,7 +2428,7 @@ window.LANG = {
     upTrackerTitle: 'Seguimiento de ascenso',
     upTrackRegional: 'Regional',
     upTrackNational: 'Nacional',
-    upNatHint: 'Vía Nacional: 40 partidos como central y 25 como asistente en fútbol adulto amateur, de por vida, según el documento vigente de Elegibilidad y Requisitos; solo cuentan partidos adultos amateur y profesionales, y las evaluaciones formales vienen de National Referee Coaches.',
+    upNatHint: 'Vía Nacional: 40 partidos como central y 25 como asistente en fútbol adulto amateur, de por vida, según el documento vigente de Elegibilidad y Requisitos; solo cuentan partidos adultos amateur y profesionales arbitrados con terna completa (el sistema diagonal de control), y las evaluaciones formales vienen de National Referee Coaches. Los partidos registrados cuentan aquí cuando su línea de terna está llena.',
     upSeason: 'Año de registro {y} (julio a junio)',
     upLead: 'Todo lo que piden US Soccer y Colorado, en un solo lugar. Los partidos que el Hub ya conoce cuentan solos; agrega el resto al registro.',
     upChecklist: 'Requisitos',
