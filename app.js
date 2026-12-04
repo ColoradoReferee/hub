@@ -1,4 +1,12 @@
-// app.js · Colorado Referees Hub · 2026-12-02 (a: DSC decoded, the diagonal
+// app.js · Colorado Referees Hub · 2026-12-04 (a: every certification on the
+// person card, current or expired with dates and the import date, from 177;
+// complete evaluations with no report fold open on the Development center
+// and join its badge (178); the payroll sheet totals hours by payer (the
+// event each report was filed under, else its venue) and downloads a CSV;
+// premium pay by role, the
+// Premium tab lists Referee Mentors T1, Mentor + T2 and Referee Coaches T3
+// from 176 beside the queue, and the Assignr export merges both, higher tier
+// wins; 2026-12-02 a: DSC decoded, the diagonal
 // system of control: the National track counts only full-crew games, its
 // own synced and logged numbers from 166; 2026-12-01 c: the National numbers stand
 // confirmed against the current Eligibility and Requirements document, so
@@ -28,7 +36,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.02-a';
+  var VERSION = '2026.12.04-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2507,8 +2515,8 @@
   // evaluations, submitted premium applications, unmatched spellings.
   // One RPC (125), counts gated server side by the caller's unlocks.
   var PILLS = { at: 0, d: {} };
-  function pillBadge(k) {
-    var n = Number(PILLS.d && PILLS.d[k] || 0);
+  function pillBadge(k, k2) {
+    var n = Number(PILLS.d && PILLS.d[k] || 0) + (k2 ? Number(PILLS.d && PILLS.d[k2] || 0) : 0);
     return n > 0 ? ' <span class="pillbadge">' + (n > 99 ? '99+' : n) + '</span>' : '';
   }
   async function loadPills() {
@@ -2615,7 +2623,7 @@
       $('findRefGo').onclick = runFindRef;
     }
     $('reviewEntry').innerHTML = iCan('review') ? '<a class="rowbtn" href="#review" style="margin-top:8px"><span><span class="t">' + esc(t('reviewEntry')) + '</span>' + pillBadge('review') + '<br><span class="s">' + esc(t('reviewEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
-    $('centerEntry').innerHTML = iCan('review') ? '<a class="rowbtn" href="#center" style="margin-top:8px"><span><span class="t">' + esc(t('centerEntry')) + '</span>' + pillBadge('evals') + '<br><span class="s">' + esc(t('centerEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    $('centerEntry').innerHTML = iCan('review') ? '<a class="rowbtn" href="#center" style="margin-top:8px"><span><span class="t">' + esc(t('centerEntry')) + '</span>' + pillBadge('evals', 'undrafted') + '<br><span class="s">' + esc(t('centerEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('stateEntry').innerHTML = iCan('state_view') ? '<a class="rowbtn" href="#state" style="margin-top:8px"><span><span class="t">' + esc(t('stateEntry')) + '</span><br><span class="s">' + esc(t('stateEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('opsEntry').innerHTML = iCan('command_center') ? '<a class="rowbtn" href="#ops" style="margin-top:8px"><span><span class="t">' + esc(t('opsEntry')) + '</span>' + pillBadge('premium') + '<br><span class="s">' + esc(t('opsEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('asgEntry').innerHTML = iCan('assigning') ? '<a class="rowbtn" href="#assign" style="margin-top:8px"><span><span class="t">' + esc(t('asgEntryT')) + '</span><br><span class="s">' + esc(t('asgEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
@@ -3305,6 +3313,9 @@
     CC.evalAvail = {};
     if (days.length) { var av2 = await sb.from('coach_availability').select('person_id,date,block').in('date', days); (av2.data || []).forEach(function (x) { (CC.evalAvail[x.date] = CC.evalAvail[x.date] || {})[String(x.person_id)] = ((CC.evalAvail[x.date] || {})[String(x.person_id)] || '') + x.block; }); }
     try { var tr = await sb.from('evaluations').select('id,ref_name,coach_name,game_date,report_at').eq('report_status', 'submitted').order('report_at'); CC.toReview = tr.data || []; } catch (e) { CC.toReview = []; }
+    // The safety net for a coach who closes the tab mid-drafting: complete
+    // evaluations from the last 45 days that never got a report.
+    try { var ud = await sb.from('evaluations').select('id,ref_name,coach_name,game_date').eq('status', 'complete').is('report_at', null).gte('game_date', new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10)).order('game_date'); CC.undrafted = ud.data || []; } catch (e) { CC.undrafted = []; }
   }
   async function loadEvals() { return load(loadEvals_()); }
   async function loadCo90_() { var r = await sb.rpc('co90_overview'); CC.co90 = r.data || []; }
@@ -3397,6 +3408,7 @@
       };
       body = '<div class="pad lead" style="padding-top:12px">' + esc(t('evalsLead')) + '</div><div class="disp h2">' + esc(t('evalsOpen')) + ' ' + open.length + '</div>' + (open.length ? open.map(card).join('') : '<div class="card"><div class="hint">' + esc(t('evalsNoneOpen')) + '</div></div>') +
         '<div class="disp h2">' + esc(t('evalsAssigned')) + ' ' + assigned.length + '</div>' + (assigned.length ? assigned.map(card).join('') : '<div class="card"><div class="hint">' + esc(t('evalsNoneAsg')) + '</div></div>') +
+        ((CC.undrafted || []).length ? fold('ev-undrafted', t('evalsUndrafted'), CC.undrafted.length, '<div class="pad hint">' + esc(t('evalsUndraftedHint')) + '</div><div class="list">' + CC.undrafted.map(function (e) { return '<a class="item" href="#eval/' + e.id + '"><div><b>' + esc(e.ref_name || '') + '</b><br><span class="hint">' + esc(t('evalCoach')) + ' ' + esc(e.coach_name || '') + (e.game_date ? ', ' + esc(dayLong(e.game_date)) : '') + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; }).join('') + '</div>', true) : '') +
         ((CC.toReview || []).length ? '<div class="disp h2">' + esc(t('evalsToReview')) + ' ' + CC.toReview.length + '</div><div class="list">' + CC.toReview.map(function (e) { return '<a class="item" href="#eval/' + e.id + '"><div><b>' + esc(e.ref_name || '') + '</b><br><span class="hint">' + esc(t('evalCoach')) + ' ' + esc(e.coach_name || '') + (e.game_date ? ', ' + esc(dayLong(e.game_date)) : '') + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; }).join('') + '</div>' : '') +
         ((CC.cands || []).length ? '<div class="disp h2">' + esc(t('evalCandidates').replace('{y}', new Date().getFullYear())) + '</div><div class="pad hint" style="padding-top:0">' + esc(t('evalCandidatesHint')) + '</div><div class="pad" style="padding-top:6px"><table class="dt" style="width:100%"><thead><tr><th>' + esc(t('fitName')) + '</th><th>' + esc(t('evalPurposeCol')) + '</th><th class="n">' + esc(t('evalDoneCol')) + '</th><th class="n">' + esc(t('evalOpenCol')) + '</th></tr></thead><tbody>' + CC.cands.map(function (c) { var full = Number(c.done) >= Number(c.need); return '<tr class="' + (full ? 'passed' : '') + '"><td>' + refLink(c.name || '') + '</td><td>' + (c.person_id ? '<a class="refname" href="#upgrade/' + esc(c.person_id) + '">' + esc(t('evalPurpose.' + c.purpose) || c.purpose) + '</a>' : esc(t('evalPurpose.' + c.purpose) || c.purpose)) + '</td><td class="n"><b>' + esc(String(c.done)) + ' / ' + esc(String(c.need)) + '</b></td><td class="n">' + esc(String(c.requested)) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
     } else if (CC.tab === 'co90') {
@@ -3706,6 +3718,20 @@
     (OPS.checkins || []).forEach(function (c) { if (c.ref_name && !here[c.ref_name]) all[c.ref_name] = 1; });
     return Object.keys(here).sort().concat(Object.keys(all).filter(function (n) { return !here[n]; }).sort());
   }
+  // One row per person for the Assignr premium group: approved applications
+  // plus certified role qualifiers (176), the higher tier winning for anyone
+  // on both, Tier 3 first then by name.
+  function premExportRows() {
+    var by = {};
+    (OPS.prem || []).filter(function (a) { return a.status === 'approved'; }).forEach(function (a) {
+      by[a.person_id] = { tier: a.tier_approved || a.tier || 0, name: a.name, email: a.email, ussf_id: a.ussf_id, season: a.season, basis: 'Application' };
+    });
+    (OPS.premRole || []).filter(function (x) { return x.registered; }).forEach(function (x) {
+      var cur = by[x.person_id];
+      if (!cur || x.tier > cur.tier) by[x.person_id] = { tier: x.tier, name: x.name, email: x.email, ussf_id: x.ussf_id, season: x.season, basis: 'Role: ' + (x.role || '') };
+    });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return (y.tier - x.tier) || String(x.name || '').localeCompare(String(y.name || '')); });
+  }
   function renderOps() {
     // Thumbnails need the venue layouts; fetch once, then repaint.
     if (!MAPS.all) ensureMaps().then(function () { if (location.hash.indexOf('#ops') === 0) renderOps(); });
@@ -3858,8 +3884,18 @@
       var pq = OPS.prem;
       var chk = function (c) { if (!c) return ''; return (('registered' in c) ? (c.registered ? '✓ ' : '✗ ') + esc(t('premRegShort')) + ' · ' : '') + esc(t('premCenters').replace('{n}', c.centers || 0)) + (c.drl ? ' · DRL' : '') + (c.advanced ? ' · ' + esc(t('premAdvanced')) : '') + (c.fitness_date ? ' · ' + esc(t('premFitPass')) + ' ' + esc(dayShort(c.fitness_date)) : '') + ' · ' + esc(t('premEvals').replace('{n}', c.evals || 0)); };
       var approvedN = (pq || []).filter(function (a) { return a.status === 'approved'; }).length;
+      var pr = OPS.premRole || [];
+      var prOk = pr.filter(function (x) { return x.registered; }), prWait = pr.filter(function (x) { return !x.registered; });
+      var exportN = premExportRows().length;
+      var roleCard = function (x) { return '<div class="card" style="gap:4px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + refLink(x.name || '') + '</b><span class="pill ok">' + esc(t('premTier').replace('{n}', x.tier)) + '</span></div><div class="hint">' + esc(x.role || '') + '</div></div>'; };
+      var roleSec = OPS.premRole == null ? '' :
+        '<div class="pad" style="padding-bottom:0"><b>' + esc(t('premRoleHead')) + '</b></div><div class="pad hint" style="padding-top:4px">' + esc(t('premRoleLead')) + '</div>' +
+        (!pr.length ? '<div class="pad hint">' + esc(t('premRoleNone')) + '</div>' :
+          '<div class="pad">' + prOk.map(roleCard).join('') + '</div>' +
+          (prWait.length ? fold('prem-role-wait', t('premRoleWait').replace('{s}', (prWait[0] && prWait[0].season) || ''), prWait.length, prWait.map(roleCard).join(''), false) : ''));
       body = '<div class="pad lead" style="padding-top:12px">' + esc(t('premQueueLead')) + '</div>' +
-        (approvedN ? '<div class="pad no-print" style="padding-top:0"><button class="btn outline small" id="premCsv">' + esc(t('premExport').replace('{n}', approvedN)) + '</button></div>' : '') +
+        (exportN ? '<div class="pad no-print" style="padding-top:0"><button class="btn outline small" id="premCsv">' + esc(prOk.length ? t('premExportAll').replace('{n}', exportN) : t('premExport').replace('{n}', exportN)) + '</button></div>' : '') +
+        roleSec +
         '<div class="pad">' +
         (pq == null ? '<div class="hint">' + esc(t('loadingReview')) + '</div>' :
          !pq.length ? '<div class="hint">' + esc(t('noneHere')) + '</div>' :
@@ -3885,7 +3921,7 @@
           return '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + esc(b.title || '') + '</b><span class="pill' + (state === 'live' ? ' ok' : '') + '">' + esc(t(state === 'live' ? 'bulletinLive' : state === 'future' ? 'bulletinFuture' : 'bulletinOver')) + '</span></div><div style="font-size:15px">' + esc(b.body || '') + '</div><div class="hint">' + esc(b.start_date || '') + (b.end_date && b.end_date !== b.start_date ? ' to ' + esc(b.end_date) : '') + (b.venue ? ', ' + esc(b.venue) : '') + (b.posted_by ? ', ' + esc(b.posted_by) : '') + '</div>' + (b.active && state !== 'over' ? '<div class="chips no-print"><button class="chip-btn small' + (b.on_signin ? ' on' : '') + '" data-bul-signin="' + b.id + '|' + (b.on_signin ? 0 : 1) + '">' + esc(t('bulSignin')) + '</button><button class="btn outline small" data-clear="' + b.id + '">' + esc(t('bulClear')) + '</button></div>' : '') + '</div>';
     }
     $('opsBody').innerHTML = head + body;
-    $('opsBody').querySelectorAll('[data-otab]').forEach(function (b) { b.onclick = function () { OPS.tab = b.getAttribute('data-otab'); if (OPS.tab === 'retain' && !CC.cov.length) { loadCenter().then(renderOps); return; } if (OPS.tab === 'premium' && OPS.prem == null) { renderOps(); sb.rpc('premium_queue').then(function (r) { OPS.prem = r.data || []; renderOps(); }); return; } if (OPS.tab === 'matrix' && OPS.mx == null) { renderOps(); loadMatrix(); return; } if (OPS.tab === 'feedback' && OPS.fb == null) { renderOps(); sb.from('feedback').select('id,name,screen,body,created_at,done_at,done_by').order('created_at', { ascending: false }).limit(60).then(function (r) { OPS.fb = r.data || []; renderOps(); }); return; } renderOps(); }; });
+    $('opsBody').querySelectorAll('[data-otab]').forEach(function (b) { b.onclick = function () { OPS.tab = b.getAttribute('data-otab'); if (OPS.tab === 'retain' && !CC.cov.length) { loadCenter().then(renderOps); return; } if (OPS.tab === 'premium' && OPS.prem == null) { renderOps(); sb.rpc('premium_queue').then(function (r) { OPS.prem = r.data || []; renderOps(); }); sb.rpc('premium_role_qualifiers').then(function (r) { OPS.premRole = r.data || []; renderOps(); }, function () { OPS.premRole = []; renderOps(); }); return; } if (OPS.tab === 'matrix' && OPS.mx == null) { renderOps(); loadMatrix(); return; } if (OPS.tab === 'feedback' && OPS.fb == null) { renderOps(); sb.from('feedback').select('id,name,screen,body,created_at,done_at,done_by').order('created_at', { ascending: false }).limit(60).then(function (r) { OPS.fb = r.data || []; renderOps(); }); return; } renderOps(); }; });
     function loadMatrix() {
       var mr = OPS.mxRange || 'season';
       var from = mr === '30' ? new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10) : todayStr().slice(0, 4) + '-01-01';
@@ -3917,12 +3953,11 @@
     // The approved list in Assignr's working shape: one row per referee with
     // the tier that was approved, for the premium pay group work before March 1.
     var pcsv = $('premCsv'); if (pcsv) pcsv.onclick = function () {
-      var rows = (OPS.prem || []).filter(function (a) { return a.status === 'approved'; });
-      rows.sort(function (x, y) { return (y.tier_approved || y.tier || 0) - (x.tier_approved || x.tier || 0) || String(x.name || '').localeCompare(String(y.name || '')); });
+      var rows = premExportRows();
       var q = function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-      var csv = 'Tier,Premium per match,Name,Email,USSF ID\n' + rows.map(function (a) {
-        var tn = a.tier_approved || a.tier || '';
-        return [tn, tn === 1 ? '$5.00' : tn === 2 ? '$7.50' : tn === 3 ? '$10.00' : '', a.name || '', a.email || '', a.ussf_id || ''].map(q).join(',');
+      var csv = 'Tier,Premium per match,Name,Email,USSF ID,Basis\n' + rows.map(function (a) {
+        var tn = a.tier;
+        return [tn, tn === 1 ? '$5.00' : tn === 2 ? '$7.50' : tn === 3 ? '$10.00' : '', a.name || '', a.email || '', a.ussf_id || '', a.basis].map(q).join(',');
       }).join('\n') + '\n';
       var season = (rows[0] && rows[0].season) || '';
       var aEl = document.createElement('a');
@@ -4107,6 +4142,7 @@
     PP.held = r.data || [];
     try { var aw = await sb.from('awards').select('id,code,label,season').eq('person_id', p.id).order('season', { ascending: false }); PP.awards = aw.data || []; } catch (e) { PP.awards = []; }
     try { var al = await sb.rpc('list_emails', { p_person: p.id }); PP.aliases = al.data || []; } catch (e2) { PP.aliases = []; }
+    try { var ce = await sb.rpc('person_certs', { p_person: p.id }); PP.certs = ce.data || null; } catch (e3) { PP.certs = null; }
     await loadCatalog();
     // The card belongs under the tapped name, not at the bottom of a
     // long result list.
@@ -4141,6 +4177,20 @@
     var inp = function (id, v, ph, type) { return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
     return '<div class="card" style="gap:8px"><b>' + esc(t('addPerson')) + '</b><div class="hint">' + esc(t('addPersonHint')) + '</div><div class="grid2">' + inp('apFirst', first, t('firstName')) + inp('apLast', last, t('lastName')) + '</div>' + inp('apEmail', '', t('emailLabel'), 'email') + inp('apCity', '', t('cityLabel')) + '<button class="btn outline" id="addPersonBtn">' + esc(t('addPersonGo')) + '</button><div class="msg" id="apMsg" hidden></div></div>';
   }
+  // Every certification the Learning Center import holds for this person,
+  // current first, each with its date, and the import's own date so nobody
+  // mistakes a stale import for a lapse (177).
+  function certsHtml(c) {
+    if (!c || !c.certs) return '';
+    var row = function (x) {
+      var when = x.current ? (x.expires ? t('certValidTo').replace('{d}', dayShort(x.expires)) : t('certSeason').replace('{s}', x.season || '')) :
+        (x.expires ? t('certLapsed').replace('{d}', dayShort(x.expires)) : t('certSeason').replace('{s}', x.season || ''));
+      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><span>' + esc(x.license || '') + '<br><span class="hint">' + esc(when) + '</span></span><span class="pill' + (x.current ? ' ok' : ' bad') + '">' + esc(t(x.current ? 'certCurrent' : 'certExpired')) + '</span></div>';
+    };
+    return '<div><div class="hint" style="font-weight:700">' + esc(t('certTitle')) + '</div>' +
+      (c.certs.length ? c.certs.map(row).join('') : '<div class="hint">' + esc(t('noneYet')) + '</div>') +
+      (c.as_of ? '<div class="hint" style="margin-top:4px">' + esc(t('certAsOf').replace('{d}', dayShort(c.as_of))) + '</div>' : '') + '</div>';
+  }
   function renderPerson() {
     var p = PP.person; if (!p) { $('personCard').innerHTML = ''; return; }
     var byCode = {}; PP.catalog.forEach(function (c) { byCode[c.code] = c; });
@@ -4148,6 +4198,7 @@
     var givable = PP.catalog.filter(function (c) { return !c.from_license.length && !co.some(function (h) { return h.title_code === c.code; }); });
     var minor = p.dob && new Date(p.dob) > new Date(Date.now() - 18 * 365.25 * 86400000);
     $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + esc(p.city || '') + (minor ? ', ' + esc(t('greenBadge')) : '') + '</div></div>' +
+      certsHtml(PP.certs) +
       '<div><div class="hint" style="font-weight:700">' + esc(t('lcTitles')) + '</div><div>' + (lc.length ? lc.map(function (h) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + '</span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('coTitles')) + '</div><div>' + (co.length ? co.map(function (h) { return '<span class="pill ok" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-take="' + esc(h.title_code) + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('addTitle')) + '</div><div class="chips" style="margin-top:6px">' + givable.map(function (c) { return '<button class="chip-btn" data-give="' + esc(c.code) + '">' + esc(c.label) + '</button>'; }).join('') + '</div></div>' +
@@ -4374,7 +4425,7 @@
     return Object.keys(vs).sort();
   }
   async function loadEod_() {
-    var mine = await fetchAll(function () { return sb.from('eod_reports').select('id,date,venue,staff_name,role,time_in,time_out,hours,games_covered,incidents,notes').order('date', { ascending: false }).order('staff_name'); });
+    var mine = await fetchAll(function () { return sb.from('eod_reports').select('id,date,event_id,venue,staff_name,role,time_in,time_out,hours,games_covered,incidents,notes').order('date', { ascending: false }).order('staff_name'); });
     var keys = S.me.nameKeys || [];
     EOD.error = mine.error ? (mine.error.message || String(mine.error)) : '';
     EOD.all = mine.data || [];
@@ -4437,6 +4488,16 @@
       people[k].roles[roleLabel(r.role)] = 1; people[k].days[d] = 1; people[k].hours += h;
     });
     var plist = Object.keys(people).map(function (k) { return people[k]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    // Who pays for the day: the event the report was filed under, or the
+    // venue when it was filed without one. Hours roll up per payer.
+    var evName = {}; (S.events || []).forEach(function (x) { evName[String(x.id)] = x.name; });
+    var payers = {};
+    list.forEach(function (r) {
+      var pk = r.event_id && evName[String(r.event_id)] ? evName[String(r.event_id)] : (r.venue || t('eodNoEvent'));
+      if (!payers[pk]) payers[pk] = { name: pk, people: {}, days: {}, hours: 0 };
+      payers[pk].people[key(r.staff_name)] = 1; payers[pk].days[r.date] = 1; payers[pk].hours += Number(r.hours || 0);
+    });
+    var paylist = Object.keys(payers).map(function (k) { return payers[k]; }).sort(function (a, b) { return b.hours - a.hours || a.name.localeCompare(b.name); });
     var range = from === to ? dayLong(from) : dayLong(from) + ' ' + t('to') + ' ' + dayLong(to);
     var body = order.map(function (d) {
       var sub = 0; days[d].forEach(function (r) { sub += Number(r.hours || 0); });
@@ -4449,15 +4510,30 @@
       '<label class="hint" style="font-weight:700" for="payEvent">' + esc(t('eodEvent')) + '</label><select id="payEvent" style="' + inp + ';width:100%"><option value="">' + esc(t('allEventsPick')) + '</option>' + (S.events || []).map(function (x) { return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(P.event || '') ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
       '<label class="hint" style="font-weight:700" for="payVenue">' + esc(t('eodVenue')) + '</label><select id="payVenue" style="' + inp + ';width:100%"><option value="">' + esc(t('allVenuesPick')) + '</option>' + vlist.map(function (x) { return '<option value="' + esc(x) + '"' + (x === v ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' +
       '<label class="hint" style="font-weight:700" for="payPerson">' + esc(t('eodPerson')) + '</label><select id="payPerson" style="' + inp + ';width:100%"><option value="">' + esc(t('allPeoplePick')) + '</option>' + (function () { var ns = {}; EOD.all.forEach(function (r) { if (r.staff_name) ns[key(r.staff_name)] = r.staff_name; }); return Object.keys(ns).sort(function (a, b) { return ns[a].localeCompare(ns[b]); }).map(function (k) { return '<option value="' + esc(k) + '"' + (k === (P.person || '') ? ' selected' : '') + '>' + esc(ns[k]) + '</option>'; }).join(''); })() + '</select>' +
-      '<div style="display:flex;gap:8px"><button class="btn outline" id="eodPayBack">' + esc(t('back')) + '</button><button class="btn outline" id="eodPayGo">' + esc(t('go')) + '</button><button class="btn primary" id="eodPayPrint" style="flex:1">' + esc(t('print')) + '</button></div></div>' +
+      '<div style="display:flex;gap:8px"><button class="btn outline" id="eodPayBack">' + esc(t('back')) + '</button><button class="btn outline" id="eodPayGo">' + esc(t('go')) + '</button><button class="btn outline" id="eodPayCsv">' + esc(t('regCsv')) + '</button><button class="btn primary" id="eodPayPrint" style="flex:1">' + esc(t('print')) + '</button></div></div>' +
       '<div class="pad eod-pay"><div class="disp h2 print-keep" style="padding:0">' + esc(t('eodPayroll')) + '</div><div class="hint" style="margin-bottom:6px">' + esc(range) + (evSel ? ', ' + esc(evSel.name) : '') + (v ? ', ' + esc(v) : (evSel ? '' : ', ' + esc(t('allVenuesPick')))) + (P.person ? ', ' + esc((EOD.all.filter(function (r) { return key(r.staff_name) === P.person; })[0] || {}).staff_name || '') : '') + '. ' + list.length + ' ' + esc(t(list.length === 1 ? 'eodReportOne' : 'eodReportMany')) + ', ' + total.toFixed(1) + ' ' + esc(t('eodHours')) + '.' + (function () { if (!EOD.approvalCol || !iCan('command_center')) return ''; var pend = list.filter(function (r) { return !r.approved_at; }); var ah = 0, ph = 0; list.forEach(function (r) { if (r.approved_at) ah += Number(r.hours || 0); else ph += Number(r.hours || 0); }); return ' ' + esc(t('eodSplit').replace('{a}', ah.toFixed(1)).replace('{p}', ph.toFixed(1))) + (pend.length ? '</div><div class="no-print" style="margin-bottom:8px"><button class="btn primary small" id="eodApproveAll">' + esc(t('eodApproveAll').replace('{n}', pend.length)) + '</button><span class="msg" id="eodApproveMsg" hidden></span><div' : ''); })() + '</div>' +
       (list.length ? '<table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>' + th(t('eodName')) + th(t('eodRole')) + th(t('eodVenue')) + th(t('eodIn')) + th(t('eodOut')) + th(t('eodHours'), 1) + '</tr></thead><tbody>' + body +
         '<tr><td colspan="5" style="' + cell + ';border-bottom:0;font-weight:800;padding-top:14px">' + esc(t('eodTotal')) + '</td><td style="' + cell + ';border-bottom:0;text-align:right;font-weight:800;padding-top:14px">' + total.toFixed(1) + '</td></tr></tbody></table>' +
         '<div class="disp h2 print-keep" style="padding:18px 0 6px">' + esc(t('eodByPerson')) + '</div><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>' + th(t('eodName')) + th(t('eodRole')) + th(t('eodDays'), 1) + th(t('eodHours'), 1) + '</tr></thead><tbody>' +
-        plist.map(function (p) { return '<tr><td style="' + cell + '"><b>' + esc(p.name) + '</b></td><td style="' + cell + '">' + esc(Object.keys(p.roles).join(', ')) + '</td><td style="' + cell + ';text-align:right">' + Object.keys(p.days).length + '</td><td style="' + cell + ';text-align:right;font-weight:700">' + p.hours.toFixed(1) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="hint">' + esc(t('eodNone')) + '</div>') +
+        plist.map(function (p) { return '<tr><td style="' + cell + '"><b>' + esc(p.name) + '</b></td><td style="' + cell + '">' + esc(Object.keys(p.roles).join(', ')) + '</td><td style="' + cell + ';text-align:right">' + Object.keys(p.days).length + '</td><td style="' + cell + ';text-align:right;font-weight:700">' + p.hours.toFixed(1) + '</td></tr>'; }).join('') + '</tbody></table>' +
+        (paylist.length > 1 ? '<div class="disp h2 print-keep" style="padding:18px 0 6px">' + esc(t('eodByPayer')) + '</div><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr>' + th(t('eodPayer')) + th(t('eodPeople'), 1) + th(t('eodDays'), 1) + th(t('eodHours'), 1) + '</tr></thead><tbody>' +
+          paylist.map(function (p) { return '<tr><td style="' + cell + '"><b>' + esc(p.name) + '</b></td><td style="' + cell + ';text-align:right">' + Object.keys(p.people).length + '</td><td style="' + cell + ';text-align:right">' + Object.keys(p.days).length + '</td><td style="' + cell + ';text-align:right;font-weight:700">' + p.hours.toFixed(1) + '</td></tr>'; }).join('') + '</tbody></table>' : '')
+        : '<div class="hint">' + esc(t('eodNone')) + '</div>') +
       '<div class="hint" style="margin-top:14px">' + esc(t('eodPayNote')) + '</div></div>';
     $('eodPayBack').onclick = function () { EOD.pay = null; renderEod(); };
     $('eodPayPrint').onclick = function () { window.print(); };
+    $('eodPayCsv').onclick = function () {
+      var q = function (x) { x = String(x == null ? '' : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+      var csv = 'Date,Name,Role,Payer,Venue,In,Out,Hours,Approved by\n' + list.map(function (r) {
+        var pk = r.event_id && evName[String(r.event_id)] ? evName[String(r.event_id)] : (r.venue || '');
+        return [r.date, r.staff_name, roleLabel(r.role), pk, r.venue || '', hhmm(r.time_in), hhmm(r.time_out), r.hours != null ? Number(r.hours).toFixed(2) : '', r.approved_by || ''].map(q).join(',');
+      }).join('\n') + '\n';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      aEl.download = 'hours-' + from + (to !== from ? '-to-' + to : '') + '.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 2000);
+    };
     var ab = $('eodApproveAll'); if (ab) ab.onclick = async function () {
       ab.disabled = true;
       var ids = list.filter(function (r) { return !r.approved_at; }).map(function (r) { return r.id; });
