@@ -1,4 +1,8 @@
-// app.js · Colorado Referees Hub · 2026-12-04 (a: every certification on the
+// app.js · Colorado Referees Hub · 2026-12-06 (a: the Evaluation Writer is
+// earned, 181: a coach writes their own report until a reviewer turns the
+// Writer on from their person card; reviewers get Compare with the Writer on
+// any coach's report, its own draft and writing feedback, never over the
+// coach's text; 2026-12-04 a: every certification on the
 // person card, current or expired with dates and the import date, from 177;
 // complete evaluations with no report fold open on the Development center
 // and join its badge (178); the payroll sheet totals hours by payer (the
@@ -36,7 +40,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.04-a';
+  var VERSION = '2026.12.06-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -639,6 +643,15 @@
     var r = await sb.from('evaluations').select('id,coach_person_id,coach_name,ref_name,ref_person_id,game_id,game_date,venue,competition,purpose,license,status,session,final_scores,report,report_at,report_status,review_note,reviewed_at,score,level').eq('id', id).limit(1);
     var e = (r.data || [])[0]; EV.row = e;
     if (!e) { body.innerHTML = '<div class="card"><div class="hint">' + esc(t('evalGone')) + '</div></div>'; return; }
+    // The Writer is earned (181): a coach drafts with it only once a
+    // reviewer has turned it on for them. Reviewers see the coach's
+    // switch and any comparison already run on this evaluation.
+    if (S.writerOk == null) { try { S.writerOk = !!(await sb.rpc('my_writer_ok')).data; } catch (eW) { S.writerOk = false; } }
+    if (EV.cmpFor !== e.id) { EV.cmp = null; EV.coachW = null; EV.cmpFor = e.id; }
+    if (iCan('review')) {
+      try { EV.coachW = (await sb.rpc('writer_ok_get', { p_person: e.coach_person_id })).data || null; } catch (eW2) { EV.coachW = null; }
+      if (!EV.cmp) { try { EV.cmp = ((await sb.from('eval_compares').select('draft,feedback,model,built_at').eq('eval_id', e.id)).data || [])[0] || null; } catch (eW3) { EV.cmp = null; } }
+    }
     var S_ = e.session || {}, md = S_.MD || {}, ratings = S_.ratings || e.final_scores || {}, sessions = S_.sessions || [];
     var areas = { MC: t('evMC'), IP: t('evIP'), GM: t('evGM'), TW: t('evTW'), POS: t('evPOS'), MOV: t('evMOV'), OS: t('evOS'), IA: t('evIA') };
     var rated = Object.keys(ratings).map(function (k) { var p = k.replace(/^sg-/, '').split('-'); return '<div class="rowline"><div>' + esc((p[0] || '').toUpperCase() === 'REF' ? t('role.cr') : (p[0] || '').toUpperCase()) + ', ' + esc(areas[p[1]] || p[1]) + '</div><b>' + esc(ratings[k]) + '</b></div>'; }).join('');
@@ -655,7 +668,12 @@
     var canSubmit = mine && e.status === 'complete' && (rs === 'draft' || rs === 'returned');
     // Drafting never waits for the evaluator session to close; only
     // submitting does. The Writer reads whatever is saved.
-    var canDraft = isRev || (mine && (rs === 'draft' || rs === 'returned'));
+    // A reviewer never drafts over a coach who is still writing their
+    // own; the comparison is the tool for that.
+    var coachLocked = isRev && !mine && !!EV.coachW && !EV.coachW.ok && !EV.coachW.reviewer;
+    var canDraft = !coachLocked && (isRev || (mine && S.writerOk && (rs === 'draft' || rs === 'returned')));
+    var canCompare = isRev && !mine && !!e.report;
+    var writeOwn = mine && !isRev && !S.writerOk && (rs === 'draft' || rs === 'returned');
     var rsPill = e.report ? ' <span class="pill' + (rs === 'approved' ? ' ok' : rs === 'returned' ? ' bad' : '') + '">' + esc(t('evalRs.' + rs)) + '</span>' : '';
     body.innerHTML = '<div class="pad" style="padding-top:12px"><div class="lead">' + esc(t('evalTitle')) + '</div><div class="disp" style="font-size:34px">' + esc(e.ref_name || '') + '</div><div class="hint">' + esc(e.game_date ? dayLong(e.game_date) : '') + (e.venue ? ', ' + esc(e.venue) : '') + (e.competition ? ', ' + esc(e.competition) : '') + '</div><div class="hint">' + esc(t('evalCoach')) + ' ' + esc(e.coach_name || '') + '. ' + esc(e.purpose || '') + (e.license ? ', ' + esc(e.license) : '') + ' <span class="pill' + (e.status === 'complete' ? ' ok' : '') + '">' + esc(e.status === 'complete' ? t('evalComplete') : t('evalInProgress')) + '</span></div></div>' +
       '<div class="stats">' + '<div class="stat"><b>' + nEv + '</b><i>' + esc(t('evalEvents')) + '</i></div><div class="stat"><b>' + nInc + '</b><i>' + esc(t('evalIncidents')) + '</i></div><div class="stat"><b>' + Object.keys(ratings).length + '</b><i>' + esc(t('evalRatings')) + '</i></div></div>' +
@@ -665,8 +683,13 @@
       (e.game_id ? '<div class="pad" style="padding-top:8px"><a class="btn outline small" href="evaluator.html?game=' + esc(e.game_id) + '">' + esc(t('evalOpenEvaluator')) + '</a></div>' : '') +
       '<div class="disp h2">' + esc(t('evalReport')) + rsPill + evalDuePill(e) + '</div><div class="pad hint" style="padding-top:0">' + esc(rs === 'approved' ? t('evalApprovedHint') : rs === 'submitted' && !isRev ? t('evalLocked') : t('evalReportHint')) + '</div>' +
       (rs === 'returned' && e.review_note ? '<div class="pad"><div class="card" style="border-color:var(--bad,#c0392b)"><b>' + esc(t('evalReviewNote')) + '</b><div style="white-space:pre-wrap">' + esc(e.review_note) + '</div></div></div>' : '') +
-      '<div class="pad no-print" style="padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + (canDraft ? '<button class="btn primary" id="evDraft" style="flex:1 1 auto">' + esc(e.report ? t('evalRedraft') : t('evalDraft')) + '</button>' : '') + (e.report ? '<button class="btn outline small" id="evCopy">' + esc(t('evalCopy')) + '</button><button class="btn outline small" id="evPrint">' + esc(t('print')) + '</button>' : '') + '</div>' +
+      '<div class="pad no-print" style="padding-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">' + (canDraft ? '<button class="btn primary" id="evDraft" style="flex:1 1 auto">' + esc(e.report ? t('evalRedraft') : t('evalDraft')) + '</button>' : '') + (canCompare ? '<button class="btn primary" id="evCompare" style="flex:1 1 auto">' + esc(EV.cmp ? t('evalCompareAgain') : t('evalCompare')) + '</button>' : '') + (writeOwn && !e.report ? '<button class="btn outline" id="evTemplate" style="flex:1 1 auto">' + esc(t('evalTemplate')) + '</button>' : '') + (e.report ? '<button class="btn outline small" id="evCopy">' + esc(t('evalCopy')) + '</button><button class="btn outline small" id="evPrint">' + esc(t('print')) + '</button>' : '') + '</div>' +
       (canDraft && !e.report ? '<div class="pad hint no-print" style="padding-top:0">' + esc(t('evalDraftLead')) + '</div>' : '') +
+      (writeOwn ? '<div class="pad hint no-print" style="padding-top:0">' + esc(t('evalWriteOwn')) + '</div>' : '') +
+      (coachLocked ? '<div class="pad hint no-print" style="padding-top:0">' + esc(t('evalCoachLocked')) + '</div>' : '') +
+      (isRev && EV.cmp ? fold('evcompare', t('evalCompareFold'), '', '<div class="pad hint" style="padding-top:0">' + esc(t('evalCompareHint')) + '</div>' +
+        (EV.cmp.feedback ? '<div class="pad" style="padding-top:0"><div class="card" style="gap:6px;border-color:var(--gold)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b>' + esc(t('evalCmpFeedback')) + '</b><button class="btn outline small no-print" id="evCmpCopy">' + esc(t('evalCopy')) + '</button></div><div style="white-space:pre-wrap">' + esc(EV.cmp.feedback) + '</div></div></div>' : '') +
+        (EV.cmp.draft ? '<div class="pad" style="padding-top:0"><div class="card" style="gap:6px"><b>' + esc(t('evalCmpDraft')) + '</b><div style="white-space:pre-wrap">' + esc(EV.cmp.draft) + '</div></div></div>' : ''), true) : '') +
       (function () {
         var sec = e.report ? evalSections(e.report) : null;
         var ta = '<div class="pad" style="padding-top:8px"><textarea id="evText" style="min-height:360px;font:inherit;width:100%;padding:12px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)" placeholder="' + esc(t('evalEmpty')) + '"' + (canEdit ? '' : ' readonly') + '>' + esc(e.report || '') + '</textarea></div>';
@@ -687,6 +710,32 @@
       (isRev && rs === 'approved' ? '<button class="btn outline small" id="evRecall">' + esc(t('evalRecall')) + '</button>' : '') +
       '</div><div class="msg" id="evMsg" hidden></div>' +
       (e.report_at ? '<div class="pad hint">' + esc(t('evalDraftedAt')) + ' ' + esc(dayLong(e.report_at.slice(0, 10))) + (EV.lastModel ? ', ' + esc(EV.lastModel) : '') + '</div>' : '');
+    var tp = $('evTemplate'); if (tp) tp.onclick = function () {
+      var ta0 = $('evText'); if (!ta0 || ta0.value.trim()) return;
+      ta0.value = t('evalTplSummary') + '\n\n\n===\nPOSITIVE AREAS:\n\n\nAREAS FOR DEVELOPMENT:\n\n\nBRIEF DESCRIPTIONS:\n\n\nNEXT STEPS:\n\n\nCAPACITY:\n';
+      ta0.focus(); ta0.setSelectionRange(0, 0);
+    };
+    var cmpB = $('evCompare'); if (cmpB) cmpB.onclick = async function () {
+      // Two short calls: the Writer's own draft, then its feedback on what
+      // the coach wrote. Neither touches the coach's report.
+      cmpB.disabled = true; busy(true);
+      var call = async function (part) {
+        var r = await sb.functions.invoke('eval-write', { body: { evalId: e.id, compare: true, part: part } });
+        var j = r.data;
+        if (r.error && !j) { try { j = await r.error.context.json(); } catch (e2) {} }
+        if (r.error || !j || j.status !== 'ok') throw new Error((j && j.message) || (r.error && r.error.message) || 'error');
+        return j;
+      };
+      try {
+        cmpB.textContent = t('evalComparing1');
+        var d1 = await call('draft');
+        cmpB.textContent = t('evalComparing2');
+        var d2 = await call('feedback');
+        EV.cmp = { draft: d1.draft, feedback: d2.feedback, model: d2.model || d1.model || '', built_at: new Date().toISOString() };
+        busy(false); try { FOLD.evcompare = true; } catch (eF) {} renderEval(id);
+      } catch (err) { busy(false); cmpB.disabled = false; cmpB.textContent = t('evalCompare'); say('evMsg', err.message || String(err), 'bad'); }
+    };
+    var cc = $('evCmpCopy'); if (cc) cc.onclick = async function () { try { await navigator.clipboard.writeText(EV.cmp.feedback || ''); var w0 = cc.textContent; cc.textContent = t('evalCopied'); setTimeout(function () { cc.textContent = w0; }, 1500); } catch (err) { window.prompt(t('evalCopyBox'), EV.cmp.feedback || ''); } };
     var dr = $('evDraft'); if (dr) dr.onclick = async function () {
       if (e.report && !window.confirm(t('evalRedraftConfirm'))) return;
       dr.disabled = true; dr.textContent = t('evalDrafting'); busy(true);
@@ -4143,6 +4192,8 @@
     try { var aw = await sb.from('awards').select('id,code,label,season').eq('person_id', p.id).order('season', { ascending: false }); PP.awards = aw.data || []; } catch (e) { PP.awards = []; }
     try { var al = await sb.rpc('list_emails', { p_person: p.id }); PP.aliases = al.data || []; } catch (e2) { PP.aliases = []; }
     try { var ce = await sb.rpc('person_certs', { p_person: p.id }); PP.certs = ce.data || null; } catch (e3) { PP.certs = null; }
+    PP.writer = null;
+    if (iCan('review')) { try { var wr = await sb.rpc('writer_ok_get', { p_person: p.id }); PP.writer = wr.data || null; } catch (e4) { PP.writer = null; } }
     await loadCatalog();
     // The card belongs under the tapped name, not at the bottom of a
     // long result list.
@@ -4180,6 +4231,16 @@
   // Every certification the Learning Center import holds for this person,
   // current first, each with its date, and the import's own date so nobody
   // mistakes a stale import for a lapse (177).
+  // The Evaluation Writer switch (181): shown to reviewers on anyone who
+  // can run evaluations. Reviewers always have the Writer, so their own
+  // card says so and offers no switch.
+  function writerHtml(w) {
+    if (!w || !w.evaluates) return '';
+    var line = w.reviewer ? t('wrReviewer') : w.ok ? t('wrOn').replace('{by}', w.by || '').replace('{d}', w.at ? dayShort(String(w.at).slice(0, 10)) : '') : t('wrOff');
+    return '<div><div class="hint" style="font-weight:700">' + esc(t('wrTitle')) + '</div>' +
+      '<div class="rowline"><div>' + esc(line) + '<div class="hint">' + esc(t('wrCounts').replace('{w}', w.written || 0).replace('{a}', w.approved || 0)) + '</div></div>' +
+      (w.reviewer ? '' : '<button class="btn ' + (w.ok ? 'outline' : 'primary') + ' small" id="wrToggle">' + esc(w.ok ? t('wrTurnOff') : t('wrTurnOn')) + '</button>') + '</div></div>';
+  }
   function certsHtml(c) {
     if (!c || !c.certs) return '';
     var row = function (x) {
@@ -4199,6 +4260,7 @@
     var minor = p.dob && new Date(p.dob) > new Date(Date.now() - 18 * 365.25 * 86400000);
     $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + esc(p.city || '') + (minor ? ', ' + esc(t('greenBadge')) : '') + '</div></div>' +
       certsHtml(PP.certs) +
+      writerHtml(PP.writer) +
       '<div><div class="hint" style="font-weight:700">' + esc(t('lcTitles')) + '</div><div>' + (lc.length ? lc.map(function (h) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + '</span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('coTitles')) + '</div><div>' + (co.length ? co.map(function (h) { return '<span class="pill ok" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-take="' + esc(h.title_code) + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('addTitle')) + '</div><div class="chips" style="margin-top:6px">' + givable.map(function (c) { return '<button class="chip-btn" data-give="' + esc(c.code) + '">' + esc(c.label) + '</button>'; }).join('') + '</div></div>' +
@@ -4215,6 +4277,15 @@
         ((PP.aliases || []).length ? PP.aliases.map(function (a) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(a.email) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-altake="' + a.id + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div>' +
         '<div class="go" style="margin-top:6px"><input id="ppAliasEmail" type="email" placeholder="' + esc(t('aliasPh')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppAliasAdd">' + esc(t('aliasAdd')) + '</button></div></div>' +
       '<div class="msg" id="ppMsg" hidden></div></div>';
+    var wrT = $('wrToggle'); if (wrT) wrT.onclick = async function () {
+      var on = !(PP.writer && PP.writer.ok);
+      if (!window.confirm(on ? t('wrConfirmOn') : t('wrConfirmOff'))) return;
+      wrT.disabled = true;
+      var rr = await sb.rpc('set_writer_ok', { p_person: PP.person.id, p_ok: on });
+      if (rr.error || rr.data !== 'ok') { wrT.disabled = false; window.alert((rr.error && rr.error.message) || rr.data || 'error'); return; }
+      try { PP.writer = (await sb.rpc('writer_ok_get', { p_person: PP.person.id })).data || null; } catch (e5) {}
+      renderPerson();
+    };
     $('personCard').querySelectorAll('[data-give]').forEach(function (b) { b.onclick = async function () { b.disabled = true; var r = await sb.rpc('give_title', { p_person: p.id, p_code: b.getAttribute('data-give') }); if (r.error) { say('ppMsg', r.error.message, 'bad'); b.disabled = false; return; } await openPerson(p.id); say('ppMsg', t('titleGiven') + ': ' + b.textContent, 'good'); }; });
     var awSel = $('awCode'), awGv = $('awGive');
     if (awSel) awSel.onchange = function () { $('awLabel').hidden = awSel.value !== 'custom'; };
