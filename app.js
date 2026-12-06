@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-06 (b: Hub use on the State
+// app.js · Colorado Referees Hub · 2026-12-06 (c: the visit log, 185: the
+// Hub counts screen opens per person per day and the State view shows the
+// report to its two named viewers only; b: Hub use on the State
 // view, 184: sign-ins by group, new sign-ins by week, referee coaches not
 // in yet, and a CSV of who signed in and when; a: the Evaluation Writer is
 // earned, 181: a coach writes their own report until a reviewer turns the
@@ -42,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.06-b';
+  var VERSION = '2026.12.06-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4861,6 +4863,20 @@
       (out.length ? fold('usecoaches', t('useCoachesOut'), out.length, '<div class="pad">' + out.map(function (n) { return '<div class="rowline"><div>' + esc(n) + '</div></div>'; }).join('') + '</div>', false) : '') +
       '<div class="pad no-print"><button class="btn outline small" id="useCsv">' + esc(t('useCsv')) + '</button></div>';
   }
+  // Visits (185): drawn only for the two people the report answers.
+  function visitsHtml() {
+    var v = ST.visits; if (!v) return '';
+    var days = (v.by_day || []).slice(-14), max = Math.max.apply(null, days.map(function (d) { return d.people; }).concat([1]));
+    var bars = days.map(function (d) {
+      return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="hint" style="width:64px;flex-shrink:0">' + esc(dayShort(d.day)) + '</span><div style="height:12px;border-radius:3px;background:var(--green);width:' + Math.max(2, Math.round(70 * d.people / max)) + '%"></div><b>' + d.people + '</b><span class="hint">' + d.visits + '</span></div>';
+    }).join('');
+    var scr = (v.by_screen || []).map(function (x) { return '<tr><td>' + esc(x.screen) + '</td><td>' + x.people + '</td><td>' + x.visits + '</td></tr>'; }).join('');
+    return '<div class="disp h2">' + esc(t('visTitle')) + '</div><div class="pad hint" style="padding-top:0">' + esc(t('visLead')) + '</div>' +
+      '<div class="stats"><div class="stat"><b>' + (v.people || 0) + '</b><i>' + esc(t('visPeople')) + '</i></div><div class="stat"><b>' + (v.visits || 0) + '</b><i>' + esc(t('visOpens')) + '</i></div></div>' +
+      (bars ? '<div class="pad"><div class="hint" style="font-weight:700">' + esc(t('visByDay')) + '</div>' + bars + '</div>' : '<div class="pad hint">' + esc(t('visNone')) + '</div>') +
+      (scr ? fold('visscreens', t('visByScreen'), (v.by_screen || []).length, '<div class="pad"><table class="dt"><thead><tr><th>' + esc(t('visScreen')) + '</th><th>' + esc(t('visPeople')) + '</th><th>' + esc(t('visOpens')) + '</th></tr></thead><tbody>' + scr + '</tbody></table></div>', false) : '') +
+      ((v.who || []).length ? '<div class="pad no-print"><button class="btn outline small" id="visCsv">' + esc(t('visCsv')) + '</button></div>' : '');
+  }
   function renderState() {
     var fileYears = stYears('level'), allYears = stYears('referees');
     var open = fileYears.length && stVal(fileYears[fileYears.length - 1], 'referees') < 1500 ? fileYears[fileYears.length - 1] : null;
@@ -4990,6 +5006,7 @@
       (ST.table ? '<div class="pad"><table class="dt"><thead><tr><th>' + esc(t('stYear')) + '</th><th>' + esc(t('stRefereesCol')) + '</th><th>' + esc(t('stFirstTime')) + '</th><th>' + esc(t('stRetAllShort')) + '</th><th>' + esc(t('ageU18')) + '</th></tr></thead><tbody>' + allYears.map(function (y) { var r = pct(stVal(y, 'retained_from_prev'), stVal(y, 'prev_total')); return '<tr><td>' + y + (y === open ? '*' : '') + '</td><td>' + fmtN(stVal(y, 'referees')) + '</td><td>' + fmtN(stVal(y, 'new')) + '</td><td>' + (r == null ? '' : r + '%') + '</td><td>' + fmtN(stVal(y, 'age', 'u18')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '<div class="pad hint" style="padding-top:12px">' + esc(t('stSources')) + '</div>';
     html += usageHtml();
+    html += visitsHtml();
     if ((ST.errs || []).length) {
       html += '<div class="pad"><details class="fold"><summary>' + esc(t('errFold').replace('{n}', ST.errs.length)) + '</summary>' + ST.errs.map(function (x) {
         return '<div class="hint" style="margin-top:8px"><b>' + esc(x.msg || '') + '</b><br>' + esc((x.version || '') + ' · ' + t('errTimes').replace('{n}', x.n) + ' · ' + (x.screens || '') + ' · ' + String(x.last_at || '').slice(0, 16).replace('T', ' ')) + '</div>';
@@ -4998,6 +5015,15 @@
       html += '<div class="pad hint">' + esc(t('errNone')) + '</div>';
     }
     $('stateBody').innerHTML = html;
+    var vcsv = $('visCsv'); if (vcsv) vcsv.onclick = function () {
+      var q = function (x) { x = String(x == null ? '' : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+      var csv = 'Name,Days active,Latest day,Screen opens\n' + (ST.visits.who || []).map(function (x) { return [x.name, x.days, x.last_day || '', x.visits].map(q).join(','); }).join('\n') + '\n';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      aEl.download = 'hub-visits-' + ST.visits.from + '-to-' + ST.visits.to + '.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 2000);
+    };
     var ucsv = $('useCsv'); if (ucsv) ucsv.onclick = async function () {
       ucsv.disabled = true;
       var r = await sb.rpc('hub_usage_people'); ucsv.disabled = false;
@@ -5844,7 +5870,24 @@
       };
     });
   }
+  // The visit log (185): the Hub counts its own screen opens and sends
+  // them a few at a time. Screen names only, never an id or anything typed.
+  var VIS = {}, VIS_T = null;
+  function visFlush() {
+    var keys = Object.keys(VIS); if (!keys.length || !S.me) return;
+    var batch = VIS; VIS = {};
+    try { sb.rpc('log_visits', { p: batch }).then(function () {}, function () {}); } catch (e) {}
+  }
+  function visNote() {
+    var sc = (location.hash || '#day').slice(1).split('/')[0].toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'day';
+    VIS[sc] = (VIS[sc] || 0) + 1;
+    if (!VIS_T) {
+      VIS_T = setInterval(visFlush, 60000);
+      document.addEventListener('visibilitychange', function () { if (document.hidden) visFlush(); });
+    }
+  }
   function route() {
+    if (S.me) visNote();
     if (!S.me) {
       // A guardian has no referee record: their whole Hub is the family screen.
       if (S.fam && (S.fam.wards || []).length) { show('s-family'); renderFamily(); } else show('s-signin');
@@ -5863,7 +5906,7 @@
     if (h === 'setup') { if (!iCan('setup')) { location.hash = '#day'; return; } $('setupBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-setup'); SU.ev = null; loadSetup().then(renderSetup).catch(function (e) { $('setupBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; $('personCard').innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
-    if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
+    if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(function () { return sb.rpc('visit_report', { p_days: 30 }).then(function (r) { ST.visits = r.data || null; }, function () { ST.visits = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'center/evals') { CC.tab = 'evals'; h = 'center'; }
     if (h === 'center') { if (!iCan('review')) { location.hash = '#day'; return; } $('centerBody').innerHTML = skelCard() + skelCard(); show('s-center'); loadCenter().then(renderCenter).catch(function (e) { $('centerBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'review') { if (!iCan('review')) { location.hash = '#day'; return; } $('reviewList').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-review'); loadReview().then(renderReview).catch(function (e) { $('reviewList').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
