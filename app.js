@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-06 (a: the Evaluation Writer is
+// app.js · Colorado Referees Hub · 2026-12-06 (b: Hub use on the State
+// view, 184: sign-ins by group, new sign-ins by week, referee coaches not
+// in yet, and a CSV of who signed in and when; a: the Evaluation Writer is
 // earned, 181: a coach writes their own report until a reviewer turns the
 // Writer on from their person card; reviewers get Compare with the Writer on
 // any coach's report, its own draft and writing feedback, never over the
@@ -40,7 +42,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.06-a';
+  var VERSION = '2026.12.06-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4839,6 +4841,26 @@
       return '<div class="hb"><div class="hl">' + esc(i.l) + (i.d != null ? ' <span class="delta ' + (i.d > 0 ? 'up' : i.d < 0 ? 'down' : '') + '">' + (i.d > 0 ? '+' : '') + fmtN(i.d) + '</span>' : '') + '</div><div class="ht"><i style="width:' + Math.round(100 * (i.v || 0) / max) + '%"></i></div><div class="hv">' + fmtN(i.v || 0) + (suffix || '') + (total ? ' <span class="hint">' + pct(i.v || 0, total) + '%</span>' : '') + '</div></div>';
     }).join('') + '</div>';
   }
+  // Hub use (184): who has signed in, by group, with new sign-ins by week
+  // and the referee coaches still to come in. The CSV lists every person
+  // who has signed in with their first and latest sign-in.
+  function usageHtml() {
+    var u = ST.usage; if (!u || !u.groups) return '';
+    var pct = function (a, b) { return b ? Math.round(1000 * a / b) / 10 + '%' : ''; };
+    var rows = u.groups.map(function (g) {
+      return '<tr><td><b>' + esc(t('use.' + g.key)) + '</b></td><td>' + g.on_file + '</td><td><b>' + g.signed_in + '</b> <span class="hint">' + pct(g.signed_in, g.on_file) + '</span></td><td>' + g.last30 + '</td><td>' + g.new30 + '</td><td>' + g.read_note + '</td><td>' + g.evaluated + '</td></tr>';
+    }).join('');
+    var wk = u.weeks || [], max = Math.max.apply(null, wk.map(function (w) { return w.n; }).concat([1]));
+    var bars = wk.length ? '<div class="pad"><div class="hint" style="font-weight:700">' + esc(t('useWeeks')) + '</div>' + wk.map(function (w) {
+      return '<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><span class="hint" style="width:64px;flex-shrink:0">' + esc(dayShort(w.week)) + '</span><div style="height:12px;border-radius:3px;background:var(--gold);width:' + Math.max(2, Math.round(70 * w.n / max)) + '%"></div><b>' + w.n + '</b></div>';
+    }).join('') + '</div>' : '';
+    var out = u.coaches_out || [];
+    return '<div class="disp h2">' + esc(t('useTitle')) + '</div><div class="pad hint" style="padding-top:0">' + esc(t('useLead')) + '</div>' +
+      '<div class="pad" style="overflow-x:auto"><table class="dt"><thead><tr><th></th><th>' + esc(t('useOnFile')) + '</th><th>' + esc(t('useSignedIn')) + '</th><th>' + esc(t('useLast30')) + '</th><th>' + esc(t('useNew30')) + '</th><th>' + esc(t('useReadNote')) + '</th><th>' + esc(t('useEvaluated')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      bars +
+      (out.length ? fold('usecoaches', t('useCoachesOut'), out.length, '<div class="pad">' + out.map(function (n) { return '<div class="rowline"><div>' + esc(n) + '</div></div>'; }).join('') + '</div>', false) : '') +
+      '<div class="pad no-print"><button class="btn outline small" id="useCsv">' + esc(t('useCsv')) + '</button></div>';
+  }
   function renderState() {
     var fileYears = stYears('level'), allYears = stYears('referees');
     var open = fileYears.length && stVal(fileYears[fileYears.length - 1], 'referees') < 1500 ? fileYears[fileYears.length - 1] : null;
@@ -4967,6 +4989,7 @@
     html += '<div class="pad"><button class="btn outline small" id="stTable">' + esc(t(ST.table ? 'stHideTable' : 'stShowTable')) + '</button></div>' +
       (ST.table ? '<div class="pad"><table class="dt"><thead><tr><th>' + esc(t('stYear')) + '</th><th>' + esc(t('stRefereesCol')) + '</th><th>' + esc(t('stFirstTime')) + '</th><th>' + esc(t('stRetAllShort')) + '</th><th>' + esc(t('ageU18')) + '</th></tr></thead><tbody>' + allYears.map(function (y) { var r = pct(stVal(y, 'retained_from_prev'), stVal(y, 'prev_total')); return '<tr><td>' + y + (y === open ? '*' : '') + '</td><td>' + fmtN(stVal(y, 'referees')) + '</td><td>' + fmtN(stVal(y, 'new')) + '</td><td>' + (r == null ? '' : r + '%') + '</td><td>' + fmtN(stVal(y, 'age', 'u18')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
       '<div class="pad hint" style="padding-top:12px">' + esc(t('stSources')) + '</div>';
+    html += usageHtml();
     if ((ST.errs || []).length) {
       html += '<div class="pad"><details class="fold"><summary>' + esc(t('errFold').replace('{n}', ST.errs.length)) + '</summary>' + ST.errs.map(function (x) {
         return '<div class="hint" style="margin-top:8px"><b>' + esc(x.msg || '') + '</b><br>' + esc((x.version || '') + ' · ' + t('errTimes').replace('{n}', x.n) + ' · ' + (x.screens || '') + ' · ' + String(x.last_at || '').slice(0, 16).replace('T', ' ')) + '</div>';
@@ -4975,6 +4998,19 @@
       html += '<div class="pad hint">' + esc(t('errNone')) + '</div>';
     }
     $('stateBody').innerHTML = html;
+    var ucsv = $('useCsv'); if (ucsv) ucsv.onclick = async function () {
+      ucsv.disabled = true;
+      var r = await sb.rpc('hub_usage_people'); ucsv.disabled = false;
+      if (r.error) { window.alert(r.error.message); return; }
+      var q = function (x) { x = String(x == null ? '' : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+      var yn = function (b) { return b ? 'yes' : ''; };
+      var csv = 'Name,Referee,Coach or mentor,Referee coach,First sign-in,Latest sign-in\n' + (r.data || []).map(function (x) { return [x.name, yn(x.referee), yn(x.coach), yn(x.referee_coach), x.first_sign_in || '', x.latest_sign_in || ''].map(q).join(','); }).join('\n') + '\n';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      aEl.download = 'hub-sign-ins-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 2000);
+    };
     $('stateBody').querySelectorAll('[data-styear]').forEach(function (b) { b.onclick = function () { ST.year = parseInt(b.getAttribute('data-styear'), 10); renderState(); }; });
     $('stTable').onclick = function () { ST.table = !ST.table; renderState(); };
     $('stateBody').querySelectorAll('[data-radius]').forEach(function (b) { b.onclick = function () { ST.radius = parseInt(b.getAttribute('data-radius'), 10); renderState(); }; });
@@ -5827,7 +5863,7 @@
     if (h === 'setup') { if (!iCan('setup')) { location.hash = '#day'; return; } $('setupBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-setup'); SU.ev = null; loadSetup().then(renderSetup).catch(function (e) { $('setupBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; $('personCard').innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
-    if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
+    if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'center/evals') { CC.tab = 'evals'; h = 'center'; }
     if (h === 'center') { if (!iCan('review')) { location.hash = '#day'; return; } $('centerBody').innerHTML = skelCard() + skelCard(); show('s-center'); loadCenter().then(renderCenter).catch(function (e) { $('centerBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'review') { if (!iCan('review')) { location.hash = '#day'; return; } $('reviewList').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-review'); loadReview().then(renderReview).catch(function (e) { $('reviewList').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
