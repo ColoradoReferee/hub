@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.06-c';
+  var VERSION = '2026.12.07-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2708,6 +2708,7 @@
     $('evalsEntry').innerHTML = iCan('evaluations') ? '<a class="rowbtn" href="#coach" style="margin-top:8px"><span><span class="t">' + esc(t('myEvalsTitle')) + '</span>' + (S.myEvalsOpenN ? ' <span class="pillbadge">' + (S.myEvalsOpenN > 99 ? '99+' : S.myEvalsOpenN) + '</span>' : '') + '<br><span class="s">' + esc(t('evalsEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('eodEntry').innerHTML = canEod() ? '<a class="rowbtn" href="#eod" style="margin-top:8px"><span><span class="t">' + esc(t('eodEntry')) + '</span>' + pillBadge('pay') + '<br><span class="s">' + esc(t('eodEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('setupEntry').innerHTML = iCan('setup') ? '<a class="rowbtn" href="#setup" style="margin-top:8px"><span><span class="t">' + esc(t('setupEntry')) + '</span><br><span class="s">' + esc(t('setupEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    $('emergEntry').innerHTML = canEmerg() ? '<a class="rowbtn" href="#emerg" style="margin-top:8px"><span><span class="t">' + esc(t('emergEntry')) + '</span><br><span class="s">' + esc(t('emergEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('peopleEntry').innerHTML = iCan('people') ? '<a class="rowbtn" href="#people" style="margin-top:8px"><span><span class="t">' + esc(t('peopleEntry')) + '</span>' + pillBadge('names') + '<br><span class="s">' + esc(t('peopleEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     wireFeedback();
     loadPills();
@@ -2784,6 +2785,41 @@
 
   // ── Coaching ─────────────────────────────────────────────────────
   function iCan(section) { return !!(S.me && (S.me.unlocks || []).indexOf(section) >= 0); }
+
+  // Emergency contacts (187, 188): a name search that returns a minor's
+  // parent or guardian. Searches run on the button, never as you type,
+  // because every one is written to the audit log.
+  function canEmerg() { return iCan('emergency') || iCan('private'); }
+  function emergWide() { return iCan('private') || iCan('command_center') || iCan('schedule_view') || iCan('state_view'); }
+  function emergDigits(p) { return String(p || '').replace(/[^\d+]/g, ''); }
+  function emergPhone(label, phone) {
+    var d = emergDigits(phone); if (!d) return '';
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span><b>' + esc(label) + '</b><br><span class="hint">' + esc(phone) + '</span></span>' +
+      '<span style="display:flex;gap:6px"><a class="btn primary small" href="tel:' + esc(d) + '">' + esc(t('emergCall')) + '</a><a class="btn outline small" href="sms:' + esc(d) + '">' + esc(t('emergText')) + '</a></span></div>';
+  }
+  function renderEmerg(list, note) {
+    $('emergLead').textContent = t(emergWide() ? 'emergLead' : 'emergLeadClass');
+    if (!list) { $('emergBody').innerHTML = note ? '<div class="msg bad">' + esc(note) + '</div>' : ''; return; }
+    if (!list.length) { $('emergBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('emergNone')) + '</div></div>'; return; }
+    $('emergBody').innerHTML = list.map(function (p) {
+      var cs = (p.contacts || []).filter(function (c) { return c.phone || c.email; });
+      return '<div class="card"><div class="disp" style="font-size:24px">' + esc(p.name) + '</div><div class="hint">' + esc(t('emergAge')) + ' ' + esc(String(p.age)) + '</div>' +
+        (cs.length ? cs.map(function (c) {
+          var nm = (c.name || c.email || '') + (c.verified ? '' : ' (' + t('emergUnverified') + ')');
+          return (c.phone ? emergPhone(nm, c.phone) : '<div style="margin-top:8px"><b>' + esc(nm) + '</b></div>') +
+            (c.email ? '<div class="hint"><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></div>' : '');
+        }).join('') : '<div class="msg bad" style="margin-top:8px">' + esc(t('emergNoContact')) + '</div>') +
+        emergPhone(t('emergOwn'), p.phone) + '</div>';
+    }).join('');
+  }
+  async function searchEmerg() {
+    var q = $('emergQ').value.trim();
+    if (q.length < 2) { renderEmerg(null, t('emergShort')); return; }
+    busy(true);
+    try { var r = await sb.rpc('emergency_lookup', { p_q: q }); if (r.error) throw r.error; renderEmerg(r.data || []); }
+    catch (e) { renderEmerg(null, t('reviewFailed') + ' ' + (e && e.message || '')); }
+    busy(false);
+  }
   var AREAS = ['laws', 'reading', 'fitness', 'presence'];
   // The day the Coaching screen shows. Today unless the coach picked another
   // game day (a tournament on Saturday, looked at on Monday).
@@ -5904,6 +5940,7 @@
     if (h === 'eod') { if (!canEod()) { location.hash = '#day'; return; } $('eodBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-eod'); loadEod().then(renderEod).catch(function (e) { $('eodBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'assign') { if (!iCan('assigning')) { location.hash = '#day'; return; } $('assignBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-assign'); loadAssign().then(renderAssign).catch(function (e) { $('assignBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'setup') { if (!iCan('setup')) { location.hash = '#day'; return; } $('setupBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-setup'); SU.ev = null; loadSetup().then(renderSetup).catch(function (e) { $('setupBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
+    if (h === 'emerg') { if (!canEmerg()) { location.hash = '#day'; return; } show('s-emerg'); renderEmerg(null); setTimeout(function () { $('emergQ').focus(); }, 50); return; }
     if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; $('personCard').innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(function () { return sb.rpc('visit_report', { p_days: 30 }).then(function (r) { ST.visits = r.data || null; }, function () { ST.visits = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
@@ -5992,8 +6029,8 @@
     ['themeBtn0', 'themeBtn1', 'themeBtn2'].forEach(function (id) { $(id).onclick = toggleTheme; });
     ['langBtn0', 'langBtn1', 'langBtn2'].forEach(function (id) { $(id).onclick = function () { setLang(S.lang === 'es' ? 'en' : 'es'); }; });
     $('markSignin').src = C.marks.csa; $('markDay').src = C.marks.csa;
-    ['markGame', 'markNotes', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily'].forEach(function (id) { $(id).src = C.marks.program; });
-    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20'].forEach(function (id) { $(id).src = C.marks.ja; });
+    ['markGame', 'markNotes', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg'].forEach(function (id) { $(id).src = C.marks.program; });
+    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21'].forEach(function (id) { $(id).src = C.marks.ja; });
     $('peopleQ').oninput = function () { var q = $('peopleQ').value.trim(); clearTimeout(PP.timer); PP.timer = setTimeout(function () { searchPeople(q); }, 300); };
     $('peopleQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); } };
     $('staffBtn').onclick = function () { renderStaff(); };
@@ -6007,6 +6044,8 @@
       PILLS.at = 0;
       loadPills().then(function () { if (lbn) lbn.innerHTML = pillBadge('names'); });
     }
+    $('emergGo').onclick = searchEmerg;
+    $('emergQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); searchEmerg(); } };
     $('peopleGo').onclick = function () { clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); };
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-tab="staff"]'); if (a && a.getAttribute('href') === '#ops') OPS.openStaff = true; });
     $('signOut').onclick = async function (e) { e.preventDefault(); liveStop(); await sb.auth.signOut(); try { localStorage.removeItem('hub-snap'); } catch (e2) {} S.me = null; location.hash = ''; show('s-signin'); };
