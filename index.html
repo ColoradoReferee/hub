@@ -99,6 +99,7 @@
       <div id="stateEntry"></div>
       <div id="peopleEntry"></div>
       <div id="setupEntry"></div>
+      <div id="schedEntry"></div>
       <div id="emergEntry"></div>
       <div id="evalsEntry"></div>
       <div id="eodEntry"></div>
@@ -255,6 +256,15 @@
     <div class="credit" style="margin-top:auto"><span class="chip"><img id="ja19" alt=""></span><span class="ver"></span></div>
   </section>
 
+  <section class="screen" id="s-sched">
+    <div class="top">
+      <a class="backlink" href="#day"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span data-t="yourDay"></span></a>
+      <img id="markSched" alt="Colorado Soccer Referee Program" style="width:36px;height:40px;object-fit:contain">
+    </div>
+    <div class="pad" style="padding-top:16px"><div class="disp" style="font-size:44px" data-t="schedTitle"></div><div class="lead" data-t="schedLead"></div></div>
+    <div id="schedBody"></div>
+    <div class="credit" style="margin-top:auto"><span class="chip"><img id="ja22" alt=""></span><span class="ver"></span></div>
+  </section>
   <section class="screen" id="s-emerg">
     <div class="top">
       <a class="backlink" href="#day"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span data-t="yourDay"></span></a>
@@ -350,10 +360,10 @@
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="lang.js?v=2026.12.07-a"></script>
+<script src="lang.js?v=2026.12.07-b"></script>
 <script src="pacer.js?v=2026.11.24-b"></script>
 <script src="fieldmap.js?v=2026.11.24-b"></script>
-<script src="app.js?v=2026.12.07-a"></script>
+<script src="app.js?v=2026.12.07-b"></script>
 <script>if ("serviceWorker" in navigator) { addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
 </body>
 </html>

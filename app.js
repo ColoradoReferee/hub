@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.07-a';
+  var VERSION = '2026.12.07-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2708,6 +2708,7 @@
     $('evalsEntry').innerHTML = iCan('evaluations') ? '<a class="rowbtn" href="#coach" style="margin-top:8px"><span><span class="t">' + esc(t('myEvalsTitle')) + '</span>' + (S.myEvalsOpenN ? ' <span class="pillbadge">' + (S.myEvalsOpenN > 99 ? '99+' : S.myEvalsOpenN) + '</span>' : '') + '<br><span class="s">' + esc(t('evalsEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('eodEntry').innerHTML = canEod() ? '<a class="rowbtn" href="#eod" style="margin-top:8px"><span><span class="t">' + esc(t('eodEntry')) + '</span>' + pillBadge('pay') + '<br><span class="s">' + esc(t('eodEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('setupEntry').innerHTML = iCan('setup') ? '<a class="rowbtn" href="#setup" style="margin-top:8px"><span><span class="t">' + esc(t('setupEntry')) + '</span><br><span class="s">' + esc(t('setupEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    $('schedEntry').innerHTML = canSched() ? '<a class="rowbtn" href="#sched" style="margin-top:8px"><span><span class="t">' + esc(t('schedEntry')) + '</span><br><span class="s">' + esc(t('schedEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('emergEntry').innerHTML = canEmerg() ? '<a class="rowbtn" href="#emerg" style="margin-top:8px"><span><span class="t">' + esc(t('emergEntry')) + '</span><br><span class="s">' + esc(t('emergEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('peopleEntry').innerHTML = iCan('people') ? '<a class="rowbtn" href="#people" style="margin-top:8px"><span><span class="t">' + esc(t('peopleEntry')) + '</span>' + pillBadge('names') + '<br><span class="s">' + esc(t('peopleEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     wireFeedback();
@@ -2785,6 +2786,41 @@
 
   // ── Coaching ─────────────────────────────────────────────────────
   function iCan(section) { return !!(S.me && (S.me.unlocks || []).indexOf(section) >= 0); }
+
+  // Read-only schedule (187, 189): the day's games by venue and field
+  // for titles that hold schedule_view without the game-day board.
+  // Nothing on this screen writes.
+  var SCH = { date: null, venue: '', games: [] };
+  function canSched() { return iCan('schedule_view') && !iCan('command_center'); }
+  async function loadSched() {
+    if (!SCH.date) SCH.date = todayStr();
+    var r = await fetchAll(function () { return sb.from('games').select('game_id,kickoff,venue,field,age_group,competition,home,away,cr,ar1,ar2,fourth,game_num,status').eq('date', SCH.date).not('status', 'in', '(C,X,canceled_no_pay)').order('kickoff'); });
+    if (r.error) throw r.error;
+    SCH.games = r.data || [];
+  }
+  function renderSched() {
+    var venues = {}; SCH.games.forEach(function (g) { venues[g.venue || ''] = (venues[g.venue || ''] || 0) + 1; });
+    var vn = Object.keys(venues).sort();
+    if (SCH.venue && !venues[SCH.venue]) SCH.venue = '';
+    var list = SCH.games.filter(function (g) { return !SCH.venue || (g.venue || '') === SCH.venue; });
+    var byV = {}; list.forEach(function (g) { (byV[g.venue || ''] = byV[g.venue || ''] || []).push(g); });
+    var head = '<div class="datebar"><button class="iconbtn" data-sday="-1" aria-label="' + esc(t('schedPrev')) + '">&#8249;</button><div class="d">' + esc(dayLong(SCH.date)) + '</div><button class="iconbtn" data-sday="1" aria-label="' + esc(t('schedNext')) + '">&#8250;</button></div>' +
+      (vn.length > 1 ? '<div class="pad" style="padding-top:10px"><label class="sr" for="schedVenue">' + esc(t('schedAllVenues')) + '</label><select id="schedVenue" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('schedAllVenues')) + ' (' + SCH.games.length + ')</option>' +
+        vn.map(function (v) { return '<option value="' + esc(v) + '"' + (v === SCH.venue ? ' selected' : '') + '>' + esc(v || '?') + ' (' + venues[v] + ')</option>'; }).join('') + '</select></div>' : '');
+    var body = !list.length ? '<div class="card"><div class="hint">' + esc(t('schedNone')) + '</div></div>' :
+      Object.keys(byV).sort().map(function (v) {
+        var gs = byV[v].slice().sort(function (a, b) { return String(a.field || '').localeCompare(String(b.field || ''), undefined, { numeric: true }) || String(a.kickoff).localeCompare(String(b.kickoff)); });
+        return '<div class="card"><div class="disp" style="font-size:24px">' + esc(v || '?') + '</div><div class="hint">' + gs.length + ' ' + esc(t('schedGames')) + '</div>' +
+          gs.map(function (g) {
+            var crew = ['cr', 'ar1', 'ar2', 'fourth'].map(function (k) { return k === 'fourth' && !g[k] ? null : (g[k] || t('schedOpen')); }).filter(Boolean).join(' · ');
+            return '<div class="item" style="display:block"><div><b>' + esc(clock(g.kickoff)) + '</b> · ' + esc(t('schedField')) + ' ' + esc(g.field || '?') + (g.age_group ? ' · ' + esc(g.age_group) : '') + '</div>' +
+              '<div>' + esc([g.home, g.away].filter(Boolean).join(' v ')) + '</div><div class="hint">' + esc(crew) + '</div></div>';
+          }).join('') + '</div>';
+      }).join('');
+    $('schedBody').innerHTML = head + body;
+    $('schedBody').querySelectorAll('[data-sday]').forEach(function (b) { b.onclick = function () { SCH.date = shiftDate(SCH.date, parseInt(b.getAttribute('data-sday'), 10)); loadSched().then(renderSched); }; });
+    var sv = $('schedVenue'); if (sv) sv.onchange = function () { SCH.venue = sv.value; renderSched(); };
+  }
 
   // Emergency contacts (187, 188): a name search that returns a minor's
   // parent or guardian. Searches run on the button, never as you type,
@@ -5940,6 +5976,7 @@
     if (h === 'eod') { if (!canEod()) { location.hash = '#day'; return; } $('eodBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-eod'); loadEod().then(renderEod).catch(function (e) { $('eodBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'assign') { if (!iCan('assigning')) { location.hash = '#day'; return; } $('assignBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-assign'); loadAssign().then(renderAssign).catch(function (e) { $('assignBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'setup') { if (!iCan('setup')) { location.hash = '#day'; return; } $('setupBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-setup'); SU.ev = null; loadSetup().then(renderSetup).catch(function (e) { $('setupBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
+    if (h === 'sched') { if (!canSched()) { location.hash = '#day'; return; } $('schedBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-sched'); loadSched().then(renderSched).catch(function (e) { $('schedBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'emerg') { if (!canEmerg()) { location.hash = '#day'; return; } show('s-emerg'); renderEmerg(null); setTimeout(function () { $('emergQ').focus(); }, 50); return; }
     if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; $('personCard').innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
@@ -6029,8 +6066,8 @@
     ['themeBtn0', 'themeBtn1', 'themeBtn2'].forEach(function (id) { $(id).onclick = toggleTheme; });
     ['langBtn0', 'langBtn1', 'langBtn2'].forEach(function (id) { $(id).onclick = function () { setLang(S.lang === 'es' ? 'en' : 'es'); }; });
     $('markSignin').src = C.marks.csa; $('markDay').src = C.marks.csa;
-    ['markGame', 'markNotes', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg'].forEach(function (id) { $(id).src = C.marks.program; });
-    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21'].forEach(function (id) { $(id).src = C.marks.ja; });
+    ['markGame', 'markNotes', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg', 'markSched'].forEach(function (id) { $(id).src = C.marks.program; });
+    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21', 'ja22'].forEach(function (id) { $(id).src = C.marks.ja; });
     $('peopleQ').oninput = function () { var q = $('peopleQ').value.trim(); clearTimeout(PP.timer); PP.timer = setTimeout(function () { searchPeople(q); }, 300); };
     $('peopleQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); } };
     $('staffBtn').onclick = function () { renderStaff(); };
