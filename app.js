@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.07-d';
+  var VERSION = '2026.12.07-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2827,6 +2827,64 @@
     var sv = $('schedVenue'); if (sv) sv.onchange = function () { SCH.venue = sv.value; renderSched(); };
   }
 
+  // Private details (192): the 'private' key opens a person's phone,
+  // email, date of birth and address, fetched on a tap because each
+  // view is written to the audit log. Used on the person card and the
+  // referee card.
+  function privHtml(tag) {
+    return iCan('private') ? '<div id="priv_' + tag + '"><button class="btn outline small" data-priv="' + tag + '">' + esc(t('privShow')) + '</button><div class="hint">' + esc(t('privHint')) + '</div></div>' : '';
+  }
+  function privDetail(d) {
+    if (!d) return '<div class="hint">' + esc(t('privNone')) + '</div>';
+    var row = function (label, v) { return v ? '<div style="margin-top:6px"><span class="hint" style="font-weight:700">' + esc(label) + '</span><br>' + v + '</div>' : ''; };
+    var ph = emergDigits(d.phone);
+    var cs = (d.contacts || []).filter(function (c) { return c.name || c.phone || c.email; });
+    var out = row(t('privPhone'), ph ? '<a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a>' : '') +
+      row(t('privEmail'), d.email ? '<a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a>' : '') +
+      row(t('privDob'), d.dob ? esc(String(d.dob)) + (d.age != null ? ' (' + esc(t('privAge')) + ' ' + esc(String(d.age)) + ')' : '') : '') +
+      row(t('privAddr'), esc([d.city, d.state, d.zip].filter(Boolean).join(', '))) +
+      (cs.length ? row(t('privContacts'), cs.map(function (c) { var cp = emergDigits(c.phone); return esc(c.name || '') + (cp ? ' · <a href="tel:' + esc(cp) + '">' + esc(c.phone) + '</a>' : '') + (c.email ? ' · <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''); }).join('<br>')) : '');
+    return '<div class="hint" style="font-weight:700">' + esc(t('privTitle')) + '</div>' + (out || '<div class="hint">' + esc(t('privNone')) + '</div>');
+  }
+  function wirePriv(root, tag, personId) {
+    var b = root.querySelector('[data-priv="' + tag + '"]'); if (!b) return;
+    b.onclick = async function () {
+      b.disabled = true;
+      try { var r = await sb.rpc('person_private', { p_person: personId }); if (r.error) throw r.error; var box = $('priv_' + tag); if (box) box.innerHTML = privDetail(r.data); }
+      catch (e) { b.disabled = false; var bx = $('priv_' + tag); if (bx) bx.insertAdjacentHTML('beforeend', '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'); }
+    };
+  }
+
+  // Areas (192): the assigning groups, events and venues a person is
+  // responsible for. People managers set them on the person card; the
+  // end-of-day rule reads them.
+  function areasHtml(list, opts) {
+    if (!iCan('people') || !list || !opts) return '';
+    var kinds = ['group', 'event', 'venue'];
+    var sel = 'font:inherit;flex:1;min-width:0;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)';
+    return '<div><div class="hint" style="font-weight:700">' + esc(t('arTitle')) + '</div><div class="hint">' + esc(t('arHint')) + '</div><div>' +
+      (list.length ? list.map(function (a) { return '<span class="pill ok" style="margin:4px 4px 0 0">' + esc(t('arKinds.' + a.kind)) + ': ' + esc(a.label || a.ref) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-artake="' + a.id + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('arNone')) + '</span>') + '</div>' +
+      '<div class="go" style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap"><select id="arKind" style="' + sel + '">' + kinds.map(function (k) { return '<option value="' + k + '">' + esc(t('arKinds.' + k)) + '</option>'; }).join('') + '</select>' +
+      '<select id="arRef" style="' + sel + '"></select><button class="btn outline small" id="arAdd">' + esc(t('arAdd')) + '</button></div><div class="msg" id="arMsg" hidden></div></div>';
+  }
+  function wireAreas(personId, opts, again) {
+    var k = $('arKind'), r = $('arRef'); if (!k || !r) return;
+    var fill = function () { r.innerHTML = '<option value="">' + esc(t('arPick')) + '</option>' + ((opts[k.value] || []).map(function (o) { return '<option value="' + esc(o.ref) + '">' + esc(o.label || o.ref) + '</option>'; }).join('')); };
+    fill(); k.onchange = fill;
+    $('arAdd').onclick = async function () {
+      if (!r.value) return;
+      var x = await sb.rpc('area_add', { p_person: personId, p_kind: k.value, p_ref: r.value });
+      if (x.error) { say('arMsg', t('reviewFailed') + ' ' + (x.error.message || ''), 'bad'); return; }
+      again();
+    };
+    $('personCard').querySelectorAll('[data-artake]').forEach(function (b) { b.onclick = async function () {
+      if (!window.confirm(t('arRemoveConfirm'))) return;
+      var x = await sb.rpc('area_remove', { p_id: parseInt(b.getAttribute('data-artake'), 10) });
+      if (x.error) { say('arMsg', t('reviewFailed') + ' ' + (x.error.message || ''), 'bad'); return; }
+      again();
+    }; });
+  }
+
   // Emergency contacts (187, 188): a name search that returns a minor's
   // parent or guardian. Searches run on the button, never as you type,
   // because every one is written to the audit log.
@@ -4264,6 +4322,15 @@
     PP.results = r.data || [];
     renderPeople();
   }
+  // Areas for the open person, tolerant of a database without 192.
+  async function loadAreas(personId) {
+    PP.areas = null;
+    if (!iCan('people')) return;
+    try {
+      var x = await Promise.all([sb.rpc('area_list', { p_person: personId }), PP.areaOpts ? Promise.resolve({ data: PP.areaOpts }) : sb.rpc('area_options')]);
+      if (!x[0].error && !x[1].error && x[1].data) { PP.areas = x[0].data || []; PP.areaOpts = x[1].data; }
+    } catch (e) { PP.areas = null; }
+  }
   async function openPerson(id) {
     var p = PP.results.filter(function (x) { return String(x.id) === String(id); })[0];
     if (!p) return;
@@ -4274,6 +4341,7 @@
     try { var al = await sb.rpc('list_emails', { p_person: p.id }); PP.aliases = al.data || []; } catch (e2) { PP.aliases = []; }
     try { var ce = await sb.rpc('person_certs', { p_person: p.id }); PP.certs = ce.data || null; } catch (e3) { PP.certs = null; }
     PP.writer = null;
+    await loadAreas(p.id);
     if (iCan('review')) { try { var wr = await sb.rpc('writer_ok_get', { p_person: p.id }); PP.writer = wr.data || null; } catch (e4) { PP.writer = null; } }
     await loadCatalog();
     // The card belongs under the tapped name, not at the bottom of a
@@ -4342,6 +4410,8 @@
     $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + esc(p.city || '') + (minor ? ', ' + esc(t('greenBadge')) : '') + '</div></div>' +
       certsHtml(PP.certs) +
       writerHtml(PP.writer) +
+      privHtml('pp') +
+      areasHtml(PP.areas, PP.areaOpts) +
       '<div><div class="hint" style="font-weight:700">' + esc(t('lcTitles')) + '</div><div>' + (lc.length ? lc.map(function (h) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + '</span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('coTitles')) + '</div><div>' + (co.length ? co.map(function (h) { return '<span class="pill ok" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-take="' + esc(h.title_code) + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('addTitle')) + '</div><div class="chips" style="margin-top:6px">' + givable.map(function (c) { return '<button class="chip-btn" data-give="' + esc(c.code) + '">' + esc(c.label) + '</button>'; }).join('') + '</div></div>' +
@@ -4358,6 +4428,8 @@
         ((PP.aliases || []).length ? PP.aliases.map(function (a) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(a.email) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-altake="' + a.id + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div>' +
         '<div class="go" style="margin-top:6px"><input id="ppAliasEmail" type="email" placeholder="' + esc(t('aliasPh')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppAliasAdd">' + esc(t('aliasAdd')) + '</button></div></div>' +
       '<div class="msg" id="ppMsg" hidden></div></div>';
+    wirePriv($('personCard'), 'pp', p.id);
+    if (PP.areas && PP.areaOpts) wireAreas(p.id, PP.areaOpts, async function () { await loadAreas(p.id); renderPerson(); });
     var wrT = $('wrToggle'); if (wrT) wrT.onclick = async function () {
       var on = !(PP.writer && PP.writer.ok);
       if (!window.confirm(on ? t('wrConfirmOn') : t('wrConfirmOff'))) return;
@@ -4571,7 +4643,7 @@
   // generator against an accidental second tap killing a live code.
   var CODE_MADE = {};
   var EOD = { mine: [], all: [], date: '', venues: [], role: 'sc', edit: null, pay: null };
-  function canEod() { return iCan('coaching') || iCan('scheduling') || iCan('command_center'); }
+  function canEod() { return iCan('coaching') || iCan('scheduling') || iCan('command_center') || iCan('eod_view'); }
   function roleLabel(r) { var k = String(r || 'other').toLowerCase(), v = t('roles.' + k); return v === 'roles.' + k ? k.toUpperCase() : v; }
   async function eodVenuesFor(date) {
     var g = await fetchAll(function () { return sb.from('games').select('venue').eq('date', date).not('status', 'in', '(C,X,canceled_no_pay)').order('venue'); });
@@ -5306,6 +5378,7 @@
         (c.next_game ? '<div class="card" style="border-color:var(--gold);gap:4px;margin-top:4px"><b>' + esc(t('refNext')) + '</b><div>' + esc(dayLong(c.next_game)) + ', ' + esc(clock(c.next_kickoff)) + ', ' + esc(c.next_venue || '') + (c.next_field ? ', ' + esc(c.next_field) : '') + '</div><div class="hint">' + esc(t('refNextHint')) + '</div></div>' : '') +
         '<div id="refUpcoming"><div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div></div>', false) +
       (c.person_id ? ceuBlock(ceuRows, REF.ceuAdd) : '');
+    if (c.person_id && iCan('private')) { $('refBody').insertAdjacentHTML('beforeend', '<div class="card">' + privHtml('ref') + '</div>'); wirePriv($('refBody'), 'ref', c.person_id); }
     if (c.person_id) wireCeu($('refBody'), c.person_id, REF, function () { renderRef(name); });
     $('refBody').querySelectorAll('[data-reftab]').forEach(function (b) {
       b.onclick = function () {
