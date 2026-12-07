@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.07-e';
+  var VERSION = '2026.12.07-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4307,7 +4307,9 @@
     PP.q = q;
     if (q.length < 2) { PP.results = []; renderPeople(); return; }
     var parts = q.split(/\s+/).filter(Boolean);
-    var query = sb.from('people').select('id,first_name,last_name,city,dob,email').limit(20);
+    // No date of birth here: the search only needs to know who is under
+    // 18, and the birth date itself belongs behind Private details (192).
+    var query = sb.from('people').select('id,first_name,last_name,city,email').limit(20);
     // Josh finds Joshua, Duhl Josh finds Joshua Duhl, mid-name pieces match.
     var tok = function (v) { return String(v).replace(/[,()]/g, ' ').trim(); };
     if (parts.length >= 2) {
@@ -4320,6 +4322,15 @@
     busy(true); var r = await query.order('last_name').order('first_name'); busy(false);
     if (PP.q !== q) return;
     PP.results = r.data || [];
+    // Who is a minor, as a yes or no. If that view cannot be read, fall
+    // back to the birth dates so the green badge is never silently lost.
+    var pids = PP.results.map(function (x) { return x.id; });
+    if (pids.length) {
+      var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids);
+      if (!ag.error) { var gm = {}; (ag.data || []).forEach(function (x) { gm[String(x.person_id)] = !!x.green_badge; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
+      else { var db = await sb.from('people').select('id,dob').in('id', pids); var lim = new Date(Date.now() - 18 * 365.25 * 86400000); (db.data || []).forEach(function (x) { var hit = PP.results.filter(function (y) { return y.id === x.id; })[0]; if (hit) hit.minor = !!(x.dob && new Date(x.dob) > lim); }); }
+      if (PP.q !== q) return;
+    }
     renderPeople();
   }
   // Areas for the open person, tolerant of a database without 192.
@@ -4406,7 +4417,7 @@
     var byCode = {}; PP.catalog.forEach(function (c) { byCode[c.code] = c; });
     var lc = PP.held.filter(function (h) { return h.source !== 'manual'; }), co = PP.held.filter(function (h) { return h.source === 'manual'; });
     var givable = PP.catalog.filter(function (c) { return !c.from_license.length && !co.some(function (h) { return h.title_code === c.code; }); });
-    var minor = p.dob && new Date(p.dob) > new Date(Date.now() - 18 * 365.25 * 86400000);
+    var minor = !!p.minor;
     $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + esc(p.city || '') + (minor ? ', ' + esc(t('greenBadge')) : '') + '</div></div>' +
       certsHtml(PP.certs) +
       writerHtml(PP.writer) +
