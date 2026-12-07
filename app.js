@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.07-c';
+  var VERSION = '2026.12.07-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2788,7 +2788,8 @@
   function iCan(section) { return !!(S.me && (S.me.unlocks || []).indexOf(section) >= 0); }
   // Setup is three keys (187): program settings ('setup', which opens
   // everything), classes and sessions ('setup_events'), venues and
-  // fields ('setup_venues').
+  // fields ('setup_venues'). Tournament and league events ride with
+  // classes and sessions; fees, the import and the sync stay with 'setup'.
   function canSetup() { return iCan('setup') || iCan('setup_events') || iCan('setup_venues'); }
 
   // Read-only schedule (187, 189): the day's games by venue and field
@@ -4488,11 +4489,11 @@
       var tdy = todayStr(), evDone = SU.events.filter(function (e) { return (e.end_date || e.start_date || '') < tdy; }), evOff = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && !e.active; }), evLive = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && e.active; }).sort(function (a, b) { return String(a.start_date || '').localeCompare(String(b.start_date || '')); });
       var evPick = '<div class="pad" style="padding-top:10px"><select id="evJump" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('evJump')) + '</option>' + [[t('evCurrent'), evLive], [t('evOffTitle'), evOff], [t('evCompleted'), evDone]].map(function (grp) { return grp[1].length ? '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.id) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></div>';
       var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues');
-      $('setupBody').innerHTML = (suFull ? rulesCard + feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suFull ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
+      $('setupBody').innerHTML = (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
         (evOff.length ? fold('evoff', t('evOffTitle'), evOff.length, '<div class="list">' + evOff.map(evItem).join('') + '</div>', false) : '') +
         (evDone.length ? fold('evdone', t('evCompleted'), evDone.length, '<div class="list">' + evDone.map(evItem).join('') + '</div>', false) : '')) + (suVen ? venuesSetupHtml() : '') + (suFull ? importSetupHtml() + syncSetupHtml() : '');
       if (suEv) wireSessionsSetup($('setupBody')); if (suVen) wireVenuesSetup($('setupBody')); if (suFull) { wireFees($('setupBody')); wireImport($('setupBody')); }
-      if (!suFull) return;
+      if (!suEv) return;
       $('evNew').onclick = function () { SU.ev = blankEvent(); SU.check = null; renderSetup(); };
       $('evJump').onchange = function () { var src = SU.events.filter(function (x) { return x.id === $('evJump').value; })[0]; if (!src) return; SU.ev = JSON.parse(JSON.stringify(src)); SU.ev.venues = SU.ev.venues || []; SU.ev.tools = SU.ev.tools || []; SU.ev.alert_emails = SU.ev.alert_emails || []; SU.check = null; renderSetup(); };
       $('setupBody').querySelectorAll('[data-ev]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var src = SU.events.filter(function (x) { return x.id === a.getAttribute('data-ev'); })[0]; SU.ev = JSON.parse(JSON.stringify(src)); SU.ev.venues = SU.ev.venues || []; SU.ev.tools = SU.ev.tools || []; SU.ev.alert_emails = SU.ev.alert_emails || []; SU.check = null; renderSetup(); }; });
@@ -5122,7 +5123,7 @@
   }
 
   // ── A referee's card: from any name, anywhere ────────────────────
-  function canSeeRef() { return iCan('coaching') || iCan('review') || iCan('command_center'); }
+  function canSeeRef() { return iCan('coaching') || iCan('notes_read') || iCan('review') || iCan('command_center'); }
   function refLink(name) {
     if (!name || !canSeeRef() || /^(tbd|open|none)$/i.test(name)) return esc(name || '');
     return '<a class="refname" href="#ref/' + encodeURIComponent(name) + '">' + esc(name) + '</a>';
