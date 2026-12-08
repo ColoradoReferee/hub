@@ -44,7 +44,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.07-f';
+  var VERSION = '2026.12.08-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1443,7 +1443,7 @@
   function stdKey(x) { return FIT[x && x.standard] ? x.standard : 'national'; }
   function fitStd(x) { return FIT[stdKey(x)]; }
   function stdLine(x) { var f = fitStd(x); return t('fitStd.' + stdKey(x)) + ': ' + t('fitStdLine').replace('{rsa}', f.rsa.toFixed(1)).replace('{run}', f.run).replace('{walk}', f.walk); }
-  var SES_SEL = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url';
+  var SES_SEL = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url,checkin_open';
   // ── Payments (Stripe collections; free stays free) ───────────────
   var FEES = { loaded: false, eval: {} };
   async function loadFees_() {
@@ -1479,7 +1479,7 @@
     var today = todayStr(), back = new Date(Date.now() - 120 * 86400000);
     var r = await Promise.all([
       sb.from('sessions').select(SES_SEL).gte('date', today).eq('active', true).order('date').order('start_time'),
-      sb.from('session_signups').select('id,session_id,status,result').eq('person_id', S.me.person_id),
+      sb.from('session_signups').select('id,session_id,status,result,checked_in_at').eq('person_id', S.me.person_id),
       sb.rpc('session_counts'),
       sb.from('session_signups').select('status,sessions!inner(kind,date,standard)').eq('person_id', S.me.person_id).eq('status', 'passed').eq('sessions.kind', 'fitness').gte('sessions.date', today.slice(0, 4) + '-01-01'),
       sb.from('licenses').select('season').eq('person_id', S.me.person_id).order('season', { ascending: false }).limit(1),
@@ -1542,6 +1542,16 @@
     if (SES.season >= target) return '<div class="card" style="gap:4px"><span class="pill ok" style="align-self:flex-start">' + esc(t('regDone').replace('{y}', target)) + '</span></div>';
     return '<div class="card" style="gap:8px;border-color:var(--red)"><b>' + esc(t('regTitle').replace('{y}', target)) + '</b><div class="hint">' + esc(t('regBody').replace('{y}', target).replace('{prev}', target - 1)) + '</div><a class="btn primary" href="' + LC_URL + '" target="_blank" rel="noopener">' + esc(t('regGo')) + '</a></div>';
   }
+  // Self check-in (194): when staff have opened check-in for a session,
+  // each person types the code from the room on their own phone. The
+  // database checks the code; it never reaches the phone.
+  function sesCheckinHtml(x, me) {
+    if (me && me.checked_in_at) return '<br><span class="pill ok" style="margin-top:6px">' + esc(t('sesCheckedIn')) + '</span>';
+    if (!x.checkin_open) return '';
+    return '<div class="no-print" style="margin-top:8px;display:flex;gap:6px;align-items:center"><label class="sr" for="sesCk' + x.id + '">' + esc(t('sesCheckinCode')) + '</label>' +
+      '<input id="sesCk' + x.id + '" data-ses-code="' + x.id + '" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="' + esc(t('sesCheckinCode')) + '" style="font:inherit;flex:1;min-width:0;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' +
+      '<button class="btn primary small" data-ses-checkin="' + x.id + '">' + esc(t('sesCheckin')) + '</button></div>';
+  }
   function signupCardHtml() {
     var list = SES.list.filter(function (x) { return x.open_to !== 'invite' || mySignup(x.id); });
     if (!list.length) return reregisterHtml() + (SES.badge ? '<div class="card" style="gap:8px;border-color:var(--gold)">' + fitBadgeHtml(SES.badge) + '</div>' : '');
@@ -1550,11 +1560,11 @@
     var inner = '<div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;padding-bottom:12px">' + fitBadgeHtml(SES.badge) + list.map(function (x) {
       var me = mySignup(x.id), n = SES.counts[String(x.id)] || 0, full = x.capacity && n >= x.capacity && !me, fit = x.kind === 'fitness';
       var payLbl = x.fee_cents > 0 ? t('sesPayJoin').replace('{amt}', money(x.fee_cents)) : t('sesSignUp');
-      var state = me ? (me.status === 'passed' ? t('sesPassed') : me.status === 'failed' ? t('sesFailed') : me.status === 'premium' ? t('fitPremium') : me.status === 'no_show' ? t('sesNoShow') : me.status === 'waitlist' ? t('sesWaitlisted') : t('sesIn')) : (full ? t('sesFull') : (x.capacity ? t('sesSpots').replace('{n}', x.capacity - n) : ''));
+      var state = me ? (me.status === 'passed' ? (fit ? t('sesPassed') : t('sesAttended')) : me.status === 'failed' ? t('sesFailed') : me.status === 'premium' ? t('fitPremium') : me.status === 'no_show' ? t('sesNoShow') : me.status === 'waitlist' ? t('sesWaitlisted') : t('sesIn')) : (full ? t('sesFull') : (x.capacity ? t('sesSpots').replace('{n}', x.capacity - n) : ''));
       var join = !me && !full ? (fit ? '<div class="no-print" style="margin-top:8px"><a class="chip-btn small" style="display:inline-block;text-decoration:none" href="' + FIT_WAIVER_URL + '" target="_blank" rel="noopener">' + esc(t('fitWaiverOpen')) + '</a><label style="display:flex;gap:10px;align-items:flex-start;min-height:44px;margin-top:6px"><input type="checkbox" data-waiver="' + x.id + '" style="width:22px;height:22px;flex:none;margin-top:2px"> <span class="hint">' + esc(t('fitWaiverConfirm')) + '</span></label><button class="btn primary small" data-ses-in="' + x.id + '" disabled>' + esc(payLbl) + '</button></div>' : '<div style="margin-top:8px"><button class="btn primary small" data-ses-in="' + x.id + '">' + esc(payLbl) + '</button></div>') : '';
       return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="flex:1"><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b><br><span class="hint">' + sessionLine(x) + (state ? '. ' + esc(state) : '') + '</span>' + (x.notes ? '<br><span class="hint">' + esc(x.notes) + '</span>' : '') +
         (x.video_url && (me || runsSessions()) ? '<br><a class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none" href="' + esc(x.video_url) + '" target="_blank" rel="noopener">' + esc(t('sesVideoOpen')) + '</a>' : '') +
-        (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + '</div>' +
+        (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + sesCheckinHtml(x, me) + '</div>' +
         (me && ['signed', 'waitlist'].indexOf(me.status) >= 0 ? '<button class="btn outline small" data-ses-out="' + me.id + '">' + esc(t('sesWithdraw')) + '</button>' : '') + '</div>';
     }).join('') + '<div class="msg" id="sesMsg" hidden></div></div>';
     return reregisterHtml() + fold('signup', t('sesTitle'), list.length, inner, false);
@@ -1583,6 +1593,14 @@
       if (x && x.kind === 'fitness') row.waiver_at = new Date().toISOString();
       var r = await sb.from('session_signups').insert(row);
       if (r.error) { b.disabled = false; say('sesMsg', r.error.message, 'bad'); return; }
+      await loadSessions_(); renderDay();
+    }; });
+    root.querySelectorAll('[data-ses-checkin]').forEach(function (b) { b.onclick = async function () {
+      var sid = parseInt(b.getAttribute('data-ses-checkin'), 10), inp = root.querySelector('[data-ses-code="' + sid + '"]'), code = inp ? inp.value.trim() : '';
+      if (!code) { if (inp) inp.focus(); return; }
+      b.disabled = true;
+      var r = await sb.rpc('session_checkin', { p_session: sid, p_code: code });
+      if (r.error) { b.disabled = false; say('sesMsg', /wrong code/i.test(r.error.message || '') ? t('sesCheckinBad') : /not open/i.test(r.error.message || '') ? t('sesCheckinClosed') : r.error.message, 'bad'); return; }
       await loadSessions_(); renderDay();
     }; });
     root.querySelectorAll('[data-ses-out]').forEach(function (b) { b.onclick = async function () {
@@ -1677,6 +1695,21 @@
       SU.fees = rows; FEES.loaded = false; FEES.eval = {}; say('feesMsg', t('feesSaved'), 'ok');
     };
   }
+  // Staff tools on an open session (194): self check-in and a pasted list.
+  function sesToolsHtml(x, roster) {
+    var cin = roster.filter(function (r) { return r.checked_in_at; }).length;
+    var ck = '<div class="card no-print" style="gap:8px"><b>' + esc(t('sesCkTitle')) + '</b><div class="hint">' + esc(t('sesCkHint')) + '</div>' +
+      (x.checkin_open ? '<div class="hint">' + esc(t('sesCkCode')) + '</div><div class="disp" id="sesCkCodeBig" style="font-size:64px;letter-spacing:6px;line-height:1">' + esc(SES.ckCode || '····') + '</div><div class="hint">' + cin + ' ' + esc(t('sesCkCount')) + '</div>' : '') +
+      '<button class="btn ' + (x.checkin_open ? 'outline' : 'primary') + ' small" id="sesCkToggle">' + esc(t(x.checkin_open ? 'sesCkClose' : 'sesCkOpen')) + '</button><div class="msg" id="sesCkMsg" hidden></div></div>';
+    var past = x.date < todayStr(), im = SES.imp;
+    var lst = function (label, arr, bad) { return arr && arr.length ? '<div class="' + (bad ? 'msg bad' : 'hint') + '"><b>' + esc(label) + ' (' + arr.length + ')</b>: ' + esc(arr.join(', ')) + '</div>' : ''; };
+    var imp = '<div class="card no-print" style="gap:8px"><b>' + esc(t('sesImpTitle')) + '</b><div class="hint">' + esc(t('sesImpHint')) + '</div>' +
+      '<label class="sr" for="sesImpText">' + esc(t('sesImpTitle')) + '</label><textarea id="sesImpText" rows="6" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></textarea>' +
+      '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesImpAtt"' + (past ? ' checked' : '') + ' style="width:22px;height:22px;flex:none"> <span>' + esc(t('sesImpAttended')) + '</span></label>' +
+      '<button class="btn primary small" id="sesImpGo">' + esc(t('sesImpGo')) + '</button><div class="msg" id="sesImpMsg" hidden></div>' +
+      (im ? lst(t('sesImpAdded'), im.added) + lst(t('sesImpAlready'), im.already) + lst(t('sesImpMissing'), im.not_found, true) + lst(t('sesImpMany'), im.ambiguous, true) : '') + '</div>';
+    return ck + imp;
+  }
   function sessionsSetupHtml() {
     if (SES.open) {
       var x = sessionById(SES.open);
@@ -1686,8 +1719,9 @@
       return '<div class="pad no-print" style="padding-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline small" id="sesBack">' + esc(t('back')) + '</button><button class="btn outline small" id="sesPrint">' + esc(t('print')) + '</button><button class="btn outline small" id="sesClose" style="margin-left:auto">' + esc(x.active ? t('sesCancel') : t('sesReopen')) + '</button><button class="btn outline small" id="sesDelete">' + esc(t('sesDelete')) + '</button></div>' +
         '<div class="pad" style="padding-top:12px"><div class="disp" style="font-size:30px">' + esc(x.title) + '</div><div class="hint">' + esc(t('sesKind.' + x.kind)) + '. ' + sessionLine(x) + (x.address ? '. ' + esc(x.address) : '') + '</div><div class="hint">' + n + (x.capacity ? ' / ' + x.capacity : '') + ' ' + esc(t('sesSignedUp')) + '</div></div>' +
         '<div class="card no-print" style="gap:8px"><label class="hint" for="sesVideoUrl">' + esc(t('sesVideoField')) + '</label><input id="sesVideoUrl" type="url" value="' + esc(x.video_url || '') + '" placeholder="https://" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><div class="hint">' + esc(t('sesVideoHint')) + '</div><button class="btn outline small" id="sesVideoSave">' + esc(t('save')) + '</button><div class="msg" id="sesVideoMsg" hidden></div></div>' +
+        sesToolsHtml(x, roster) +
         (x.kind === 'fitness' ? fitSheetHtml(x, roster) :
-        (roster.length ? roster.map(function (r) { return '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + refLink(r.name) + '</b><span class="hint">' + esc(r.status === 'waitlist' ? t('sesWaitlisted') : '') + '</span></div><div class="chips no-print">' + res(r, 'passed', t('sesMarkPassed')) + res(r, 'failed', t('sesMarkFailed')) + res(r, 'no_show', t('sesMarkNoShow')) + res(r, 'signed', t('sesMarkClear')) + '</div></div>'; }).join('') : '<div class="card"><div class="hint">' + esc(t('sesNobody')) + '</div></div>'));
+        (roster.length ? roster.map(function (r) { return '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + refLink(r.name) + '</b><span class="hint">' + esc(r.status === 'waitlist' ? t('sesWaitlisted') : r.checked_in_at ? t('sesCkAt') + ' ' + clock(r.checked_in_at) : '') + '</span></div><div class="chips no-print">' + res(r, 'passed', t('sesMarkAttended')) + res(r, 'failed', t('sesMarkFailed')) + res(r, 'no_show', t('sesMarkNoShow')) + res(r, 'signed', t('sesMarkClear')) + '</div></div>'; }).join('') : '<div class="card"><div class="hint">' + esc(t('sesNobody')) + '</div></div>'));
     }
     var f = SES.form;
     var inp = function (id, v, type, extra) { return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + ' style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
@@ -1792,7 +1826,9 @@
   }
   async function openSession(id) {
     SES.open = id; busy(true);
-    var r = await sb.from('session_signups').select('id,person_id,name,status,result,bib,rsa,interval_warn_run,interval_fail_run,interval_runs,coda,waiver_at,created_at').eq('session_id', id).order('bib', { nullsFirst: false }).order('created_at');
+    SES.ckCode = null; SES.imp = null;
+    var xo = sessionById(id); if (xo && xo.checkin_open) { var ck = await sb.rpc('session_checkin_code', { p_session: id }); SES.ckCode = ck.error ? null : ck.data; }
+    var r = await sb.from('session_signups').select('id,person_id,name,status,result,bib,rsa,interval_warn_run,interval_fail_run,interval_runs,coda,waiver_at,created_at,checked_in_at').eq('session_id', id).order('bib', { nullsFirst: false }).order('created_at');
     busy(false); SES.roster = r.data || []; renderSetup();
   }
   function wireSessionsSetup(root) {
@@ -1821,6 +1857,20 @@
       say('sesVideoMsg', t('sesVideoSaved'), 'ok');
     };
     var bk = $('sesBack'); if (bk) bk.onclick = function () { SES.open = null; renderSetup(); };
+    var ckt = $('sesCkToggle'); if (ckt) ckt.onclick = async function () {
+      var x = sessionById(SES.open); if (!x) return; ckt.disabled = true;
+      var r = await sb.rpc('session_checkin_set', { p_session: x.id, p_open: !x.checkin_open });
+      if (r.error) { ckt.disabled = false; say('sesCkMsg', r.error.message, 'bad'); return; }
+      x.checkin_open = !x.checkin_open; await openSession(x.id);
+    };
+    var ig = $('sesImpGo'); if (ig) ig.onclick = async function () {
+      var lines = String($('sesImpText').value || '').split(/\r?\n/).map(function (v) { return v.trim(); }).filter(Boolean);
+      if (!lines.length) { say('sesImpMsg', t('sesImpEmpty'), 'bad'); return; }
+      ig.disabled = true;
+      var r = await sb.rpc('session_import', { p_session: SES.open, p_lines: lines, p_attended: !!$('sesImpAtt').checked });
+      if (r.error) { ig.disabled = false; say('sesImpMsg', r.error.message, 'bad'); return; }
+      var keep = r.data || {}; await openSession(SES.open); SES.imp = keep; renderSetup();
+    };
     var pr = $('sesPrint'); if (pr) pr.onclick = function () { window.print(); };
     var ex = $('sesExport'); if (ex) ex.onclick = function () { ex.disabled = true; exportFitnessSubmission().then(function () { ex.disabled = false; }); };
     var cl = $('sesClose'); if (cl) cl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesCancelConfirm'))) return; await sb.from('sessions').update({ active: !x.active }).eq('id', x.id); SES.open = null; await loadSessions_(); renderSetup(); };
