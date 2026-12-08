@@ -1,4 +1,9 @@
-// app.js · Colorado Referees Hub · 2026-12-06 (c: the visit log, 185: the
+// app.js · Colorado Referees Hub · 2026-12-08 (b: past sessions show in Setup
+// again, a saved session opens straight away, a list can come from a
+// spreadsheet or CSV file, every licence on Your day says registered, renew
+// or expired, and the Academy seal from 195; a: paste a list into a session
+// and self check-in with a room code, 194; 2026-12-07 a to f: the title
+// access matrix, 187 to 192); 2026-12-06 (c: the visit log, 185: the
 // Hub counts screen opens per person per day and the State view shows the
 // report to its two named viewers only; b: Hub use on the State
 // view, 184: sign-ins by group, new sign-ins by week, referee coaches not
@@ -44,7 +49,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-a';
+  var VERSION = '2026.12.08-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -317,7 +322,7 @@
     };
   }
   function key(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
-  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function clock(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleTimeString(S.lang === 'es' ? 'es-US' : 'en-US', { hour: 'numeric', minute: '2-digit' }); }
   function dayShort(iso) { var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' }); }
   function dayLong(iso) { var d = iso ? new Date(iso + 'T12:00:00') : new Date(); return d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); }
@@ -1167,7 +1172,8 @@
     }
     var badges = (hit ? '<span class="badge"><span class="cardglyph"></span>' + esc(t('seasonBadgeGames').replace('{m}', hit)) + '</span>' : '') +
       (m.fitness_date ? '<span class="badge"><span class="cardglyph"></span>' + esc(t('seasonBadgeFit')) + '</span>' : '') +
-      ((S.me && (S.me.titles || []).indexOf('RenRef') >= 0) ? '<span class="badge rrbadge"><span class="rrmark" aria-hidden="true">RR</span>' + esc(t('seasonBadgeRR')) + '</span>' : '');
+      ((S.me && (S.me.titles || []).indexOf('RenRef') >= 0) ? '<span class="badge rrbadge"><span class="rrmark" aria-hidden="true">RR</span>' + esc(t('seasonBadgeRR')) + '</span>' : '') +
+      ((S.me && (S.me.titles || []).indexOf(ACAD_LABEL) >= 0) ? '<div style="flex-basis:100%">' + sealHtml() + '</div>' : '');
     el.innerHTML = '<div class="pad" style="padding-top:20px"><div class="slab"><span>' + esc(t('seasonTitle').replace('{y}', y)) + '</span></div></div>' +
       '<div class="board gold" style="margin-top:10px"><div class="ringrow">' + ring +
       '<div class="ringtext">' + rankLine + (mileLine ? '<span>' + mileLine + '</span>' : '') +
@@ -1443,7 +1449,14 @@
   function stdKey(x) { return FIT[x && x.standard] ? x.standard : 'national'; }
   function fitStd(x) { return FIT[stdKey(x)]; }
   function stdLine(x) { var f = fitStd(x); return t('fitStd.' + stdKey(x)) + ': ' + t('fitStdLine').replace('{rsa}', f.rsa.toFixed(1)).replace('{run}', f.run).replace('{walk}', f.walk); }
-  var SES_SEL = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url,checkin_open';
+  var SES_SEL = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url,checkin_open,earns_title';
+  // The Advanced Referee Academy seal (195): a title earned by attending a session that carries it.
+  var ACAD_LABEL = 'Advanced Referee Academy';
+  function sealHtml() { return '<span class="sealbadge"><img src="assets/academy-seal.png" alt="" width="56" height="56"><span><b>' + esc(t('sealTitle')) + '</b><br><span class="hint">' + esc(t('sealSub')) + '</span></span></span>'; }
+  function titlePills(list) {
+    var seal = (list || []).some(function (x) { return x.label === ACAD_LABEL; });
+    return (seal ? '<div style="margin-top:8px">' + sealHtml() + '</div>' : '') + (list || []).filter(function (x) { return x.label !== ACAD_LABEL; }).map(function (x) { return '<span class="pill' + (x.source === 'manual' ? ' ok' : '') + '" style="margin:4px 4px 0 0">' + esc(x.label) + '</span>'; }).join('');
+  }
   // ── Payments (Stripe collections; free stays free) ───────────────
   var FEES = { loaded: false, eval: {} };
   async function loadFees_() {
@@ -1482,11 +1495,12 @@
       sb.from('session_signups').select('id,session_id,status,result,checked_in_at').eq('person_id', S.me.person_id),
       sb.rpc('session_counts'),
       sb.from('session_signups').select('status,sessions!inner(kind,date,standard)').eq('person_id', S.me.person_id).eq('status', 'passed').eq('sessions.kind', 'fitness').gte('sessions.date', today.slice(0, 4) + '-01-01'),
-      sb.from('licenses').select('season').eq('person_id', S.me.person_id).order('season', { ascending: false }).limit(1),
+      sb.from('licenses').select('license,season,expiration_date').eq('person_id', S.me.person_id).order('season', { ascending: false }),
       runsSessions() ? sb.from('sessions').select(SES_SEL).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }) : Promise.resolve({ data: [] })
     ]);
     SES.list = r[0].data || []; SES.mine = r[1].data || []; SES.past = r[5].data || [];
-    SES.season = ((r[4] && r[4].data) || [])[0] ? Number(r[4].data[0].season) : null;
+    SES.lics = (r[4] && r[4].data) || [];
+    SES.season = SES.lics[0] ? Number(SES.lics[0].season) : null;
     SES.counts = {}; (r[2].data || []).forEach(function (c) { SES.counts[String(c.session_id)] = Number(c.signed); });
     SES.badge = ((r[3] && r[3].data) || []).map(function (x) { return x.sessions; }).filter(Boolean).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0] || null;
   }
@@ -1536,11 +1550,32 @@
   // ── The sign-up card on Your day: upcoming sessions a referee may join. Fitness needs the waiver first.
   // Re-register: from September the coming year is the one that matters. Shown until a licence for it is on file.
   var LC_URL = 'https://learning.ussoccer.com/';
+  // Every licence the person holds, from its newest record: registered
+  // for the target year, still good but not yet renewed, or expired.
+  function myLicenses() {
+    var d = new Date(), target = d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear(), today = todayStr(), seen = {}, out = [];
+    (SES.lics || []).forEach(function (l) {
+      var name = l.license || t('regLicense'), k = name.toLowerCase(); if (seen[k]) return; seen[k] = 1;
+      var season = Number(l.season) || 0, exp = l.expiration_date || (season ? season + '-12-31' : '');
+      out.push({ license: name, exp: exp, state: (season >= target || (exp && exp >= target + '-01-01')) ? 'ok' : (exp && exp >= today) ? 'due' : 'out' });
+    });
+    var ord = { due: 0, out: 1, ok: 2 };
+    out.sort(function (a, b) { return ord[a.state] - ord[b.state] || (a.license < b.license ? -1 : 1); });
+    return { target: target, list: out };
+  }
   function reregisterHtml() {
-    var d = new Date(), target = d.getMonth() >= 8 ? d.getFullYear() + 1 : d.getFullYear();
-    if (SES.season == null) return '';
-    if (SES.season >= target) return '<div class="card" style="gap:4px"><span class="pill ok" style="align-self:flex-start">' + esc(t('regDone').replace('{y}', target)) + '</span></div>';
-    return '<div class="card" style="gap:8px;border-color:var(--red)"><b>' + esc(t('regTitle').replace('{y}', target)) + '</b><div class="hint">' + esc(t('regBody').replace('{y}', target).replace('{prev}', target - 1)) + '</div><a class="btn primary" href="' + LC_URL + '" target="_blank" rel="noopener">' + esc(t('regGo')) + '</a></div>';
+    var m = myLicenses(), y = m.target; if (!m.list.length) return '';
+    var due = m.list.filter(function (x) { return x.state === 'due'; }).length, ok = m.list.filter(function (x) { return x.state === 'ok'; }).length;
+    var act = m.list.length - ok;
+    var row = function (x) {
+      var sub = x.state === 'ok' ? (x.exp ? t('certValidTo').replace('{d}', dayShort(x.exp)) : '') : x.state === 'due' ? t('regSubDue').replace('{d}', dayShort(x.exp)).replace('{y}', y) : (x.exp ? t('certLapsed').replace('{d}', dayShort(x.exp)) : '');
+      return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><span>' + esc(x.license) + (sub ? '<br><span class="hint">' + esc(sub) + '</span>' : '') + '</span><span class="pill ' + (x.state === 'ok' ? 'ok' : x.state === 'due' ? 'due' : 'bad') + '" style="flex:none">' + esc(t('regSt.' + x.state).replace('{y}', y)) + '</span></div>';
+    };
+    return '<div class="card" id="regCard" style="gap:6px' + (due || !ok ? ';border-color:var(--red)' : '') + '"><b>' + esc(t('regMineTitle').replace('{y}', y)) + '</b>' +
+      (act ? '<div class="hint">' + esc(t(due ? 'regBody' : 'regBodyOut').replace('{y}', y).replace('{prev}', y - 1)) + '</div>' : '') +
+      m.list.map(row).join('') +
+      (act ? '<a class="btn primary" style="margin-top:6px" href="' + LC_URL + '" target="_blank" rel="noopener">' + esc(t('regGo')) + '</a>' : '') +
+      '<div class="hint">' + esc(t('regAsOf')) + '</div></div>';
   }
   // Self check-in (194): when staff have opened check-in for a session,
   // each person types the code from the room on their own phone. The
@@ -1696,6 +1731,30 @@
     };
   }
   // Staff tools on an open session (194): self check-in and a pasted list.
+  // A pasted list or a spreadsheet becomes one name (or email) per line.
+  // A header row is used when there is one; otherwise each row gives up
+  // its name cells. An email in the same row is kept as a second try.
+  function rowsToLines(rows) {
+    rows = (rows || []).map(function (r) { return (r || []).map(function (c) { return String(c == null ? '' : c).trim().replace(/^\d+[.)]\s+/, ''); }); }).filter(function (r) { return r.some(Boolean); });
+    if (!rows.length) return { lines: [], alt: {} };
+    var head = rows[0].map(function (c) { return c.toLowerCase(); });
+    var find = function (re) { for (var i = 0; i < head.length; i++) if (re.test(head[i])) return i; return -1; };
+    var ie = find(/e-?mail|correo/), ifn = find(/first|given|nombre/), iln = find(/last|surname|family|apellido/), inm = find(/^(full ?)?name$|^referee|^student|^participant|^attendee/);
+    var hasHead = (ie >= 0 || ifn >= 0 || iln >= 0 || inm >= 0) && !head.some(function (c) { return c.indexOf('@') >= 0; });
+    var isMail = function (c) { return /^\S+@\S+\.\S+$/.test(c); }, alt = {}, lines = [];
+    (hasHead ? rows.slice(1) : rows).forEach(function (r) {
+      var em = (hasHead && ie >= 0 && isMail(r[ie] || '')) ? r[ie] : r.filter(isMail)[0], nm = '';
+      if (hasHead && ifn >= 0 && iln >= 0) nm = ((r[ifn] || '') + ' ' + (r[iln] || '')).trim();
+      if (!nm && hasHead && inm >= 0) nm = r[inm] || '';
+      if (!nm) {
+        var w = r.filter(function (c) { return c && !/@/.test(c) && /[A-Za-zÀ-ɏ]/.test(c) && !/^\d/.test(c); });
+        nm = !w.length ? '' : (w.length >= 2 && w[0].indexOf(' ') < 0 && w[0].indexOf(',') < 0 && w[1].indexOf(' ') < 0) ? w[0] + ' ' + w[1] : w[0];
+      }
+      var line = nm || em || ''; if (!line) return;
+      lines.push(line); if (nm && em) alt[line] = em;
+    });
+    return { lines: lines, alt: alt };
+  }
   function sesToolsHtml(x, roster) {
     var cin = roster.filter(function (r) { return r.checked_in_at; }).length;
     var ck = '<div class="card no-print" style="gap:8px"><b>' + esc(t('sesCkTitle')) + '</b><div class="hint">' + esc(t('sesCkHint')) + '</div>' +
@@ -1706,9 +1765,11 @@
     var imp = '<div class="card no-print" style="gap:8px"><b>' + esc(t('sesImpTitle')) + '</b><div class="hint">' + esc(t('sesImpHint')) + '</div>' +
       '<label class="sr" for="sesImpText">' + esc(t('sesImpTitle')) + '</label><textarea id="sesImpText" rows="6" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></textarea>' +
       '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesImpAtt"' + (past ? ' checked' : '') + ' style="width:22px;height:22px;flex:none"> <span>' + esc(t('sesImpAttended')) + '</span></label>' +
+      '<label class="hint" for="sesImpFile">' + esc(t('sesImpFile')) + '</label><input type="file" id="sesImpFile" accept=".xlsx,.xls,.csv,.tsv,.txt,text/csv,text/plain" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' +
       '<button class="btn primary small" id="sesImpGo">' + esc(t('sesImpGo')) + '</button><div class="msg" id="sesImpMsg" hidden></div>' +
       (im ? lst(t('sesImpAdded'), im.added) + lst(t('sesImpAlready'), im.already) + lst(t('sesImpMissing'), im.not_found, true) + lst(t('sesImpMany'), im.ambiguous, true) : '') + '</div>';
-    return ck + imp;
+    var seal = x.kind === 'fitness' ? '' : '<div class="card no-print" style="gap:8px"><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesSeal"' + (x.earns_title ? ' checked' : '') + ' style="width:22px;height:22px;flex:none"> <span><b>' + esc(t('sesSeal')) + '</b><br><span class="hint">' + esc(t('sesSealHint')) + '</span></span></label><div class="msg" id="sesSealMsg" hidden></div></div>';
+    return ck + imp + seal;
   }
   function sessionsSetupHtml() {
     if (SES.open) {
@@ -1844,7 +1905,9 @@
       if (r.error) { sv.disabled = false; say('sesFormMsg', r.error.message, 'bad'); return; }
       // A bulletin so referees hear about it on Your day without anyone sending an email.
       if (f.bulletin) { try { await sb.rpc('post_bulletin', { p_title: t('sesKind.' + f.kind) + ': ' + f.title, p_body: t('sesBulletinBody').replace('{when}', sessionLine(f).replace(/&#39;/g, "'").replace(/&amp;/g, '&')) + (f.kind === 'fitness' ? ' ' + stdLine(f) + '. ' + t('fitWaiverBulletin') : ''), p_start: todayStr(), p_end: f.date, p_severity: 'info' }); } catch (e) {} }
-      SES.form = null; await loadSessions_(); renderSetup();
+      SES.form = null; await loadSessions_();
+      var made = SES.list.concat(SES.past).filter(function (y) { return y.title === f.title && y.date === f.date; }).sort(function (a, b) { return b.id - a.id; })[0];
+      if (made) await openSession(made.id); else renderSetup();
     };
     root.querySelectorAll('[data-ses-open]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); openSession(parseInt(a.getAttribute('data-ses-open'), 10)); }; });
     var vs = $('sesVideoSave'); if (vs) vs.onclick = async function () {
@@ -1863,13 +1926,43 @@
       if (r.error) { ckt.disabled = false; say('sesCkMsg', r.error.message, 'bad'); return; }
       x.checkin_open = !x.checkin_open; await openSession(x.id);
     };
+    var sl = $('sesSeal'); if (sl) sl.onchange = async function () {
+      var v = sl.checked ? 'crest_academy' : null, r = await sb.from('sessions').update({ earns_title: v }).eq('id', SES.open);
+      if (r.error) { sl.checked = !sl.checked; say('sesSealMsg', r.error.message, 'bad'); return; }
+      var x = sessionById(SES.open); if (x) x.earns_title = v; say('sesSealMsg', t(v ? 'sesSealOn' : 'sesSealOff'), 'ok');
+    };
+    var ifl = $('sesImpFile'); if (ifl) ifl.onchange = async function () {
+      var f = ifl.files && ifl.files[0]; if (!f) return;
+      try {
+        await loadXlsxLib();
+        var wb = XLSX.read(await f.arrayBuffer(), { type: 'array' });
+        var got = rowsToLines(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: false, defval: '' }));
+        SES.impAlt = got.alt; $('sesImpText').value = got.lines.join('\n');
+        say('sesImpMsg', t('sesImpRead').replace('{n}', got.lines.length), got.lines.length ? 'ok' : 'bad');
+      } catch (e) { say('sesImpMsg', t('sesImpFileBad'), 'bad'); }
+    };
     var ig = $('sesImpGo'); if (ig) ig.onclick = async function () {
-      var lines = String($('sesImpText').value || '').split(/\r?\n/).map(function (v) { return v.trim(); }).filter(Boolean);
+      var got = rowsToLines(String($('sesImpText').value || '').split(/\r?\n/).map(function (v) { return v.split('\t'); }));
+      var lines = got.lines, alt = Object.assign({}, SES.impAlt || {}, got.alt);
       if (!lines.length) { say('sesImpMsg', t('sesImpEmpty'), 'bad'); return; }
       ig.disabled = true;
-      var r = await sb.rpc('session_import', { p_session: SES.open, p_lines: lines, p_attended: !!$('sesImpAtt').checked });
+      var att = !!$('sesImpAtt').checked;
+      var r = await sb.rpc('session_import', { p_session: SES.open, p_lines: lines, p_attended: att });
       if (r.error) { ig.disabled = false; say('sesImpMsg', r.error.message, 'bad'); return; }
-      var keep = r.data || {}; await openSession(SES.open); SES.imp = keep; renderSetup();
+      var keep = r.data || {};
+      // A name that matched nobody, or two people, gets a second try by the email from the same row.
+      var again = (keep.not_found || []).concat(keep.ambiguous || []).filter(function (l) { return alt[l]; });
+      if (again.length) {
+        var r2 = await sb.rpc('session_import', { p_session: SES.open, p_lines: again.map(function (l) { return alt[l]; }), p_attended: att });
+        if (!r2.error && r2.data) {
+          var miss = {}; (r2.data.not_found || []).concat(r2.data.ambiguous || []).forEach(function (e) { miss[e] = 1; });
+          var fixed = {}; again.forEach(function (l) { if (!miss[alt[l]]) fixed[l] = 1; });
+          keep.not_found = (keep.not_found || []).filter(function (l) { return !fixed[l]; });
+          keep.ambiguous = (keep.ambiguous || []).filter(function (l) { return !fixed[l]; });
+          keep.added = (keep.added || []).concat(r2.data.added || []); keep.already = (keep.already || []).concat(r2.data.already || []);
+        }
+      }
+      SES.impAlt = null; await openSession(SES.open); SES.imp = keep; renderSetup();
     };
     var pr = $('sesPrint'); if (pr) pr.onclick = function () { window.print(); };
     var ex = $('sesExport'); if (ex) ex.onclick = function () { ex.disabled = true; exportFitnessSubmission().then(function () { ex.disabled = false; }); };
@@ -5367,7 +5460,7 @@
       (ct.guardian_email ? '<div class="hint">' + esc(t('contactGuardian')) + ' <a href="mailto:' + esc(ct.guardian_email) + '">' + esc(ct.guardian_email) + '</a></div>' : '') +
       (ct.minor ? '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('contactMinorRule')) + '</div>' : '') + opsTextHtml(ct) + '</div>';
     if (!c) { $('refBody').innerHTML = '<div class="pad" style="padding-top:16px"><div class="disp" style="font-size:40px">' + esc(name) + '</div></div><div class="card"><div class="hint">' + esc(t('refNoRecord')) + '</div></div>'; return; }
-    var titles = (c.titles || []).map(function (x) { return '<span class="pill' + (x.source === 'manual' ? ' ok' : '') + '" style="margin:4px 4px 0 0">' + esc(x.label) + '</span>'; }).join('');
+    var titles = titlePills(c.titles);
     var stat = function (n, l, cls) { return '<div class="stat' + (cls ? ' ' + cls : '') + '"><b>' + (n == null ? '0' : esc(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var recordHtml = (function () {
       // The record, two tabs like the national referee profile:
@@ -5529,7 +5622,7 @@
     var released = list.filter(function (n) { return n.cleanup_status === 'approved' || n.cleanup_status === 'edited'; }).length;
     var read = list.filter(function (n) { return reads[String(n.id)]; }).length;
     var refs = {}; list.forEach(function (n) { refs[key(n.ref_name)] = 1; });
-    var titles = (c.titles || []).map(function (x) { return '<span class="pill' + (x.source === 'manual' ? ' ok' : '') + '" style="margin:4px 4px 0 0">' + esc(x.label) + '</span>'; }).join('');
+    var titles = titlePills(c.titles);
     var stat = function (n, l, cls) { return '<div class="stat' + (cls ? ' ' + cls : '') + '"><b>' + esc(n) + '</b><i>' + esc(l) + '</i></div>'; };
     $('refBody').innerHTML =
       '<div class="pad" style="padding-top:16px"><div class="lead">' + esc(t('coachCardTitle')) + (c.city ? ', ' + esc(c.city) : '') + '</div><div class="disp" style="font-size:40px">' + esc(name) + '</div><div>' + (titles || '') + '</div></div>' +

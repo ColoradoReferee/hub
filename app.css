@@ -1,4 +1,4 @@
-/* app.css · Colorado Referees Hub · 2026.11.15-a
+/* app.css · Colorado Referees Hub · 2026.12.08-b
    Tokens once, two themes, every component. Nothing page-specific.
    2026.11.08-h: the Matchday layer. Broadcast hero with the Front Range
    ridgeline, fixtures-board stat strips, notched primary buttons, the
@@ -180,6 +180,11 @@ textarea { font: inherit; width: 100%; min-height: 140px; padding: 12px; border:
 @media (max-width: 420px) { .side.three { grid-template-columns: 1fr; } }
 .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--ink); border: 0; }
 .pill.ok { background: var(--green); color: var(--ongreen); }
+.pill.due { background: var(--gold); color: #1a1a1a; }
+.pill.bad { background: var(--red, #C8102E); color: #fff; }
+/* The Advanced Referee Academy seal on a referee card */
+.sealbadge { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px 6px 6px; border: 1px solid var(--gold); border-radius: 999px; background: color-mix(in srgb, var(--gold) 10%, transparent); text-align: left; }
+.sealbadge img { width: 56px; height: 56px; border-radius: 50%; flex: none; }
 .filters { display: flex; gap: 8px; padding: 12px 20px 0; flex-wrap: wrap; }
 .btn.small { min-height: 44px; font-size: 15px; padding: 0 12px; }
 .btn.go { background: var(--green); color: var(--ongreen); }
