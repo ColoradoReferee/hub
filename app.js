@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-08 (c: a refused sessions read
+// app.js · Colorado Referees Hub · 2026-12-08 (d: Names to link says where
+// each name's feedback was given, on which field and by whom, 201;
+// c: a refused sessions read
 // falls back to the older columns instead of emptying Sign up, 199; a licence
 // replaced by a higher one in the same track is not asked for, and licence
 // dates carry the year; b: past sessions show in Setup
@@ -52,7 +54,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-c';
+  var VERSION = '2026.12.08-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -5705,18 +5707,43 @@
 
   // ── Names to link ────────────────────────────────────────────────
   var LINK = { rows: null, pick: null, suggest: [], sort: 'az' };
+  // Where a name comes from: the venues of its games, and for feedback the
+  // place it was given, the field and who wrote it. Long lists are cut.
+  function linkWhere(n) {
+    var few = function (v, max) { var a = String(v || '').split(', ').filter(Boolean); return a.slice(0, max).join(', ') + (a.length > max ? ' +' + (a.length - max) : ''); };
+    var out = [];
+    if (n.venues && (n.games || 0) > 0) out.push(few(n.venues, 3));
+    if ((n.notes || 0) > 0 || n.note_by) {
+      var place = few(n.note_where || (!(n.games > 0) ? n.venues : ''), 3), fb = [];
+      fb.push(place ? t('linkFbAt').replace('{w}', place) : t('linkFbNoPlace'));
+      if (n.note_fields) fb.push(t('linkFbField').replace('{f}', few(n.note_fields, 3)));
+      if (n.note_by) fb.push(t('linkFbBy').replace('{b}', few(n.note_by, 3)));
+      out.push(fb.join(', '));
+    }
+    return out.join('. ');
+  }
   async function renderLinks() {
-    if (!LINK.rows) { busy(true); var r = await sb.rpc('unlinked_names'); busy(false); LINK.rows = r.data || []; }
+    if (!LINK.rows) {
+      busy(true);
+      // The second call (201) says where each name's feedback was given. The
+      // list works without it; a database that does not have it yet just
+      // leaves the place line as it was.
+      var rr = await Promise.all([sb.rpc('unlinked_names'), sb.rpc('unlinked_name_notes')]);
+      busy(false);
+      var places = {}; ((rr[1] && rr[1].data) || []).forEach(function (p) { places[p.name_key] = p; });
+      LINK.rows = ((rr[0] && rr[0].data) || []).map(function (n) { var p = places[n.name_key] || {}; n.note_where = p.note_where || ''; n.note_fields = p.note_fields || ''; n.note_by = p.note_by || ''; return n; });
+    }
     $('personCard').innerHTML = '';
     var rows = LINK.rows.slice();
     if (LINK.sort === 'az') rows.sort(function (a, b) { return a.name_key < b.name_key ? -1 : a.name_key > b.name_key ? 1 : 0; });
+    else if (LINK.sort === 'place') { var pl = function (n) { return String(n.note_where || n.venues || '\uffff').toLowerCase(); }; rows.sort(function (a, b) { return pl(a) < pl(b) ? -1 : pl(a) > pl(b) ? 1 : (a.name_key < b.name_key ? -1 : 1); }); }
     else if (LINK.sort === 'notes') rows.sort(function (a, b) { return (b.notes || 0) - (a.notes || 0) || (b.games || 0) - (a.games || 0); });
     else rows.sort(function (a, b) { return (b.games || 0) - (a.games || 0); });
     $('peopleResults').innerHTML = '<div class="pad" style="padding-top:12px"><div class="disp" style="font-size:30px">' + esc(t('linkTitle')) + ' ' + LINK.rows.length + '</div><div class="hint">' + esc(t('linkLead')) + '</div>' +
-      '<div class="chips" style="margin-top:8px"><button class="chip-btn' + (LINK.sort === 'az' ? ' on' : '') + '" data-linksort="az">' + esc(t('linkSortAZ')) + '</button><button class="chip-btn' + (LINK.sort === 'games' ? ' on' : '') + '" data-linksort="games">' + esc(t('linkSortGames')) + '</button><button class="chip-btn' + (LINK.sort === 'notes' ? ' on' : '') + '" data-linksort="notes">' + esc(t('linkSortNotes')) + '</button></div></div>' +
+      '<div class="chips" style="margin-top:8px"><button class="chip-btn' + (LINK.sort === 'az' ? ' on' : '') + '" data-linksort="az">' + esc(t('linkSortAZ')) + '</button><button class="chip-btn' + (LINK.sort === 'games' ? ' on' : '') + '" data-linksort="games">' + esc(t('linkSortGames')) + '</button><button class="chip-btn' + (LINK.sort === 'notes' ? ' on' : '') + '" data-linksort="notes">' + esc(t('linkSortNotes')) + '</button><button class="chip-btn' + (LINK.sort === 'place' ? ' on' : '') + '" data-linksort="place">' + esc(t('linkSortPlace')) + '</button></div></div>' +
       (rows.length ? '<div class="pad">' + rows.map(function (n) {
         var open = LINK.pick && LINK.pick.name_key === n.name_key;
-        return '<div class="rowline" style="flex-direction:column;align-items:stretch;gap:6px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><a class="refname" href="#" data-link="' + esc(n.name_key) + '"><b>' + esc(n.name) + '</b>' + ((n.notes || 0) > 0 ? ' <span class="pill" style="border:1px solid var(--gold);background:transparent">' + esc(t('linkNotes').replace('{n}', n.notes)) + '</span>' : '') + '</a><span class="hint">' + n.games + ' ' + esc(t('linkGames')) + ', ' + esc(n.last_game ? dayLong(n.last_game) : '') + '</span></div><div class="hint">' + esc(n.venues || '') + '</div>' +
+        return '<div class="rowline" style="flex-direction:column;align-items:stretch;gap:6px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><a class="refname" href="#" data-link="' + esc(n.name_key) + '"><b>' + esc(n.name) + '</b>' + ((n.notes || 0) > 0 ? ' <span class="pill" style="border:1px solid var(--gold);background:transparent">' + esc(t('linkNotes').replace('{n}', n.notes)) + '</span>' : '') + '</a><span class="hint">' + n.games + ' ' + esc(t('linkGames')) + ', ' + esc(n.last_game ? dayLong(n.last_game) : '') + '</span></div><div class="hint">' + esc(linkWhere(n)) + '</div>' +
           (open ? '<div class="hint" style="font-weight:700">' + esc(t('linkPick')) + '</div><div class="chips">' + (LINK.suggest.length ? LINK.suggest.map(function (p) { return '<button class="chip-btn" data-linkto="' + p.id + '">' + esc(p.first_name + ' ' + p.last_name) + (p.city ? ' <small>' + esc(p.city) + '</small>' : '') + '</button>'; }).join('') : '<span class="hint">' + esc(t('linkNoSuggest')) + '</span>') + '</div><div class="hint">' + esc(t('linkOther')) + '</div><button class="btn outline small" data-dismissname="1" style="margin-top:6px">' + esc(t('linkDismiss')) + '</button><div class="msg" id="linkMsg" hidden></div>' : '') + '</div>';
       }).join('') + '</div>' : '<div class="card"><div class="hint">' + esc(t('linkNone')) + '</div></div>');
     $('peopleResults').querySelectorAll('[data-linksort]').forEach(function (b) { b.onclick = function () { LINK.sort = b.getAttribute('data-linksort'); renderLinks(); }; });
