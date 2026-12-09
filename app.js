@@ -1,4 +1,7 @@
-// app.js · Colorado Referees Hub · 2026-12-08 (b: past sessions show in Setup
+// app.js · Colorado Referees Hub · 2026-12-08 (c: a refused sessions read
+// falls back to the older columns instead of emptying Sign up, 199; a licence
+// replaced by a higher one in the same track is not asked for, and licence
+// dates carry the year; b: past sessions show in Setup
 // again, a saved session opens straight away, a list can come from a
 // spreadsheet or CSV file, every licence on Your day says registered, renew
 // or expired, and the Academy seal from 195; a: paste a list into a session
@@ -49,7 +52,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-b';
+  var VERSION = '2026.12.08-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -325,6 +328,7 @@
   function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function clock(iso) { var d = new Date(iso); if (isNaN(d)) return ''; return d.toLocaleTimeString(S.lang === 'es' ? 'es-US' : 'en-US', { hour: 'numeric', minute: '2-digit' }); }
   function dayShort(iso) { var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short' }); }
+  function dayYear(iso) { var d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
   function dayLong(iso) { var d = iso ? new Date(iso + 'T12:00:00') : new Date(); return d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); }
   function myRole(g) {
     var keys = S.me.nameKeys || [];
@@ -1449,7 +1453,13 @@
   function stdKey(x) { return FIT[x && x.standard] ? x.standard : 'national'; }
   function fitStd(x) { return FIT[stdKey(x)]; }
   function stdLine(x) { var f = fitStd(x); return t('fitStd.' + stdKey(x)) + ': ' + t('fitStdLine').replace('{rsa}', f.rsa.toFixed(1)).replace('{run}', f.run).replace('{walk}', f.walk); }
-  var SES_SEL = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url,checkin_open,earns_title';
+  var SES_BASE = 'id,kind,title,date,start_time,end_time,venue,address,capacity,open_to,notes,active,standard,fee_cents,video_url';
+  var SES_SEL = SES_BASE + ',checkin_open,earns_title';
+  // sessions is read column by column (143 shields the join code), so a
+  // column the database has not granted yet refuses the WHOLE read. When
+  // that happens, read the long-standing columns instead: sign-up keeps
+  // working and only the newest feature waits for its grant.
+  function sesQuery(make) { return make(SES_SEL).then(function (r) { return r && r.error ? make(SES_BASE) : r; }); }
   // The Advanced Referee Academy seal (195): a title earned by attending a session that carries it.
   var ACAD_LABEL = 'Advanced Referee Academy';
   function sealHtml() { return '<span class="sealbadge"><img src="assets/academy-seal.png" alt="" width="56" height="56"><span><b>' + esc(t('sealTitle')) + '</b><br><span class="hint">' + esc(t('sealSub')) + '</span></span></span>'; }
@@ -1491,12 +1501,12 @@
   async function loadSessions_() {
     var today = todayStr(), back = new Date(Date.now() - 120 * 86400000);
     var r = await Promise.all([
-      sb.from('sessions').select(SES_SEL).gte('date', today).eq('active', true).order('date').order('start_time'),
+      sesQuery(function (sel) { return sb.from('sessions').select(sel).gte('date', today).eq('active', true).order('date').order('start_time'); }),
       sb.from('session_signups').select('id,session_id,status,result,checked_in_at').eq('person_id', S.me.person_id),
       sb.rpc('session_counts'),
       sb.from('session_signups').select('status,sessions!inner(kind,date,standard)').eq('person_id', S.me.person_id).eq('status', 'passed').eq('sessions.kind', 'fitness').gte('sessions.date', today.slice(0, 4) + '-01-01'),
       sb.from('licenses').select('license,season,expiration_date').eq('person_id', S.me.person_id).order('season', { ascending: false }),
-      runsSessions() ? sb.from('sessions').select(SES_SEL).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }) : Promise.resolve({ data: [] })
+      runsSessions() ? sesQuery(function (sel) { return sb.from('sessions').select(sel).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }); }) : Promise.resolve({ data: [] })
     ]);
     SES.list = r[0].data || []; SES.mine = r[1].data || []; SES.past = r[5].data || [];
     SES.lics = (r[4] && r[4].data) || [];
@@ -1559,6 +1569,14 @@
       var season = Number(l.season) || 0, exp = l.expiration_date || (season ? season + '-12-31' : '');
       out.push({ license: name, exp: exp, state: (season >= target || (exp && exp >= target + '-01-01')) ? 'ok' : (exp && exp >= today) ? 'due' : 'out' });
     });
+    // A licence replaced by a higher one in the same track cannot be renewed
+    // and is not asked for: a National Referee Coach is not told to renew
+    // Referee Coach, a Regional Referee is not shown an old Grassroots one.
+    var track = function (n) { n = n.toLowerCase(); return /futsal/.test(n) ? 'futsal' : /coach/.test(n) ? 'coach' : /assign/.test(n) ? 'assignor' : /mentor/.test(n) ? 'mentor' : /instructor|educator/.test(n) ? 'instructor' : /referee/.test(n) ? 'referee' : n; };
+    var rank = function (n) { n = n.toLowerCase(); return /national|professional|\bpro\b|fifa/.test(n) ? 3 : /regional/.test(n) ? 2 : 1; };
+    out = out.filter(function (l) {
+      return l.state === 'ok' || !out.some(function (k) { return k !== l && k.state !== 'out' && track(k.license) === track(l.license) && rank(k.license) > rank(l.license); });
+    });
     var ord = { due: 0, out: 1, ok: 2 };
     out.sort(function (a, b) { return ord[a.state] - ord[b.state] || (a.license < b.license ? -1 : 1); });
     return { target: target, list: out };
@@ -1568,7 +1586,7 @@
     var due = m.list.filter(function (x) { return x.state === 'due'; }).length, ok = m.list.filter(function (x) { return x.state === 'ok'; }).length;
     var act = m.list.length - ok;
     var row = function (x) {
-      var sub = x.state === 'ok' ? (x.exp ? t('certValidTo').replace('{d}', dayShort(x.exp)) : '') : x.state === 'due' ? t('regSubDue').replace('{d}', dayShort(x.exp)).replace('{y}', y) : (x.exp ? t('certLapsed').replace('{d}', dayShort(x.exp)) : '');
+      var sub = x.state === 'ok' ? (x.exp ? t('certValidTo').replace('{d}', dayYear(x.exp)) : '') : x.state === 'due' ? t('regSubDue').replace('{d}', dayYear(x.exp)).replace('{y}', y) : (x.exp ? t('certLapsed').replace('{d}', dayYear(x.exp)) : '');
       return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><span>' + esc(x.license) + (sub ? '<br><span class="hint">' + esc(sub) + '</span>' : '') + '</span><span class="pill ' + (x.state === 'ok' ? 'ok' : x.state === 'due' ? 'due' : 'bad') + '" style="flex:none">' + esc(t('regSt.' + x.state).replace('{y}', y)) + '</span></div>';
     };
     return '<div class="card" id="regCard" style="gap:6px' + (due || !ok ? ';border-color:var(--red)' : '') + '"><b>' + esc(t('regMineTitle').replace('{y}', y)) + '</b>' +
