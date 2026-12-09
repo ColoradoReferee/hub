@@ -1,4 +1,7 @@
-// app.js · Colorado Referees Hub · 2026-12-08 (d: Names to link says where
+// app.js · Colorado Referees Hub · 2026-12-08 (e: People search cards carry
+// the grade and the last four of the US Soccer id, and the registration
+// import folds a person's second US Soccer id into their one record, 203;
+// d: Names to link says where
 // each name's feedback was given, on which field and by whom, 201;
 // c: a refused sessions read
 // falls back to the older columns instead of emptying Sign up, 199; a licence
@@ -54,7 +57,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-d';
+  var VERSION = '2026.12.08-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1356,6 +1359,8 @@
         var rr = await sb.rpc('lc_refresh', { p_batch: stamp });
         if (rr.error) throw new Error(rr.error.message);
         LC.report = rr.data || [];
+        // A person with two US Soccer ids is folded into one record (203); quiet when the database lacks it.
+        await sb.rpc('merge_same_humans');
         step(t('lcImpLinking'));
         await sb.rpc('lc_link_names');
         LC.msg = t('lcImpDoneMsg'); LC.bad = false; LC.rows = null; LC.file = '';
@@ -4472,7 +4477,7 @@
     var parts = q.split(/\s+/).filter(Boolean);
     // No date of birth here: the search only needs to know who is under
     // 18, and the birth date itself belongs behind Private details (192).
-    var query = sb.from('people').select('id,first_name,last_name,city,email').limit(20);
+    var query = sb.from('people').select('id,first_name,last_name,city,email,ussf_id').limit(20);
     // Josh finds Joshua, Duhl Josh finds Joshua Duhl, mid-name pieces match.
     var tok = function (v) { return String(v).replace(/[,()]/g, ' ').trim(); };
     if (parts.length >= 2) {
@@ -4492,6 +4497,9 @@
       var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids);
       if (!ag.error) { var gm = {}; (ag.data || []).forEach(function (x) { gm[String(x.person_id)] = !!x.green_badge; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
       else { var db = await sb.from('people').select('id,dob').in('id', pids); var lim = new Date(Date.now() - 18 * 365.25 * 86400000); (db.data || []).forEach(function (x) { var hit = PP.results.filter(function (y) { return y.id === x.id; })[0]; if (hit) hit.minor = !!(x.dob && new Date(x.dob) > lim); }); }
+      // The grade on each card (203). A database without it just shows no grade.
+      var gr = await sb.rpc('people_grades', { p_ids: pids });
+      if (gr && !gr.error) { var gg = {}; (gr.data || []).forEach(function (x) { gg[String(x.person_id)] = x; }); PP.results.forEach(function (x) { var y = gg[String(x.id)]; x.grade = y ? y.grade + (y.season ? ' ' + y.season : '') : ''; }); }
       if (PP.q !== q) return;
     }
     renderPeople();
@@ -4529,7 +4537,7 @@
     var pcNode = $('personCard');
     if (pcNode && pcNode.parentElement !== pcHome.parentElement) { pcNode.innerHTML = ''; pcHome.insertAdjacentElement('afterend', pcNode); }
     $('peopleResults').innerHTML = PP.q.length < 2 ? '' : (PP.results.length ? '<div class="list">' + PP.results.map(function (p) {
-      return '<a class="item" href="#" data-person="' + p.id + '"><div><b>' + esc(p.first_name + ' ' + p.last_name) + '</b><br><span class="hint">' + esc(p.city || '') + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>';
+      return '<a class="item" href="#" data-person="' + p.id + '"><div><b>' + esc(p.first_name + ' ' + p.last_name) + '</b><br><span class="hint">' + esc([p.city, p.grade, idTail(p.ussf_id)].filter(Boolean).join(' · ')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>';
     }).join('') + '</div>' : '<div class="card"><div class="hint">' + esc(t('noMatch')) + '</div></div>' + addPersonHtml(PP.q));
     var ap = $('addPersonBtn');
     if (ap) ap.onclick = async function () {
@@ -5722,6 +5730,8 @@
     }
     return out.join('. ');
   }
+  // The last four digits of a US Soccer id, enough to tell two same-name people apart.
+  function idTail(u) { var d = String(u || '').replace(/\D/g, ''); return d.length >= 4 ? t('idTail').replace('{n}', d.slice(-4)) : ''; }
   async function renderLinks() {
     if (!LINK.rows) {
       busy(true);
