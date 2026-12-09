@@ -1,4 +1,6 @@
-// app.js · Colorado Referees Hub · 2026-12-08 (e: People search cards carry
+// app.js · Colorado Referees Hub · 2026-12-08 (f: a bulletin looks like a
+// bulletin: its own card under the day's header, labelled, with a Sign up
+// button when it announces a class; e: People search cards carry
 // the grade and the last four of the US Soccer id, and the registration
 // import folds a person's second US Soccer id into their one record, 203;
 // d: Names to link says where
@@ -57,7 +59,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-e';
+  var VERSION = '2026.12.08-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2823,9 +2825,14 @@
     renderWrap();
     if (ER.prog === undefined) { ER.prog = null; sb.rpc('eval_progress').then(function (pr) { ER.prog = pr.data || null; var el = $('evalProg'); if (el) el.innerHTML = progressHtml(ER.prog); }); }
     $('evalLine').innerHTML = coachEvalHtml + '<div id="evalProg">' + progressHtml(ER.prog) + '</div>' + (myEval ? '<div class="card" style="border-color:var(--gold);gap:4px"><b>' + esc(t('evalReqTitle')) + '</b><div>' + esc(dayLong(myEval.game_date)) + ', ' + esc(myEval.venue || '') + '. ' + esc(t('evalPurpose.' + myEval.purpose)) + '. ' + esc(t('evalStatus.' + myEval.status)) + '</div></div>' : '');
-    $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.slice(0, 2).map(function (b) {
-      return '<div class="bulletin"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M11 6v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path><circle cx="11" cy="15.5" r="1.2" fill="currentColor"></circle></svg><div class="text">' + (b.title ? '<b>' + esc(b.title) + '</b> ' : '') + esc(b.body || '') + ' <span>' + esc(t('fromState')) + '.</span></div></div>';
+    $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin plain"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.slice(0, 2).map(function (b) {
+      // A bulletin that announces a class or test carries its own Sign up.
+      var ses = (SES.list || []).filter(function (x) { return b.title && b.title.slice(-(x.title || '').length - 2) === ': ' + x.title; })[0];
+      var act = !ses ? '' : mySignup(ses.id) ? '<span class="pill ok">' + esc(t('bulSigned')) + '</span>' : '<button class="btn outline small" data-bul-ses="' + ses.id + '">' + esc(t('sesSignUp')) + '</button>';
+      return '<div class="bulletin' + (b.severity && b.severity !== 'info' ? ' hot' : '') + '"><div class="bul-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h3l7 4V6l-7 4H4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path><path d="M18 9a4 4 0 010 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span>' + esc(t('bulTag')) + '</span><span class="bul-from">' + esc(t('fromState')) + '</span></div>' +
+        (b.title ? '<div class="bul-title">' + esc(b.title) + '</div>' : '') + '<div class="text">' + esc(b.body || '') + '</div>' + (act ? '<div class="bul-act">' + act + '</div>' : '') + '</div>';
     }).join('');
+    $('bulletins').querySelectorAll('[data-bul-ses]').forEach(function (bt) { bt.onclick = function () { FOLD.signup = true; $('sessionsLine').innerHTML = signupCardHtml(); wireSignup($('sessionsLine')); $('sessionsLine').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     $('coachEntry').innerHTML = iCan('coaching') ? '<a class="rowbtn" href="#coach" style="margin-top:14px"><span><span class="t">' + esc(t('coachingEntry')) + '</span><br><span class="s">' + esc(t('coachingEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('findRefEntry').innerHTML = canSeeRef() ? '<div class="card" style="gap:8px"><b>' + esc(t('findRefTitle')) + '</b><div class="hint">' + esc(t('findRefHint')) + '</div><div class="go"><input id="findRefQ" type="search" placeholder="' + esc(t('coachSearch')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="findRefGo">' + esc(t('go')) + '</button></div><div class="chips" id="findRefPicks" style="padding:0"></div><div class="msg" id="findRefMsg" hidden></div></div>' : '';
     var fq = $('findRefQ');

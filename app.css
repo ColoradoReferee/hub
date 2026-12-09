@@ -1,4 +1,4 @@
-/* app.css · Colorado Referees Hub · 2026.12.08-b
+/* app.css · Colorado Referees Hub · 2026.12.08-f
    Tokens once, two themes, every component. Nothing page-specific.
    2026.11.08-h: the Matchday layer. Broadcast hero with the Front Range
    ridgeline, fixtures-board stat strips, notched primary buttons, the
@@ -118,10 +118,19 @@ button { font-family: inherit; }
 .note .text { font-size: 16px; line-height: 1.4; }
 .note a { font-size: 15px; font-weight: 700; text-decoration: none; min-height: 44px; display: flex; align-items: center; }
 
-.bulletin { margin: 10px 20px 0; display: flex; gap: 10px; align-items: flex-start; }
-.bulletin svg { flex-shrink: 0; margin-top: 1px; color: var(--count); }
-.bulletin .text { font-size: 15px; line-height: 1.4; }
-.bulletin .text span { color: var(--muted); }
+/* A bulletin is its own card: a gold edge (red when urgent), a label, who it is from. */
+.bulletin { margin: 10px 20px 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--gold); border-radius: 10px; }
+.bulletin.hot { border-left-color: var(--red); }
+.bulletin .bul-head { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--gold); margin-bottom: 4px; }
+.bulletin.hot .bul-head { color: var(--red); }
+.bulletin .bul-from { margin-left: auto; font-weight: 400; color: var(--muted); }
+.bulletin .bul-title { font-size: 17px; font-weight: 700; line-height: 1.3; }
+.bulletin .text { font-size: 15px; line-height: 1.45; }
+.bulletin .bul-act { margin-top: 10px; }
+/* The small inline notice (a coach working here today) keeps the plain look. */
+.bulletin.plain { display: flex; gap: 10px; align-items: flex-start; padding: 0; background: none; border: 0; border-radius: 0; }
+.bulletin.plain svg { flex-shrink: 0; margin-top: 1px; color: var(--count); }
+.bulletin.plain .text { line-height: 1.4; }
 
 .osicard { display: flex; align-items: center; gap: 14px; margin: 14px 20px 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; }
 .osicard img { width: 84px; height: 60px; object-fit: contain; background: #FFFFFF; border-radius: 8px; padding: 4px; flex-shrink: 0; }
