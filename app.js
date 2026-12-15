@@ -1,6 +1,12 @@
 // app.js · Colorado Referees Hub · 2026-12-15
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (c: a coach can put the minute of the game on a note; the referee and
+// (d: Year in review, a screen of an official's own year: games by
+// position and by month, days and weeks with a game, the busiest day,
+// the field worked most, competitions, the crewmate worked with most,
+// coaching notes and what they were about, the fitness pass and a top 100
+// place in the state; opened from the year fold on
+// Your day; needs 243, the button is hidden until it has run;
+// c: a coach can put the minute of the game on a note; the referee and
 // the reviewer see it beside the note, so the moment can be found on film;
 // needs 242, hidden until it has run; b: two errors from the Hub's own error log closed: the coach-session
 // search on Referee Development no longer loses its box to a second
@@ -70,7 +76,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.15-c';
+  var VERSION = '2026.12.15-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -156,6 +162,15 @@
         'Enfrentamiento, equipo arbitral y quién ya llegó, de un vistazo.',
         'Regístrate, abre el mapa de la sede hasta tu cancha, lee las reglas de esta competencia.',
         'Tras el silbatazo final: captura el marcador, pide una evaluación formal, reporta un incidente.'] }],
+    's-year': [
+      { lead: 'Your year on the field, from the games on your record.', points: [
+        'Games by position and by month, the days and weeks you worked, and the place you worked most.',
+        'The coaching notes released to you this year and what they were about.',
+        'Only you see this page. Pick another year at the top.'] },
+      { lead: 'Tu año en la cancha, según los partidos en tu registro.', points: [
+        'Partidos por posición y por mes, los días y semanas que trabajaste y el lugar donde más estuviste.',
+        'Las notas de coaching que recibiste este año y de qué trataron.',
+        'Solo tú ves esta página. Elige otro año arriba.'] }],
     's-notes': [
       { lead: 'Your coaching file: every released note ever written for you.', points: [
         'Newest first, with who wrote it and from which game.',
@@ -1193,6 +1208,7 @@
     }
     var m = SEAS.data;
     if (!m || !m.games) { el.innerHTML = ''; return; }
+    var yr = await yearLoad(y);
     var stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var games = Number(m.games), next = null;
     [10, 25, 50, 75, 100, 150, 200, 250, 300].some(function (ms) { if (ms > games) { next = ms; return true; } return false; });
@@ -1232,6 +1248,7 @@
       '<div class="rankbar"><i style="width:' + Math.round(frac * 100) + '%"></i></div></div></div>' + spark +
       (badges ? '<div class="badges">' + badges + '</div>' : '') + '</div>' +
       '<div class="stats" style="margin-top:10px">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
+      (yr && Number(yr.games) > 0 ? '<div class="pad" style="padding-top:10px"><a class="btn primary" href="#year/' + y + '">' + esc(t('yearOpen').replace('{y}', y)) + '</a></div>' : '') +
       medalRack(SEAS.wall);
   }
   // ── The badge wall (116, grouped by 117): career, this season,
@@ -1279,6 +1296,76 @@
       '<div class="line">' + esc(Number(p.first_whistles) ? t(Number(p.first_whistles) === 1 ? 'pulseLineFirst1' : 'pulseLineFirst').replace('{n}', p.first_whistles) : t('pulseLine')) + '</div></div>';
   }
   function wrapYear() { var d = new Date(), m = d.getMonth() + 1, day = d.getDate(); if (m === 1) return d.getFullYear() - 1; if (m > WRAP_FROM[0] || (m === WRAP_FROM[0] && day >= WRAP_FROM[1])) return d.getFullYear(); return null; }
+  // ── Year in review (243): an official's own year, one read. ───────────
+  // YEAR[y] is the answer for that year, or false when the read is not
+  // there yet (243 not run) so the button stays hidden.
+  var YEAR = {}, YEARP = {};
+  function yearLoad(y) {
+    if (YEAR[y] != null) return Promise.resolve(YEAR[y]);
+    if (YEARP[y]) return YEARP[y];
+    // Settled only by a clear answer: the year, or the database saying the
+    // read does not exist. A dropped request is asked again next time.
+    var mine = YEAR;
+    YEARP[y] = (async function () {
+      var out = false;
+      try {
+        var r = await sb.rpc('my_year', { p_year: y });
+        if (mine !== YEAR) return false;   // another person signed in or is being viewed while this ran
+        if (!r.error && r.data && r.data.year) { YEAR[y] = r.data; out = r.data; }
+        else if (r.error && /PGRST202|42883|my_year/.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) YEAR[y] = false;
+      } catch (e) {}
+      delete YEARP[y];
+      return out;
+    })();
+    return YEARP[y];
+  }
+  function areaName(a) { var w = t('areas.' + a); if (!w || w === 'areas.' + a) { w = t('co90Area.' + a); if (!w || w === 'co90Area.' + a) w = a; } return w; }
+  async function renderYear(y) {
+    var el = $('yearBody'); if (!el) return;
+    var curY = new Date().getFullYear();
+    y = parseInt(y, 10); if (!(y >= 2024 && y <= curY)) y = WRAP.year || wrapYear() || curY;
+    renderYear.cur = y;
+    $('yearTitle').textContent = t('wrapTitle').replace('{y}', y);
+    if (YEAR[y] == null) { el.innerHTML = '<div class="pad hint" style="padding-top:16px">' + esc(t('yearLoading')) + '</div>'; renderYear.cur = y; await yearLoad(y); if (location.hash.indexOf('#year') !== 0 || renderYear.cur !== y || !$('yearBody')) return; }
+    var d = YEAR[y];
+    var chips = '<div class="pad" style="padding-top:10px;display:flex;gap:8px;flex-wrap:wrap">';
+    for (var yy = curY; yy >= 2024; yy--) chips += '<a class="btn small ' + (yy === y ? 'primary' : 'outline') + '" href="#year/' + yy + '" style="flex-grow:0;min-height:36px">' + yy + '</a>';
+    chips += '</div>';
+    if (!d) { el.innerHTML = chips + '<div class="pad hint" style="padding-top:16px">' + esc(t('yearNotYet')) + '</div>'; return; }
+    var G = Number(d.games) || 0;
+    if (!G) { el.innerHTML = chips + '<div class="pad hint" style="padding-top:16px">' + esc(t('wrapNoGames')) + '</div>'; return; }
+    var stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
+    var line = function (k, v) { return '<div class="card" style="gap:4px"><div class="hint" style="font-weight:700">' + esc(k) + '</div><div style="font-size:18px">' + v + '</div></div>'; };
+    var n1 = function (n, one, many) { return String(n) + ' ' + t(Number(n) === 1 ? one : many); };
+    // Games by month: twelve bars, the tallest full height.
+    var ms = (d.months && d.months.length === 12) ? d.months : null, bars = '';
+    if (ms) {
+      var mx = Math.max.apply(null, ms) || 1, loc = S.lang === 'es' ? 'es-US' : 'en-US';
+      bars = '<div class="card" style="gap:8px"><div class="hint" style="font-weight:700">' + esc(t('yearByMonth')) + '</div><svg viewBox="0 0 360 120" role="img" aria-label="' + esc(t('yearByMonth')) + '" style="width:100%;height:auto">' +
+        ms.map(function (v, i) {
+          var h = v ? Math.max(4, Math.round(v / mx * 78)) : 0, x = i * 30 + 4;
+          return (v ? '<rect x="' + x + '" y="' + (92 - h) + '" width="22" height="' + h + '" rx="3" fill="var(--navy)"></rect><text x="' + (x + 11) + '" y="' + (88 - h) + '" text-anchor="middle" font-size="11" font-weight="700" fill="currentColor">' + v + '</text>' : '<rect x="' + x + '" y="90" width="22" height="2" fill="var(--line)"></rect>') +
+            '<text x="' + (x + 11) + '" y="110" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">' + esc(new Date(2024, i, 1).toLocaleDateString(loc, { month: 'narrow' })) + '</text>';
+        }).join('') + '</svg></div>';
+    }
+    var place = Number(d.place) || 0;
+    el.innerHTML = chips +
+      '<div class="pad" style="padding-top:14px"><div class="disp" style="font-size:96px;line-height:.9;color:var(--count)">' + G + '</div><div class="lead">' + esc(t(G === 1 ? 'yearGameIn' : 'yearGamesIn').replace('{y}', y)) + '</div></div>' +
+      '<div class="stats">' + stat(d.as_center, t('yearAsRef')) + stat(d.as_ar, t('yearAsAr')) + stat(d.as_fourth, t('yearAsFourth')) + '</div>' +
+      '<div class="stats">' + stat(d.days, t('yearDays')) + stat(d.weeks, t('yearWeeks')) + stat(d.venues, t('wrapVenues')) + '</div>' +
+      bars +
+      (d.busiest_day && Number(d.busiest_day.games) > 1 ? line(t('yearBusiest'), esc(dayLong(d.busiest_day.date)) + ', ' + esc(n1(d.busiest_day.games, 'yearGame', 'yearGames'))) : '') +
+      (d.top_venue ? line(t('yearHome'), esc(d.top_venue.name) + ', ' + esc(n1(d.top_venue.games, 'yearGame', 'yearGames'))) : '') +
+      ((d.competitions || []).length ? line(t('yearComps'), d.competitions.map(function (c) { return esc(c.name) + ' <b>' + esc(String(c.games)) + '</b>'; }).join(', ')) : '') +
+      (Number(d.mates) ? line(t('yearCrew'), esc(t(Number(d.mates) === 1 ? 'yearCrewOne' : 'yearCrewN').replace('{n}', d.mates)) + (d.top_mate ? ' ' + esc(t('yearCrewTop').replace('{name}', d.top_mate.name).replace('{n}', d.top_mate.games)) : '')) : '') +
+      (Number(d.notes) ? line(t('yearNotes'), esc(t(Number(d.notes) === 1 ? 'yearNotesOne' : 'yearNotesN').replace('{n}', d.notes)) + (Number(d.note_coaches) > 1 ? ' ' + esc(t('yearNotesFrom').replace('{c}', d.note_coaches)) : '') +
+        ((d.note_areas || []).length ? ' ' + esc(t('yearNotesAbout')) + ' ' + d.note_areas.map(function (a) { return esc(areaName(a.area)); }).join(', ') + '.' : '') +
+        ' <a href="#notes">' + esc(t('allNotes')) + '</a>') : '') +
+      (d.fitness_date ? '<div class="pad" style="padding-top:12px">' + fitBadgeHtml({ date: d.fitness_date, standard: d.fitness_standard }) + '</div>' : '') +
+      (place && place <= 100 ? line(t('yearPlace'), esc(t('yearPlaceLine').replace('{p}', place).replace('{n}', d.officials))) : '') +
+      (d.first_game ? '<div class="pad hint" style="padding-top:12px">' + esc(t('refFirst')) + ' ' + esc(dayLong(d.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(d.last_game)) + '.</div>' : '') +
+      '<div class="pad hint" style="padding-top:8px;padding-bottom:8px">' + esc(t('yearSource')) + '</div>';
+  }
   async function renderWrap() {
     var el = $('wrapLine'); if (!el) return;
     // The history backfill reaches 2024, so every year since is a wrap.
@@ -1291,14 +1378,15 @@
     var boardOk = iCan('people') || iCan('state_view') || iCan('command_center');
     if (WRAP.year !== y || !WRAP.me) {
       WRAP.year = y;
-      var r = await Promise.all([sb.rpc('my_season', { p_year: y })].concat(boardOk ? [sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })] : []));
-      WRAP.me = r[0].data || {}; WRAP.board = boardOk && r[1] ? (r[1].data || []) : [];
+      var r = await Promise.all([sb.rpc('my_season', { p_year: y }), yearLoad(y)].concat(boardOk ? [sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })] : []));
+      WRAP.me = r[0].data || {}; WRAP.board = boardOk && r[2] ? (r[2].data || []) : [];
     }
     var m = WRAP.me, stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var mine = '<div class="stats">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
       '<div class="stats">' + stat(m.notes, t('wrapNotes')) + stat(m.place ? '#' + m.place : '', t('wrapPlace')) + stat(m.busiest_month || '', t('wrapBusiest')) + '</div>' +
       (m.fitness_date ? '<div class="pad" style="padding-top:6px">' + fitBadgeHtml({ date: m.fitness_date, standard: m.fitness_standard }) + '</div>' : '') +
-      (m.first_game ? '<div class="pad hint" style="padding-top:6px">' + esc(t('refFirst')) + ' ' + esc(dayLong(m.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(m.last_game)) + '.</div>' : '<div class="pad hint">' + esc(t('wrapNoGames')) + '</div>');
+      (m.first_game ? '<div class="pad hint" style="padding-top:6px">' + esc(t('refFirst')) + ' ' + esc(dayLong(m.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(m.last_game)) + '.</div>' : '<div class="pad hint">' + esc(t('wrapNoGames')) + '</div>') +
+      (YEAR[y] && Number(YEAR[y].games) > 0 ? '<div class="pad" style="padding-top:10px"><a class="btn primary" href="#year/' + y + '">' + esc(t('yearOpen').replace('{y}', y)) + '</a></div>' : '');
     var board = '<div class="pad" style="padding-top:10px"><div class="go"><input id="wrapClub" type="search" value="' + esc(WRAP.club) + '" placeholder="' + esc(t('wrapClubPh')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline small" id="wrapGo">' + esc(t('go')) + '</button></div></div>' +
       (WRAP.board.length ? '<table class="dt" style="margin:8px 20px 0;width:calc(100% - 40px)"><thead><tr><th class="n">#</th><th>' + esc(t('fitName')) + '</th><th class="n">' + esc(t('wrapGames')) + '</th><th class="n">' + esc(t('refCenter')) + '</th></tr></thead><tbody>' + WRAP.board.map(function (r, i) { return '<tr' + (r.is_me ? ' class="mine"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="n">' + esc(String(r.games)) + '</td><td class="n">' + esc(String(r.as_center)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pad hint">' + esc(t('wrapNobody')) + '</div>') +
       '<div class="pad hint" style="padding-top:8px">' + esc(t('wrapBoardHint')) + '</div>';
@@ -6345,6 +6433,7 @@
     else if (h === 'coach/notes') { loadCoach().then(function () { renderMyNotes(); }); show('s-mynotes'); }
     else if (h.indexOf('game/') === 0) { renderGame(h.slice(5)); show('s-game'); }
     else if (h === 'notes') { renderNotes(); show('s-notes'); }
+    else if (h === 'year' || h.indexOf('year/') === 0) { show('s-year'); renderYear(h.slice(5)); }
     else if (h === 'help') { renderHelp(); show('s-help'); }
     else { renderDay(); show('s-day'); }
   }
@@ -6362,6 +6451,8 @@
     // referee showed the admin's season).
     SEAS = { year: null, data: null, tried: false, months: null, mTried: false, wall: null, wTried: false };
     PILLS = { at: 0, d: {} };
+    // The year belongs to whoever is signed in or being viewed as.
+    YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
     S.me = await loadMe();
     if (!S.me) {
       try { localStorage.removeItem('hub-snap'); } catch (e0) {}
@@ -6428,8 +6519,8 @@
     ['themeBtn0', 'themeBtn1', 'themeBtn2'].forEach(function (id) { $(id).onclick = toggleTheme; });
     ['langBtn0', 'langBtn1', 'langBtn2'].forEach(function (id) { $(id).onclick = function () { setLang(S.lang === 'es' ? 'en' : 'es'); }; });
     $('markSignin').src = C.marks.csa; $('markDay').src = C.marks.csa;
-    ['markGame', 'markNotes', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg', 'markSched'].forEach(function (id) { $(id).src = C.marks.program; });
-    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21', 'ja22'].forEach(function (id) { $(id).src = C.marks.ja; });
+    ['markGame', 'markNotes', 'markYear', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg', 'markSched'].forEach(function (id) { $(id).src = C.marks.program; });
+    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21', 'ja22', 'ja23'].forEach(function (id) { $(id).src = C.marks.ja; });
     $('peopleQ').oninput = function () { var q = $('peopleQ').value.trim(); clearTimeout(PP.timer); PP.timer = setTimeout(function () { searchPeople(q); }, 300); };
     $('peopleQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); } };
     $('staffBtn').onclick = function () { renderStaff(); };
