@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Colorado Referees</title>
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="app.css?v=2026.12.15-e">
+<link rel="stylesheet" href="app.css?v=2026.12.15-f">
 </head>
 <body>
 <div id="busy" style="display:none" aria-live="polite"><span class="ball">&#9917;</span></div>
@@ -98,6 +98,7 @@
       <div id="reviewEntry"></div>
       <div id="coachEntry"></div>
       <div id="stateEntry"></div>
+      <div id="progEntry"></div>
       <div id="peopleEntry"></div>
       <div id="setupEntry"></div>
       <div id="schedEntry"></div>
@@ -153,6 +154,17 @@
     <div class="pad" style="padding-top:16px"><div class="disp" style="font-size:44px" id="yearTitle"></div></div>
     <div id="yearBody"></div>
     <div class="credit" style="margin-top:auto"><span class="chip"><img id="ja23" alt=""></span><span class="ver"></span><a href="https://jareferee.com" data-t="builtWith"></a></div>
+  </section>
+
+  <!-- ── Season in review: the whole program, five titles only ─ -->
+  <section class="screen" id="s-program">
+    <div class="top">
+      <a class="backlink" href="#day"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span data-t="yourDay"></span></a>
+      <img id="markProgram" alt="Colorado Soccer Referee Program" style="width:36px;height:40px;object-fit:contain">
+    </div>
+    <div class="pad" style="padding-top:16px"><div class="disp" style="font-size:44px" id="programTitle"></div></div>
+    <div id="programBody"></div>
+    <div class="credit" style="margin-top:auto"><span class="chip"><img id="ja24" alt=""></span><span class="ver"></span><a href="https://jareferee.com" data-t="builtWith"></a></div>
   </section>
 
   <!-- ── Coaching: pick a venue and a game ───────────────────── -->
@@ -372,10 +384,10 @@
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
-<script src="lang.js?v=2026.12.15-e"></script>
+<script src="lang.js?v=2026.12.15-f"></script>
 <script src="pacer.js?v=2026.11.24-b"></script>
 <script src="fieldmap.js?v=2026.11.24-b"></script>
-<script src="app.js?v=2026.12.15-e"></script>
+<script src="app.js?v=2026.12.15-f"></script>
 <script>if ("serviceWorker" in navigator) { addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); }); }</script>
 </body>
 </html>

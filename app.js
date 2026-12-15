@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-15
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (e: Command Center, Premium tab: applications waiting for a decision
+// (f: Season in review for the whole program, screen #program, for the
+// holders of five titles only (244 decides, in the database): games,
+// officials, new officials, months, competitions, coaching notes and who
+// wrote them, formal evaluations, fitness passes, the busiest officials;
+// the entry on Your day is hidden until 244 has run and for everyone else;
+// e: Command Center, Premium tab: applications waiting for a decision
 // come first, under their own heading, and the tab wears the same count
 // as the Command Center entry on Your day; d: Year in review, a screen of an official's own year: games by
 // position and by month, days and weeks with a game, the busiest day,
@@ -78,7 +83,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.15-e';
+  var VERSION = '2026.12.15-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -164,6 +169,15 @@
         'Enfrentamiento, equipo arbitral y quién ya llegó, de un vistazo.',
         'Regístrate, abre el mapa de la sede hasta tu cancha, lee las reglas de esta competencia.',
         'Tras el silbatazo final: captura el marcador, pide una evaluación formal, reporta un incidente.'] }],
+    's-program': [
+      { lead: 'The whole program\'s year, for program leadership only.', points: [
+        'Games, officials and new officials, month by month.',
+        'Coaching: notes released, who wrote them, and how many officials got feedback.',
+        'Formal evaluations and fitness passes. Anything waiting for action is at the top.'] },
+      { lead: 'El año de todo el programa, solo para la dirección del programa.', points: [
+        'Partidos, árbitros y árbitros nuevos, mes a mes.',
+        'Coaching: notas publicadas, quién las escribió y cuántos árbitros recibieron comentarios.',
+        'Evaluaciones formales y pruebas físicas aprobadas. Lo que espera una acción va arriba.'] }],
     's-year': [
       { lead: 'Your year on the field, from the games on your record.', points: [
         'Games by position and by month, the days and weeks you worked, and the place you worked most.',
@@ -1367,6 +1381,79 @@
       (place && place <= 100 ? line(t('yearPlace'), esc(t('yearPlaceLine').replace('{p}', place).replace('{n}', d.officials))) : '') +
       (d.first_game ? '<div class="pad hint" style="padding-top:12px">' + esc(t('refFirst')) + ' ' + esc(dayLong(d.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(d.last_game)) + '.</div>' : '') +
       '<div class="pad hint" style="padding-top:8px;padding-bottom:8px">' + esc(t('yearSource')) + '</div>';
+  }
+  // ── Season in review, whole program (244). The database decides who may
+  // read it; PROG.ok is its answer, asked once per sign-in. ─────────────
+  var PROG = { ok: null, asked: false, y: {} };
+  function progEntryHtml() {
+    return PROG.ok ? '<a class="rowbtn" href="#program" style="margin-top:8px"><span><span class="t">' + esc(t('progEntry')) + '</span><br><span class="s">' + esc(t('progEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+  }
+  function progEntry() {
+    var el = $('progEntry'); if (!el) return;
+    el.innerHTML = progEntryHtml();
+    if (PROG.asked || !iCan('state_view')) return;
+    PROG.asked = true;
+    var mine = PROG;
+    sb.rpc('program_view_ok').then(function (r) {
+      if (mine !== PROG) return;
+      if (r.error) { if (!/PGRST202|42883|program_view_ok/.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) PROG.asked = false; return; }
+      PROG.ok = r.data === true;
+      var e2 = $('progEntry'); if (e2) e2.innerHTML = progEntryHtml();
+    }, function () { PROG.asked = false; });
+  }
+  async function renderProgram(y) {
+    var el = $('programBody'); if (!el) return;
+    var curY = new Date().getFullYear();
+    y = parseInt(y, 10); if (!(y >= 2024 && y <= curY)) y = curY;
+    renderProgram.cur = y;
+    $('programTitle').textContent = t('progTitle').replace('{y}', y);
+    var chips = '<div class="pad no-print" style="padding-top:10px;display:flex;gap:8px;flex-wrap:wrap">';
+    for (var yy = curY; yy >= 2024; yy--) chips += '<a class="btn small ' + (yy === y ? 'primary' : 'outline') + '" href="#program/' + yy + '" style="flex-grow:0;min-height:36px">' + yy + '</a>';
+    chips += '</div>';
+    if (!PROG.y[y]) {
+      el.innerHTML = chips + '<div class="pad hint" style="padding-top:16px">' + esc(t('yearLoading')) + '</div>';
+      var mine = PROG, r = null;
+      try { r = await sb.rpc('program_year', { p_year: y }); } catch (e) { r = { error: e }; }
+      if (mine !== PROG || location.hash.indexOf('#program') !== 0 || renderProgram.cur !== y || !$('programBody')) return;
+      if (r.error || !r.data) { el.innerHTML = chips + '<div class="pad hint" style="padding-top:16px">' + esc(t(r.error ? 'progFail' : 'progNotYours')) + '</div>'; return; }
+      PROG.y[y] = r.data;
+    }
+    var d = PROG.y[y], N = function (v) { return Number(v) || 0; };
+    var stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
+    var pct = function (a, b) { return N(b) ? Math.round(N(a) / N(b) * 100) + '%' : '0%'; };
+    var ms = (d.months && d.months.length === 12) ? d.months : null, bars = '';
+    if (ms) {
+      var mx = Math.max.apply(null, ms) || 1, loc = S.lang === 'es' ? 'es-US' : 'en-US';
+      bars = '<div class="card" style="gap:8px"><div class="hint" style="font-weight:700">' + esc(t('yearByMonth')) + '</div><svg viewBox="0 0 360 120" role="img" aria-label="' + esc(t('yearByMonth')) + '" style="width:100%;height:auto;max-width:720px">' +
+        ms.map(function (v, i) {
+          var h = v ? Math.max(4, Math.round(v / mx * 78)) : 0, x = i * 30 + 4;
+          return (v ? '<rect x="' + x + '" y="' + (92 - h) + '" width="22" height="' + h + '" rx="3" fill="var(--navy)"></rect><text x="' + (x + 11) + '" y="' + (88 - h) + '" text-anchor="middle" font-size="9" font-weight="700" fill="currentColor">' + v + '</text>' : '<rect x="' + x + '" y="90" width="22" height="2" fill="var(--line)"></rect>') +
+            '<text x="' + (x + 11) + '" y="110" text-anchor="middle" font-size="11" fill="currentColor" opacity=".7">' + esc(new Date(2024, i, 1).toLocaleDateString(loc, { month: 'narrow' })) + '</text>';
+        }).join('') + '</svg></div>';
+    }
+    var tbl = function (heads, rows) { return '<table class="dt" style="margin:8px 20px 0;width:calc(100% - 40px)"><thead><tr>' + heads.map(function (h, i) { return '<th' + (i ? ' class="n"' : '') + '>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table>'; };
+    var coaches = d.coaches || [], evc = d.evals_by_coach || [], tops = d.top_refs || [], comps = d.competitions || [], areas = d.note_areas || [];
+    el.innerHTML = chips +
+      // What needs action comes first.
+      (N(d.notes_waiting) ? '<div class="card" style="border-color:var(--red);gap:6px"><b>' + esc(t('progWaiting').replace('{n}', d.notes_waiting)) + '</b>' + (iCan('review') ? '<a href="#review">' + esc(t('progWaitingGo')) + '</a>' : '') + '</div>' : '') +
+      '<div class="stats">' + stat(d.games, t('wrapGames')) + stat(d.officials, t('progOfficials')) + stat(d.venues, t('wrapVenues')) + '</div>' +
+      // The record starts in 2024, so that year every official would count as new.
+      (y > 2024 ? '<div class="stats">' + stat(d.assignments, t('progAssignments')) + stat(d.new_officials, t('progNew')) + stat(d.fitness_passed, t('progFitness')) + '</div>'
+        : '<div class="stats two">' + stat(d.assignments, t('progAssignments')) + stat(d.fitness_passed, t('progFitness')) + '</div>') +
+      bars +
+      '<div class="disp h2">' + esc(t('progOfficialsHead')) + '</div>' +
+      '<div class="stats">' + stat(d.one_game, t('progOneGame')) + stat(d.ten_plus, t('progTenPlus')) + stat(d.fifty_plus, t('progFiftyPlus')) + '</div>' +
+      (tops.length ? fold('prog-top', t('progTop'), tops.length, tbl([t('fitName'), t('wrapGames'), t('refCenter')], tops.map(function (r) { return '<tr><td>' + refLink(r.name || '') + '</td><td class="n">' + esc(String(r.games)) + '</td><td class="n">' + esc(String(r.centers)) + '</td></tr>'; })), false) : '') +
+      '<div class="disp h2">' + esc(t('progCoachHead')) + '</div>' +
+      '<div class="stats">' + stat(d.notes_released, t('progReleased')) + stat(coaches.length, t('progCoaches')) + stat(pct(d.officials_with_feedback, d.officials), t('progCovered')) + '</div>' +
+      '<div class="pad hint" style="padding-top:8px">' + esc(t('progCoveredLine').replace('{a}', N(d.officials_with_feedback)).replace('{b}', N(d.officials)).replace('{w}', N(d.notes_written))) + '</div>' +
+      (coaches.length ? fold('prog-coaches', t('progByCoach'), coaches.length, tbl([t('progName'), t('progWritten'), t('progReleased'), t('progOfficials'), t('progLast')], coaches.map(function (c) { return '<tr><td>' + esc(c.name || '') + '</td><td class="n">' + esc(String(c.written)) + '</td><td class="n">' + esc(String(c.released)) + '</td><td class="n">' + esc(String(c.officials)) + '</td><td class="n">' + esc(c.last ? dayShort(c.last) : '') + '</td></tr>'; })), true) : '<div class="pad hint">' + esc(t('noneHere')) + '</div>') +
+      (areas.length ? '<div class="pad" style="padding-top:10px"><span class="hint" style="font-weight:700">' + esc(t('progAbout')) + '</span> ' + areas.map(function (a) { return '<span class="pill">' + esc(areaName(a.area)) + ' ' + esc(String(a.n)) + '</span>'; }).join(' ') + '</div>' : '') +
+      '<div class="disp h2">' + esc(t('progEvalHead')) + '</div>' +
+      '<div class="stats">' + stat(d.evals, t('progEvalStarted')) + stat(d.evals_complete, t('progEvalDone')) + stat(d.evals_approved, t('progEvalApproved')) + '</div>' +
+      (evc.length ? fold('prog-evals', t('progByCoach'), evc.length, tbl([t('progName'), t('progEvalStarted'), t('progEvalDone')], evc.map(function (c) { return '<tr><td>' + esc(c.name || '') + '</td><td class="n">' + esc(String(c.n)) + '</td><td class="n">' + esc(String(c.complete)) + '</td></tr>'; })), false) : '') +
+      (comps.length ? '<div class="disp h2">' + esc(t('yearComps')) + '</div>' + tbl([t('yearComps'), t('wrapGames')], comps.map(function (c) { return '<tr><td>' + esc(c.name || '') + '</td><td class="n">' + esc(String(c.games)) + '</td></tr>'; })) : '') +
+      '<div class="pad hint" style="padding-top:12px;padding-bottom:8px">' + esc(t('progSource')) + '</div>';
   }
   async function renderWrap() {
     var el = $('wrapLine'); if (!el) return;
@@ -2992,6 +3079,7 @@
     $('reviewEntry').innerHTML = iCan('review') ? '<a class="rowbtn" href="#review" style="margin-top:8px"><span><span class="t">' + esc(t('reviewEntry')) + '</span>' + pillBadge('review') + '<br><span class="s">' + esc(t('reviewEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('centerEntry').innerHTML = iCan('review') ? '<a class="rowbtn" href="#center" style="margin-top:8px"><span><span class="t">' + esc(t('centerEntry')) + '</span>' + pillBadge('evals', 'undrafted') + '<br><span class="s">' + esc(t('centerEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('stateEntry').innerHTML = iCan('state_view') ? '<a class="rowbtn" href="#state" style="margin-top:8px"><span><span class="t">' + esc(t('stateEntry')) + '</span><br><span class="s">' + esc(t('stateEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    progEntry();
     $('opsEntry').innerHTML = iCan('command_center') ? '<a class="rowbtn" href="#ops" style="margin-top:8px"><span><span class="t">' + esc(t('opsEntry')) + '</span>' + pillBadge('premium') + '<br><span class="s">' + esc(t('opsEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('asgEntry').innerHTML = iCan('assigning') ? '<a class="rowbtn" href="#assign" style="margin-top:8px"><span><span class="t">' + esc(t('asgEntryT')) + '</span><br><span class="s">' + esc(t('asgEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     var pb = $('previewBar');
@@ -6449,6 +6537,7 @@
     else if (h.indexOf('game/') === 0) { renderGame(h.slice(5)); show('s-game'); }
     else if (h === 'notes') { renderNotes(); show('s-notes'); }
     else if (h === 'year' || h.indexOf('year/') === 0) { show('s-year'); renderYear(h.slice(5)); }
+    else if (h === 'program' || h.indexOf('program/') === 0) { if (PROG.ok === false) { location.hash = '#day'; return; } show('s-program'); renderProgram(h.slice(8)); }
     else if (h === 'help') { renderHelp(); show('s-help'); }
     else { renderDay(); show('s-day'); }
   }
@@ -6467,6 +6556,7 @@
     SEAS = { year: null, data: null, tried: false, months: null, mTried: false, wall: null, wTried: false };
     PILLS = { at: 0, d: {} };
     // The year belongs to whoever is signed in or being viewed as.
+    PROG = { ok: null, asked: false, y: {} };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
     S.me = await loadMe();
     if (!S.me) {
@@ -6534,8 +6624,8 @@
     ['themeBtn0', 'themeBtn1', 'themeBtn2'].forEach(function (id) { $(id).onclick = toggleTheme; });
     ['langBtn0', 'langBtn1', 'langBtn2'].forEach(function (id) { $(id).onclick = function () { setLang(S.lang === 'es' ? 'en' : 'es'); }; });
     $('markSignin').src = C.marks.csa; $('markDay').src = C.marks.csa;
-    ['markGame', 'markNotes', 'markYear', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg', 'markSched'].forEach(function (id) { $(id).src = C.marks.program; });
-    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21', 'ja22', 'ja23'].forEach(function (id) { $(id).src = C.marks.ja; });
+    ['markGame', 'markNotes', 'markYear', 'markProgram', 'markHelp', 'markCoach', 'markCoachGame', 'markMyNotes', 'markReview', 'markCenter', 'markOps', 'markPeople', 'markSetup', 'markEod', 'markRef', 'markState', 'markMap', 'markEval', 'markUpgrade', 'markAssign', 'markFamily', 'markEmerg', 'markSched'].forEach(function (id) { $(id).src = C.marks.program; });
+    ['ja0', 'ja1', 'ja2', 'ja3', 'ja4', 'ja5', 'ja6', 'ja7', 'ja8', 'ja9', 'ja10', 'ja11', 'ja12', 'ja13', 'ja14', 'ja15', 'ja16', 'ja17', 'ja18', 'ja19', 'ja20', 'ja21', 'ja22', 'ja23', 'ja24'].forEach(function (id) { $(id).src = C.marks.ja; });
     $('peopleQ').oninput = function () { var q = $('peopleQ').value.trim(); clearTimeout(PP.timer); PP.timer = setTimeout(function () { searchPeople(q); }, 300); };
     $('peopleQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); } };
     $('staffBtn').onclick = function () { renderStaff(); };
