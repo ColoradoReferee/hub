@@ -1,4 +1,8 @@
-// app.js · Colorado Referees Hub · 2026-12-08 (f: a bulletin looks like a
+// app.js · Colorado Referees Hub · 2026-12-15 (a: a sign-in whose record
+// could not be read is tried again and, if it still fails, says so with
+// the reason and a Try again button, instead of saying no referee record
+// carries the email)
+// 2026-12-08 (f: a bulletin looks like a
 // bulletin: its own card under the day's header, labelled, with a Sign up
 // button when it announces a class; e: People search cards carry
 // the grade and the last four of the US Soccer id, and the registration
@@ -59,7 +63,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.08-f';
+  var VERSION = '2026.12.15-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -450,9 +454,24 @@
       page++;
     }
   }
+  // A failed read is not "no record". With a working session the read is
+  // tried three times, a few seconds apart, with a fresh token: the server
+  // can refuse a token for a moment ("JWT issued at future") and a short
+  // wait clears it. ME_ERR carries the reason to the sign-in screen.
+  var ME_ERR = '';
   async function loadMe() {
+    ME_ERR = '';
     var who = await sb.rpc('whoami');
-    if (who.error || !who.data) return null;
+    if (who.error) {
+      var has = false; try { var s0 = await sb.auth.getSession(); has = !!(s0.data && s0.data.session); } catch (e) {}
+      for (var tries = 0; has && who.error && tries < 2; tries++) {
+        await new Promise(function (ok) { setTimeout(ok, 2500); });
+        try { await sb.auth.refreshSession(); } catch (e) {}
+        who = await sb.rpc('whoami');
+      }
+      if (who.error) { if (has) ME_ERR = String(who.error.message || 'error'); return null; }
+    }
+    if (!who.data) return null;
     var names = await sb.rpc('my_name_keys');
     who.data.nameKeys = (names.data || []).map(function (r) { return typeof r === 'string' ? r : r.my_name_keys; });
     return who.data;
@@ -6316,6 +6335,12 @@
         var ses = await sb.auth.getSession();
         if (ses.data && ses.data.session) {
           var m0 = $('msgEmail');
+          if (m0 && ME_ERR) {
+            // Signed in, but the record could not be read: say that, and offer the read again.
+            m0.hidden = false; m0.className = 'msg bad';
+            m0.innerHTML = esc(t('signedInNoReach').replace('{e}', (ses.data.session.user || {}).email || '')) + ' <span class="hint">(' + esc(ME_ERR.slice(0, 80)) + ')</span><div style="margin-top:10px"><button class="btn outline small" type="button" id="meRetry">' + esc(t('signedInRetry')) + '</button></div>';
+            var mr = $('meRetry'); if (mr) mr.onclick = function () { mr.disabled = true; start(); };
+          } else
           if (m0) { m0.hidden = false; m0.className = 'msg bad'; m0.textContent = t('signedInNoRecord').replace('{e}', (ses.data.session.user || {}).email || ''); }
         }
       } catch (e1) {}
