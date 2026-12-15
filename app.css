@@ -1,4 +1,4 @@
-/* app.css · Colorado Referees Hub · 2026.12.08-f
+/* app.css · Colorado Referees Hub · 2026.12.15-g
    Tokens once, two themes, every component. Nothing page-specific.
    2026.11.08-h: the Matchday layer. Broadcast hero with the Front Range
    ridgeline, fixtures-board stat strips, notched primary buttons, the
@@ -657,3 +657,18 @@ body.tabbed .screen { padding-bottom: 84px; }
 .note.notef .note-chev { position: absolute; right: 14px; top: 16px; color: var(--muted); transition: transform .15s; }
 .note.notef.open .note-chev { transform: rotate(180deg); }
 .note.notef .text { padding: 0 14px 12px; }
+
+/* One screen per game (2026.12.15-g): a box for the crew and one per official. */
+.obx { margin: 12px 20px 0; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 3px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.obx.has { border-left-color: var(--navy); }
+.obx-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.obx-head .t { font-size: 18px; font-weight: 700; }
+.obx-head .s { font-size: 14px; color: var(--muted); }
+.obx-tools { display: flex; gap: 6px; flex-shrink: 0; }
+.obx-tools .btn { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.obx textarea { min-height: 96px; }
+.obx .note { margin: 0; }
+.obx-min { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
+.obx-min input { width: 84px; min-height: 44px; font: inherit; font-size: 18px; padding: 6px 10px; border: 2px solid var(--navy); border-radius: 10px; background: var(--surface); color: inherit; }
+.obx-chips { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.obx-chips .chip-btn { min-height: 40px; font-size: 13.5px; padding: 0 12px; }
