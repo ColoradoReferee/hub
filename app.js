@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-15
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (d: Year in review, a screen of an official's own year: games by
+// (e: Command Center, Premium tab: applications waiting for a decision
+// come first, under their own heading, and the tab wears the same count
+// as the Command Center entry on Your day; d: Year in review, a screen of an official's own year: games by
 // position and by month, days and weeks with a game, the busiest day,
 // the field worked most, competitions, the crewmate worked with most,
 // coaching notes and what they were about, the fitness pass and a top 100
@@ -76,7 +78,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.15-d';
+  var VERSION = '2026.12.15-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2867,6 +2869,14 @@
   // evaluations, submitted premium applications, unmatched spellings.
   // One RPC (125), counts gated server side by the caller's unlocks.
   var PILLS = { at: 0, d: {} };
+  // The Premium tab's count: the loaded queue when there is one, so it
+  // moves the moment a decision is made; the Your day count until then.
+  function premBadge() {
+    if (!OPS.prem) return pillBadge('premium');
+    var n = OPS.prem.filter(function (a) { return a.status === 'submitted'; }).length;
+    if (PILLS.d) PILLS.d.premium = n;
+    return n > 0 ? ' <span class="pillbadge">' + (n > 99 ? '99+' : n) + '</span>' : '';
+  }
   function pillBadge(k, k2) {
     var n = Number(PILLS.d && PILLS.d[k] || 0) + (k2 ? Number(PILLS.d && PILLS.d[k2] || 0) : 0);
     return n > 0 ? ' <span class="pillbadge">' + (n > 99 ? '99+' : n) + '</span>' : '';
@@ -4237,7 +4247,7 @@
     if (!MAPS.all) ensureMaps().then(function () { if (location.hash.indexOf('#ops') === 0) renderOps(); });
     var tabs = iCan('people') ? ['board', 'staff', 'protection', 'retain', 'premium', 'bulletins', 'matrix', 'feedback'] : ['board', 'staff', 'protection', 'retain', 'bulletins', 'matrix', 'feedback'];
     var openAlerts = OPS.alerts.filter(function (a) { return a.status === 'open'; }).length, msgCount = (OPS.msgs || []).length;
-    var head = '<div class="tabs">' + tabs.map(function (k) { return '<button class="chip-btn' + (OPS.tab === k ? ' on' : '') + '" data-otab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'protection' && openAlerts ? ' ' + openAlerts : '') + (k === 'staff' && msgCount ? ' ' + msgCount : '') + '</button>'; }).join('') + '</div>';
+    var head = '<div class="tabs">' + tabs.map(function (k) { return '<button class="chip-btn' + (OPS.tab === k ? ' on' : '') + '" data-otab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'protection' && openAlerts ? ' ' + openAlerts : '') + (k === 'staff' && msgCount ? ' ' + msgCount : '') + (k === 'premium' ? premBadge() : '') + '</button>'; }).join('') + '</div>';
     // Her A4: filter the whole screen to one assigning group when the day
     // mixes several (a three event weekend). Hidden when only one group plays.
     var SITE_NAMES = { 20901: 'CSA', 21036: 'MLS NEXT', 23484: 'Elite', 23652: 'EAL', 25138: 'WPSL', 90000: 'Hub' };
@@ -4393,20 +4403,25 @@
         (!pr.length ? '<div class="pad hint">' + esc(t('premRoleNone')) + '</div>' :
           '<div class="pad">' + prOk.map(roleCard).join('') + '</div>' +
           (prWait.length ? fold('prem-role-wait', t('premRoleWait').replace('{s}', (prWait[0] && prWait[0].season) || ''), prWait.length, prWait.map(roleCard).join(''), false) : ''));
-      body = '<div class="pad lead" style="padding-top:12px">' + esc(t('premQueueLead')) + '</div>' +
-        (exportN ? '<div class="pad no-print" style="padding-top:0"><button class="btn outline small" id="premCsv">' + esc(prOk.length ? t('premExportAll').replace('{n}', exportN) : t('premExport').replace('{n}', exportN)) + '</button></div>' : '') +
-        roleSec +
-        '<div class="pad">' +
-        (pq == null ? '<div class="hint">' + esc(t('loadingReview')) + '</div>' :
-         !pq.length ? '<div class="hint">' + esc(t('noneHere')) + '</div>' :
-         pq.map(function (a) {
+      var premCard = function (a) {
            var edu = (a.education || []).map(function (e) { return '<div class="hint">• ' + esc(e.text || '') + '</div>'; }).join('');
            return '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;gap:8px"><b>' + refLink(a.name || '') + '</b><span class="pill' + (a.status === 'approved' ? ' ok' : a.status === 'denied' ? ' bad' : '') + '">' + esc(t('premTier').replace('{n}', a.status === 'approved' && a.tier_approved ? a.tier_approved : a.tier)) + ' · ' + esc(t('premSt.' + a.status)) + '</span></div>' +
              '<div class="hint">' + chk(a.check) + '</div>' + edu +
              (a.dg_note ? '<div class="hint"><b>' + esc(t('premDg')) + ':</b> ' + esc(a.dg_note) + '</div>' : '') +
              (a.note ? '<div class="hint"><b>' + esc(t('premOpsNote')) + ':</b> ' + esc(a.note) + '</div>' : '') +
              (a.status === 'submitted' ? '<div class="chips no-print"><button class="chip-btn small" data-prem-ok="' + a.id + '" data-tier="' + a.tier + '">' + esc(t('premApprove')) + '</button><button class="chip-btn small" data-prem-no="' + a.id + '">' + esc(t('premDeny')) + '</button></div>' : '') + '</div>';
-         }).join('')) + '</div>';
+      };
+      var premWait = (pq || []).filter(function (a) { return a.status === 'submitted'; }), premRest = (pq || []).filter(function (a) { return a.status !== 'submitted'; });
+      body = '<div class="pad lead" style="padding-top:12px">' + esc(t('premQueueLead')) + '</div>' +
+        (pq == null ? '<div class="pad hint">' + esc(t('loadingReview')) + '</div>' : '') +
+        (premWait.length ? '<div class="pad" style="padding-bottom:0"><b>' + esc(t('premWaitHead').replace('{n}', premWait.length)) + '</b>' + premWait.map(premCard).join('') + '</div>' : '') +
+        (exportN ? '<div class="pad no-print" style="padding-top:0"><button class="btn outline small" id="premCsv">' + esc(prOk.length ? t('premExportAll').replace('{n}', exportN) : t('premExport').replace('{n}', exportN)) + '</button></div>' : '') +
+        roleSec +
+        '<div class="pad">' +
+        (pq == null || premWait.length ? '' : !pq.length ? '<div class="hint">' + esc(t('noneHere')) + '</div>' : '') +
+        (premRest.length && premWait.length ? '<b>' + esc(t('premDecidedHead')) + '</b>' : '') +
+        premRest.map(premCard).join('') + '</div>';
+      if (pq != null && pq.length && !premRest.length) body = body.slice(0, body.lastIndexOf('<div class="pad">'));
     } else {
       var today = todayStr();
       body = '<div class="pad lead" style="padding-top:12px">' + esc(t('bulletinsLead')) + '</div>' +
