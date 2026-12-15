@@ -1,4 +1,9 @@
-// app.js · Colorado Referees Hub · 2026-12-15 (a: a sign-in whose record
+// app.js · Colorado Referees Hub · 2026-12-15
+// Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
+// (b: two errors from the Hub's own error log closed: the coach-session
+// search on Referee Development no longer loses its box to a second
+// search field held in the same variable; a person card that has lost its
+// place is put back; a: a sign-in whose record
 // could not be read is tried again and, if it still fails, says so with
 // the reason and a Try again button, instead of saying no referee record
 // carries the email)
@@ -63,7 +68,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.15-a';
+  var VERSION = '2026.12.15-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -3864,10 +3869,10 @@
     if (CC.tab === 'ceu' && CC.ceuS) {
       var cs2 = CC.ceuS;
       var keep = function () { var g = function (id) { var e2 = $(id); return e2 ? e2.value : null; }; var v; v = g('csDate'); if (v != null) cs2.date = v; v = g('csTitle'); if (v != null) cs2.title = v; v = g('csCat'); if (v != null) cs2.cat = v; v = g('csUnits'); if (v != null) cs2.units = v; v = g('csNotes'); if (v != null) cs2.notes = v; };
-      var cq = $('csQ');
-      if (cq) {
+      var csq = $('csQ');
+      if (csq) {
         var ct2 = null;
-        cq.oninput = function () { clearTimeout(ct2); ct2 = setTimeout(async function () { keep(); cs2.q = cq.value.trim(); if (cs2.q.length < 2) { cs2.cand = null; renderCenter(); return; } var r2 = await sb.rpc('ceu_find', { p_q: cs2.q }); cs2.cand = r2.data || []; renderCenter(); var n2 = $('csQ'); if (n2) { n2.focus(); n2.setSelectionRange(n2.value.length, n2.value.length); } }, 350); };
+        csq.oninput = function () { clearTimeout(ct2); ct2 = setTimeout(async function () { keep(); cs2.q = csq.value.trim(); if (cs2.q.length < 2) { cs2.cand = null; renderCenter(); return; } var r2 = await sb.rpc('ceu_find', { p_q: cs2.q }); cs2.cand = r2.data || []; renderCenter(); var n2 = $('csQ'); if (n2) { n2.focus(); n2.setSelectionRange(n2.value.length, n2.value.length); } }, 350); };
       }
       $('centerBody').querySelectorAll('[data-ceu-sel]').forEach(function (b) { b.onclick = function () { keep(); var id2 = parseInt(b.getAttribute('data-ceu-sel'), 10); var p2 = (cs2.cand || []).filter(function (x) { return x.id === id2; })[0]; if (p2 && !cs2.sel.some(function (x) { return x.id === id2; })) cs2.sel.push(p2); cs2.q = ''; cs2.cand = null; renderCenter(); }; });
       $('centerBody').querySelectorAll('[data-ceu-unsel]').forEach(function (b) { b.onclick = function () { keep(); cs2.sel.splice(parseInt(b.getAttribute('data-ceu-unsel'), 10), 1); renderCenter(); }; });
@@ -4554,7 +4559,7 @@
     await loadCatalog();
     // The card belongs under the tapped name, not at the bottom of a
     // long result list.
-    var card = $('personCard'), row = $('peopleResults').querySelector('[data-person="' + p.id + '"]');
+    var card = personCardHome(), row = $('peopleResults').querySelector('[data-person="' + p.id + '"]');
     if (card && row) row.insertAdjacentElement('afterend', card);
     renderPerson();
   }
@@ -4609,7 +4614,18 @@
       (c.certs.length ? c.certs.map(row).join('') : '<div class="hint">' + esc(t('noneYet')) + '</div>') +
       (c.as_of ? '<div class="hint" style="margin-top:4px">' + esc(t('certAsOf').replace('{d}', dayShort(c.as_of))) + '</div>' : '') + '</div>';
   }
+  // The person card lives after the results list, but an open card is
+  // moved under the tapped row inside that list. Before the list is
+  // rewritten the card is brought home, or made again if a rewrite took it.
+  function personCardHome() {
+    var ph = $('peopleResults'), c = $('personCard');
+    if (!ph) return c;
+    if (!c) { c = document.createElement('div'); c.id = 'personCard'; }
+    if (c.previousElementSibling !== ph) ph.insertAdjacentElement('afterend', c);
+    return c;
+  }
   function renderPerson() {
+    if (!$('personCard') && !personCardHome()) return;
     var p = PP.person; if (!p) { $('personCard').innerHTML = ''; return; }
     var byCode = {}; PP.catalog.forEach(function (c) { byCode[c.code] = c; });
     var lc = PP.held.filter(function (h) { return h.source !== 'manual'; }), co = PP.held.filter(function (h) { return h.source === 'manual'; });
@@ -5707,7 +5723,7 @@
     if (REG.batch >= nb) REG.batch = 0;
     var chip = function (k, label, n) { return '<button class="chip-btn small' + (REG.filter === k ? ' on' : '') + '" data-reg-f="' + k + '">' + esc(label) + ' ' + n + '</button>'; };
     var all = REG.rows, cnt = function (fn) { return all.filter(fn).length; };
-    $('personCard').innerHTML = '';
+    personCardHome().innerHTML = '';
     $('peopleResults').innerHTML = '<div class="pad" style="padding-top:12px"><div class="chips"><button class="chip-btn small' + (!REG.lapsed ? ' on' : '') + '" data-reg-mode="next">' + esc(t('regModeNext').replace('{y}', regSeason())) + '</button><button class="chip-btn small' + (REG.lapsed ? ' on' : '') + '" data-reg-mode="lapsed">' + esc(t('regModeLapsed').replace('{y}', regSeason() - 1)) + '</button></div>' +
       '<div class="disp" style="font-size:30px;margin-top:10px">' + esc((REG.lapsed ? t('regLapsedTitle') : t('regListTitle')).replace('{y}', REG.season)) + '</div><div class="disp" style="font-size:44px;color:var(--red)">' + fmtN(all.length) + '</div><div class="hint">' + esc((REG.lapsed ? t('regLapsedLead') : t('regListLead')).replace('{prev}', REG.season - 1).replace('{y}', REG.season)) + '</div>' +
       '<div class="chips" style="margin-top:8px">' + chip('all', t('regAll'), all.length) + chip('first', t('regFirstYear'), cnt(function (p) { return p.first_year; })) + chip('u18', t('regU18'), cnt(function (p) { return p.age_band === 'u18'; })) + chip('20_24', t('reg2024'), cnt(function (p) { return p.age_band === '20_24'; })) + chip('upgrade', t('regUpgrade'), cnt(function (p) { return p.level !== 'grassroots'; })) + '</div></div>' +
@@ -5730,7 +5746,7 @@
     var all = {}; STAFF.rows.forEach(function (p) { (p.titles || []).forEach(function (x) { all[x.label] = (all[x.label] || 0) + 1; }); });
     var labels = Object.keys(all).sort(function (a, b) { return all[b] - all[a]; });
     var rows = STAFF.rows.filter(function (p) { return !STAFF.filter || (p.titles || []).some(function (x) { return x.label === STAFF.filter; }); });
-    $('personCard').innerHTML = '';
+    personCardHome().innerHTML = '';
     $('peopleResults').innerHTML = '<div class="pad" style="padding-top:12px"><div class="disp" style="font-size:30px">' + esc(t('staffTitle')) + ' ' + rows.length + '</div><div class="hint">' + esc(t('staffLead')) + '</div><div style="margin-top:10px"><select id="staffSel" style="font:inherit;width:100%;padding:12px;border:2px solid var(--navy);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('staffAllTitles')) + ' (' + STAFF.rows.length + ')</option>' + labels.map(function (l) { return '<option value="' + esc(l) + '"' + (STAFF.filter === l ? ' selected' : '') + '>' + esc(l) + ' (' + all[l] + ')</option>'; }).join('') + '</select></div></div>' +
       '<div class="pad">' + rows.map(function (p) {
         return '<div class="rowline" style="align-items:flex-start"><div><a class="refname" href="#" data-open-person="' + p.id + '"><b>' + esc(p.first_name + ' ' + p.last_name) + '</b></a>' + (p.city ? ' <span class="hint">' + esc(p.city) + '</span>' : '') + '<br>' + (p.titles || []).map(function (x) { return '<span class="pill' + (x.source === 'manual' ? ' ok' : '') + '" style="margin:4px 4px 0 0">' + esc(x.label) + '</span>'; }).join('') + '</div></div>';
@@ -5769,7 +5785,7 @@
       var places = {}; ((rr[1] && rr[1].data) || []).forEach(function (p) { places[p.name_key] = p; });
       LINK.rows = ((rr[0] && rr[0].data) || []).map(function (n) { var p = places[n.name_key] || {}; n.note_where = p.note_where || ''; n.note_fields = p.note_fields || ''; n.note_by = p.note_by || ''; return n; });
     }
-    $('personCard').innerHTML = '';
+    personCardHome().innerHTML = '';
     var rows = LINK.rows.slice();
     if (LINK.sort === 'az') rows.sort(function (a, b) { return a.name_key < b.name_key ? -1 : a.name_key > b.name_key ? 1 : 0; });
     else if (LINK.sort === 'place') { var pl = function (n) { return String(n.note_where || n.venues || '\uffff').toLowerCase(); }; rows.sort(function (a, b) { return pl(a) < pl(b) ? -1 : pl(a) > pl(b) ? 1 : (a.name_key < b.name_key ? -1 : 1); }); }
@@ -6293,7 +6309,7 @@
     if (h === 'setup') { if (!canSetup()) { location.hash = '#day'; return; } $('setupBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-setup'); SU.ev = null; loadSetup().then(renderSetup).catch(function (e) { $('setupBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'sched') { if (!canSched()) { location.hash = '#day'; return; } $('schedBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-sched'); loadSched().then(renderSched).catch(function (e) { $('schedBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'emerg') { if (!canEmerg()) { location.hash = '#day'; return; } show('s-emerg'); renderEmerg(null); setTimeout(function () { $('emergQ').focus(); }, 50); return; }
-    if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; $('personCard').innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
+    if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; personCardHome().innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(function () { return sb.rpc('visit_report', { p_days: 30 }).then(function (r) { ST.visits = r.data || null; }, function () { ST.visits = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'center/evals') { CC.tab = 'evals'; h = 'center'; }
