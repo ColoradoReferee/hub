@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-08
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-15
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -107,6 +107,10 @@ window.LANG = {
     noMyNotes: 'You have not written a note yet.',
     crewPick: 'Who did you watch?',
     noteLabel: 'Your note',
+    noteMinute: 'Minute of the game, if you have it',
+    noteMinuteHint: 'It helps the referee find the moment on film.',
+    noteMinuteTag: 'Minute {m}',
+    noteMinuteBad: 'The minute must be a whole number from 1 to 150. Fix it or leave it empty.',
     notePlaceholder: 'What you saw, what was good, one thing to work on. Write it like you would say it.',
     areaLabel: 'Which area does this speak to? (optional)',
     areas: { laws: 'Laws', reading: 'Reading the game', fitness: 'Fitness', presence: 'How you carry yourself' },
@@ -1647,6 +1651,10 @@ window.LANG = {
     noMyNotes: 'Aún no has escrito una nota.',
     crewPick: '¿A quién observaste?',
     noteLabel: 'Tu nota',
+    noteMinute: 'Minuto del partido, si lo tienes',
+    noteMinuteHint: 'Ayuda al árbitro a encontrar el momento en el video.',
+    noteMinuteTag: 'Minuto {m}',
+    noteMinuteBad: 'El minuto debe ser un número entero del 1 al 150. Corrígelo o déjalo vacío.',
     notePlaceholder: 'Lo que viste, lo que estuvo bien, una cosa para trabajar. Escríbelo como lo dirías.',
     areaLabel: '¿A qué área se refiere? (opcional)',
     areas: { laws: 'Reglas', reading: 'Lectura del juego', fitness: 'Condición física', presence: 'Cómo te presentas' },
