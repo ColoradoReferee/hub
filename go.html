@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- go.html v2026.11.08-a · Colorado Referees Hub · the tap-to-sign-in page.
+<!-- go.html v2026.12.16-d · Colorado Referees Hub · the tap-to-sign-in page.
      A texted sign-in link must not point at the auth endpoint directly:
      messaging apps fetch every link to draw a preview, the fetch counts
      as the visit, and the one-use token dies before a human taps. This
@@ -40,7 +40,7 @@
   <p id="p">Tap the button and you are in. This works once; if it says the link was used, ask Referee HQ for a fresh one.</p>
   <button id="go">Sign in / Iniciar sesi&oacute;n</button>
   <div class="msg" id="m"></div>
-  <div class="foot" id="f">Colorado Soccer Referee Program &middot; v2026.11.08-a</div>
+  <div class="foot" id="f">Colorado Soccer Referee Program &middot; v2026.12.16-d</div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
@@ -48,7 +48,6 @@
 (function () {
   var es = false;
   try { es = localStorage.getItem('hub-lang') === 'es'; } catch (e) {}
-  try { if (!es && /^es/i.test(navigator.language || '')) es = true; } catch (e) {}
   if (es) {
     document.documentElement.lang = 'es';
     document.getElementById('h').textContent = 'Entrar al Hub';

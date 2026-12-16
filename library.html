@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- library.html v2026.12.01-a · 2026-12-01 · Colorado Referees Library -->
+<!-- library.html v2026.12.16-d · 2026-12-16 · Colorado Referees Library -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -493,7 +493,7 @@ a{color:inherit;text-decoration:none;}
       <img src="assets/co-referee-program.png" alt="Colorado Soccer Referee Program">
     </div>
     <div class="footer-text">
-      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.01-a<br>
+      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.16-d<br>
       <a href="https://coloradosoccer.org" class="footer-link">ColoradoSoccer.org</a> &middot;
       <span data-l="questions">Questions:</span> <a href="mailto:refeducation@coloradoreferees.com" class="footer-link">refeducation@coloradoreferees.com</a> &middot; 303.888.6863
     </div>
@@ -957,7 +957,7 @@ var MODULES = [
         callout("230,57,70","&#9888;","<strong>Do not accept games directly from a team coach.</strong> You are not covered by insurance if you do. Only accept from U.S. Soccer Licensed Assignors.")) +
       ds("Assignment Rules",
         chk("<strong>Respond within 24 hours.</strong> Assignr will auto-decline after this window. Repeated auto-declines affect your assignment priority.") +
-        chk("<strong>Within 72 hours of kickoff, you own the game.</strong> If you cannot work a game, you are responsible for finding your own replacement of equal grade with assignor approval.") +
+        chk("<strong>Within 72 hours of kickoff, you own the game.</strong> If you cannot work a game, call or text your assignor. Your assignor may ask you to help find a replacement, and must approve it.") +
         chk("No trading or swapping without explicit assignor approval.") +
         chk("<strong>No game shopping.</strong> It is unethical to submit availability to multiple assignors and then pick the best-paying game.") +
         chk("<strong>No double booking.</strong> Provide availability to one assignor per time block.")) +
@@ -1054,7 +1054,7 @@ var MODULES = [
     title:"General Policies & Expectations",
     sub:"Scheduling, no-show policy, game day expectations",
     eyebrow:"CSA Guide: Section 11",
-    keywords:"no-show policy scheduling expectations arrive early check in game day",
+    keywords:"no-show policy scheduling expectations arrive early check in game day turn back turn-back 72 hours good cause priority higher game policy 004 003 under 18",
     build: function() {
       return ds("Game Day Expectations",
         bul("Arrive at least <strong>30 minutes before a league game and 45 minutes before a tournament game</strong> (45-60 minutes preferred)") +
@@ -1062,15 +1062,36 @@ var MODULES = [
         bul("Start the game on time") +
         bul("Submit game scores and reports within 24 hours")) +
       ds("No-Show Policy",
-        dt("No-show referees are handled individually and may be removed from the schedule for the remainder of the season. Fines apply. No-shows are reported to CSA, the Colorado Referee Committee, and the appropriate league and club directors.") +
+        dt("No-shows and repeated turn-backs break the Professional Standards. Assignors report patterns and no-shows to the State Referee Administrator, who refers them to the CRC Disciplinary Matters Committee. Possible outcomes are a warning, a letter of reprimand, education, removal from appointments or a suspension. From January 1, 2027 there are no monetary fines. You keep your review and appeal rights.") +
         callout("230,57,70","&#9888;","<strong>Your reputation is your assignment schedule.</strong> Referees who respond promptly, complete assignments, and report games are recognized and prioritized. The reverse is equally true.")) +
       ds("Assignment Deadlines",
         bul("Requested changes to weekend assignments: by <strong>Tuesday at 9:00 PM</strong>") +
-        bul("No cancellations after <strong>Wednesday at 5:00 PM</strong>: after this deadline, you find your own replacement") +
+        bul("No cancellations after <strong>Wednesday at 5:00 PM</strong>: after this deadline, your assignor may ask you to help find a replacement, and must approve it") +
         bul("Accept or decline every assignment within <strong>24 hours</strong>") +
-        bul("Within <strong>72 hours of kickoff</strong>, you own the game: no turn-backs except a real emergency, by phone or text to your assignor (CRC Policy 004)")) +
+        bul("Within <strong>72 hours of kickoff</strong>, you own the game: no turn-backs without good cause, by phone or text to your assignor (CRC Policy 004, below)")) +
+      ds("Turning back a game (CRC Policy 004, from January 1, 2027)",
+        dt("An accepted assignment is a commitment. The rule has not changed; the policy now matches U.S. Soccer's Refereeing Professional Standards.") +
+        bul("Keep your availability current in every assigning platform you use, and block known conflicts") +
+        bul("Do not turn back a game within <strong>72 hours of kickoff</strong> without good cause") +
+        bul("Inside 72 hours, <strong>call or text your assignor</strong>. Email does not count") +
+        bul("Your assignor may ask you to help find a replacement, but <strong>the assignor must approve the replacement</strong>") +
+        bul("<strong>Good cause</strong> is an emergency you could not have known about when you accepted: illness, injury or a death in the family. Personal plans do not count") +
+        callout("46,204,113","&#10003;","<strong>Safety comes first.</strong> No one is penalized for turning back a game because of a good-faith safety concern such as threats, abuse or an unsafe environment. Report it. Retaliation against anyone who reports in good faith is prohibited.")) +
+      ds("Turning back a game if you are under 18",
+        bul("A parent or guardian can make the call. Any text with your assignor must include your parent or guardian") +
+        bul("Your own team's game moved after you accepted? That is good cause if you or a parent tell your assignor <strong>within 24 hours</strong> of learning about it") +
+        bul("Team games already on the schedule when you accepted are not good cause, so block them in your availability") +
+        bul("Turn-backs under this exception are recorded but do not count toward a pattern") +
+        bul("Lost your ride? That is up to your assignor") +
+        bul("If a replacement search cannot meet SafeSport rules, your assignor handles it")) +
+      ds("When a higher game comes (CRC Policy 003)",
+        bul("Keep every game you accept") +
+        bul("You may drop an accepted game only for an appointment in a <strong>higher tier</strong> of the state's order of precedence. No other Colorado match outranks another") +
+        bul("The release does not apply within 72 hours of kickoff, unless there is an emergency or good cause, or after a substantial non-refundable commitment such as airfare") +
+        bul("Tell your assignor right away when a higher appointment arrives, by phone or text if kickoff is within 72 hours") +
+        bul("Affiliated games come first. Turning back or refusing affiliated games to take unaffiliated ones may result in discipline")) +
       ds("Contact with referees under 18",
-        dt("CSA staff, assignors and Referee Coaches do not call or text referees under 18 between 8 pm and 7 am. Texts and emails to a referee under 18 go between 7 am and 10 pm and copy a parent or guardian (CRC Policy 009). Keep a parent email on your Assignr and Hub profile."));
+        dt("CSA staff, assignors and Referee Coaches do not call or text referees under 18 between 8 pm and 7 am. Texts and emails from the program to a referee under 18 go only between 9 am and 7 pm and copy a parent or guardian. CRC Policy 009 allows 7 am to 8 pm; the program keeps to shorter hours. Keep a parent email on your Assignr and Hub profile."));
     }
   },
   {
@@ -2605,7 +2626,7 @@ var ES = {
         callout("230,57,70","&#9888;","<strong>No aceptes partidos directamente de un entrenador.</strong> Si lo haces, el seguro no te cubre. Acepta únicamente de asignadores con licencia de U.S. Soccer.")) +
       ds("Reglas de asignación",
         chk("<strong>Responde dentro de 24 horas.</strong> Assignr rechaza automáticamente después de ese plazo. Los rechazos automáticos repetidos afectan tu prioridad de asignación.") +
-        chk("<strong>Dentro de las 72 horas antes del saque de salida, el partido es tuyo.</strong> Si no puedes trabajar un partido, eres responsable de encontrar tu propio reemplazo del mismo grado, con aprobación del asignador.") +
+        chk("<strong>Dentro de las 72 horas antes del saque de salida, el partido es tuyo.</strong> Si no puedes trabajar un partido, llama o envía un texto a tu asignador. Tu asignador puede pedirte ayuda para encontrar un reemplazo, y debe aprobarlo.") +
         chk("No hay intercambios ni cambios sin la aprobación explícita del asignador.") +
         chk("<strong>No busques el mejor partido.</strong> No es ético enviar tu disponibilidad a varios asignadores y luego elegir el partido mejor pagado.") +
         chk("<strong>No te comprometas dos veces.</strong> Da tu disponibilidad a un solo asignador por bloque de tiempo.")) +
@@ -2690,7 +2711,7 @@ var ES = {
 
   "guide-policies": {
     title: "Políticas generales y expectativas", sub: "Programación, política de inasistencias, expectativas del día de partido", eyebrow: "Guía CSA: Sección 11",
-    keywords: "inasistencia no presentarse política politica programación programacion expectativas llegar temprano registrarse día de partido",
+    keywords: "inasistencia no presentarse política politica programación programacion expectativas llegar temprano registrarse día de partido devolver devolución devolucion 72 horas causa justificada partido de mayor nivel política 004 003 menor de 18",
     build: function() {
       return ds("Expectativas del día de partido",
         bul("Llega al menos <strong>30 minutos antes de un partido de liga y 45 minutos antes de un partido de torneo</strong> (de preferencia 45-60 minutos)") +
@@ -2698,15 +2719,36 @@ var ES = {
         bul("Inicia el partido a tiempo") +
         bul("Envía los marcadores y reportes dentro de 24 horas")) +
       ds("Política de inasistencias",
-        dt("Los árbitros que no se presentan se atienden caso por caso y pueden ser retirados del calendario por el resto de la temporada. Se aplican multas. Las inasistencias se reportan a CSA, al Comité de Árbitros de Colorado y a los directores de la liga y el club correspondientes.") +
+        dt("Las inasistencias y las devoluciones repetidas de partidos incumplen los Estándares Profesionales. Los asignadores reportan los patrones y las inasistencias al Administrador Estatal de Árbitros, quien los remite al Comité de Asuntos Disciplinarios del CRC. Los resultados posibles son una advertencia, una carta de amonestación, educación, retiro de designaciones o una suspensión. Desde el 1 de enero de 2027 no hay multas en dinero. Conservas tus derechos de revisión y apelación.") +
         callout("230,57,70","&#9888;","<strong>Tu reputación es tu calendario de asignaciones.</strong> Los árbitros que responden rápido, cumplen sus asignaciones y reportan sus partidos son reconocidos y priorizados. Lo contrario también es cierto.")) +
       ds("Plazos de asignación",
         bul("Solicitudes de cambio a asignaciones de fin de semana: hasta el <strong>martes a las 9:00 PM</strong>") +
-        bul("No hay cancelaciones después del <strong>miércoles a las 5:00 PM</strong>: pasado ese plazo, tú buscas tu propio reemplazo") +
+        bul("No hay cancelaciones después del <strong>miércoles a las 5:00 PM</strong>: pasado ese plazo, tu asignador puede pedirte ayuda para encontrar un reemplazo, y debe aprobarlo") +
         bul("Acepta o rechaza cada asignación dentro de <strong>24 horas</strong>") +
-        bul("Dentro de las <strong>72 horas antes del saque de salida</strong>, el partido es tuyo: no se devuelve salvo una emergencia real, por llamada o texto a tu asignador (Política CRC 004)")) +
+        bul("Dentro de las <strong>72 horas antes del saque de salida</strong>, el partido es tuyo: no se devuelve sin causa justificada, por llamada o texto a tu asignador (Política CRC 004, abajo)")) +
+      ds("Devolver un partido (Política CRC 004, desde el 1 de enero de 2027)",
+        dt("Una asignación aceptada es un compromiso. La regla no cambió; la política ahora coincide con los Estándares Profesionales de Arbitraje de U.S. Soccer.") +
+        bul("Mantén tu disponibilidad al día en cada plataforma de asignación que uses y bloquea los conflictos que ya conoces") +
+        bul("No devuelvas un partido dentro de las <strong>72 horas antes del saque de salida</strong> sin causa justificada") +
+        bul("Dentro de las 72 horas, <strong>llama o envía un texto a tu asignador</strong>. El correo no cuenta") +
+        bul("Tu asignador puede pedirte ayuda para encontrar un reemplazo, pero <strong>el asignador debe aprobar el reemplazo</strong>") +
+        bul("<strong>Causa justificada</strong> es una emergencia que no podías conocer cuando aceptaste: enfermedad, lesión o un fallecimiento en la familia. Los planes personales no cuentan") +
+        callout("46,204,113","&#10003;","<strong>La seguridad va primero.</strong> Nadie es sancionado por devolver un partido por una preocupación de seguridad de buena fe, como amenazas, abuso o un entorno inseguro. Repórtalo. Se prohíben las represalias contra quien reporta de buena fe.")) +
+      ds("Devolver un partido si eres menor de 18",
+        bul("Un padre, madre o tutor puede hacer la llamada. Todo texto con tu asignador debe incluir a tu padre, madre o tutor") +
+        bul("¿El partido de tu propio equipo cambió después de que aceptaste? Es causa justificada si tú o un padre o madre avisan a tu asignador <strong>dentro de 24 horas</strong> de enterarse") +
+        bul("Los partidos de tu equipo que ya estaban en el calendario cuando aceptaste no son causa justificada, así que bloquéalos en tu disponibilidad") +
+        bul("Las devoluciones bajo esta excepción se registran pero no cuentan para un patrón") +
+        bul("¿Te quedaste sin transporte? Eso lo decide tu asignador") +
+        bul("Si la búsqueda de un reemplazo no puede cumplir las reglas de SafeSport, tu asignador se encarga")) +
+      ds("Cuando llega un partido de mayor nivel (Política CRC 003)",
+        bul("Cumple cada partido que aceptas") +
+        bul("Puedes dejar un partido aceptado solo por una designación de un <strong>nivel superior</strong> en el orden de precedencia del estado. Ningún otro partido de Colorado está por encima de otro") +
+        bul("La liberación no aplica dentro de las 72 horas antes del saque de salida, salvo emergencia o causa justificada, ni después de un compromiso importante no reembolsable, como un boleto de avión") +
+        bul("Avisa a tu asignador de inmediato cuando llegue una designación superior, por llamada o texto si faltan menos de 72 horas") +
+        bul("Los partidos afiliados van primero. Devolver o rechazar partidos afiliados para tomar no afiliados puede traer sanciones")) +
       ds("Contacto con árbitros menores de 18",
-        dt("El personal de CSA, los asignadores y los Referee Coaches no llaman ni envían textos a árbitros menores de 18 entre las 8 pm y las 7 am. Los textos y correos a un árbitro menor de 18 van entre las 7 am y las 10 pm y con copia a un padre, madre o tutor (Política CRC 009). Ten el correo de un padre o madre en tu perfil de Assignr y del Hub."));
+        dt("El personal de CSA, los asignadores y los Referee Coaches no llaman ni envían textos a árbitros menores de 18 entre las 8 pm y las 7 am. Los textos y correos del programa a un árbitro menor de 18 van solo entre las 9 am y las 7 pm y con copia a un padre, madre o tutor. La Política CRC 009 permite de 7 am a 8 pm; el programa usa un horario más corto. Ten el correo de un padre o madre en tu perfil de Assignr y del Hub."));
     }
   },
 

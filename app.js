@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec c: the notification can no longer be held up by the phone's
+// (16 Dec d: Assigning carries an Assignor reference fold: canceled
+// games and pay status, short crews, the post-weekend review and the
+// week, from the 2027 Assignor Reference Packet, titles only; wording on
+// contact with minors says 9 am to 7 pm everywhere; the Library gains
+// the 2027 turn-back rules and the higher-game rule;
+// 16 Dec c: the notification can no longer be held up by the phone's
 // storage: after a second and a half it shows in English; the count of
 // emails held for a minor says 9 am, the program's own rule;
 // 16 Dec b: the notification is in English unless the person has set the
@@ -100,7 +105,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-c';
+  var VERSION = '2026.12.16-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2874,7 +2879,16 @@
       await loadAssign(); renderAssign();
     }; });
   }
-  function renderAssign() { $('assignBody').innerHTML = assignHtml(); wireAssign($('assignBody')); }
+  // The assignor's reference, from the 2027 Assignor Reference Packet. The
+  // words live in lang.js (asgRef); this only lays them out.
+  function asgRefHtml() {
+    var R = L[S.lang] && L[S.lang].asgRef; if (!R) return '';
+    var tbl = function (x) { return '<div style="overflow-x:auto"><table class="dt" style="min-width:520px"><thead><tr>' + x.head.map(function (h) { return '<th style="text-align:left">' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + x.rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td style="text-align:left;vertical-align:top">' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; };
+    var list = function (a) { return '<ul style="margin:6px 0 0;padding-left:20px">' + a.map(function (x) { return '<li style="margin:4px 0">' + esc(x) + '</li>'; }).join('') + '</ul>'; };
+    var part = function (x) { return '<div class="pad" style="padding-top:12px"><b>' + esc(x.title) + '</b>' + (x.lead ? '<div class="hint" style="margin-top:4px">' + esc(x.lead) + '</div>' : '') + (x.head ? tbl(x) : '') + (x.items ? list(x.items) : '') + (x.note ? '<div class="hint" style="margin-top:6px;font-weight:700">' + esc(x.note) + '</div>' : '') + '</div>'; };
+    return fold('asg-ref', R.title, '', '<div class="pad hint" style="padding-top:8px">' + esc(R.lead) + '</div>' + R.parts.map(part).join(''), false);
+  }
+  function renderAssign() { $('assignBody').innerHTML = assignHtml() + asgRefHtml(); wireAssign($('assignBody')); }
 
   // ── Premium pay (Tiers 1 to 3; grassroots only; Director of Referee
   //    Operations FAQ, October 2026 R2) ─────────────────────────────

@@ -102,7 +102,7 @@
     es: { lead: 'Clase de arbitraje', demo: 'DEMO', noClass: 'No hay clase en este enlace. Escanea el letrero QR de tu salón.', notStarted: 'La clase comienza el {d}.', dayOf: 'Día {d} de {n}', ended: 'La clase terminó. El tablero sigue aquí.', paceLead: 'Dónde debería ir la clase hoy', paceBody: 'Módulo {m} de {t} a esta altura; todo terminado para el Día {c}.', reportBtn: 'Reportar mi avance', whoAre: '¿Quién eres?', howMany: '¿Cuántos módulos has terminado en el Learning Center?', nowAt: 'Estás registrado con {n}.', certQ: 'Aprobé la evaluación y mi certificación aparece en mi cuenta', save: 'Guardar mi avance', saved: 'Guardado. {n} de {t} en el tablero.', savedCert: 'Guardado, y marcado como certificado. Bienvenido al equipo.', back: 'Volver al tablero', cancel: 'Cancelar', onlyUp: 'Tu número solo puede subir. Avisa a un mentor si algo está mal.', certified: 'Certificado', reportedToday: 'reportó hoy', err: 'No se pudo guardar. Intenta de nuevo o avisa a un mentor.', staffLead: 'Vista del mentor', staffBody: 'Tu sesión tiene el acceso de salón. Las correcciones aquí mueven un número en cualquier dirección y pueden quitar una certificación equivocada.', correctBtn: 'Corregir a un estudiante', exportBtn: 'Descargar la lista de calificaciones', setTo: 'Fija el número exacto de módulos terminados', certSet: 'Certificado', staffSaved: 'Corregido. El tablero ya lo muestra.', staffErr: 'No se pudo guardar la corrección.', lang: 'English' }
   };
   var LANG = 'en';
-  try { LANG = localStorage.getItem('hub-lang') || ((navigator.language || '').toLowerCase().indexOf('es') === 0 ? 'es' : 'en'); } catch (e) {}
+  try { LANG = localStorage.getItem('hub-lang') || 'en'; } catch (e) {}   // English unless Spanish was chosen on this phone
   if (!T[LANG]) LANG = 'en';
   function t(k) { return T[LANG][k] || T.en[k] || k; }
   function tr(k, map) { var s = t(k); Object.keys(map || {}).forEach(function (x) { s = s.replace('{' + x + '}', map[x]); }); return s; }
@@ -112,7 +112,7 @@
   $('clsLead').textContent = t('lead');
   try { var th = localStorage.getItem('hub-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
   if (C && C.marks) $('mark').src = C.marks.program || C.marks.ja;
-  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.11.24-a'; });
+  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.16-d'; });
 
   async function rpc(name, args) {
     var r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + name, {
