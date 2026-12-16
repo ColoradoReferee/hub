@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec a: a referee can ask their phone to tell them when new feedback
+// (16 Dec b: the notification is in English unless the person has set the
+// Hub to Spanish on that phone, the same rule as everything else; the
+// public field map opens in English too unless Spanish was chosen;
+// 16 Dec a: a referee can ask their phone to tell them when new feedback
 // is waiting: a card on Notes turns it on, off, and sends a test. The
 // notification says only that feedback is waiting, in English and
 // Spanish. Who is told when is decided in the database (246): adults at
@@ -94,7 +97,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-a';
+  var VERSION = '2026.12.16-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -123,7 +126,17 @@
     document.querySelectorAll('[data-t]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-t')); });
     document.querySelectorAll('[data-title]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-title'))); });
   }
-  function setLang(l) { S.lang = l; try { localStorage.setItem('hub-lang', l); } catch (e) {} applyWords(); renderAll(); }
+  // The service worker cannot read the Hub's settings, so the chosen
+  // language is also left where it can: a small store it reads when a
+  // notification arrives. English unless Spanish was chosen here.
+  function langForWorker(l) {
+    try {
+      var rq = indexedDB.open('hub-prefs', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+      rq.onsuccess = function () { try { var db = rq.result; db.transaction('kv', 'readwrite').objectStore('kv').put(l === 'es' ? 'es' : 'en', 'lang'); } catch (e) {} };
+    } catch (e) {}
+  }
+  function setLang(l) { S.lang = l; try { localStorage.setItem('hub-lang', l); } catch (e) {} langForWorker(l); applyWords(); renderAll(); }
 
   // ── Theme ────────────────────────────────────────────────────────
   function setTheme(th) {
@@ -6922,6 +6935,7 @@
   // ── Boot ─────────────────────────────────────────────────────────
   (function boot() {
     try { S.lang = localStorage.getItem('hub-lang') || 'en'; } catch (e) {}
+    langForWorker(S.lang);
     try { var th = localStorage.getItem('hub-theme'); if (th) setTheme(th); } catch (e) {}
     // Back from Stripe Checkout: say so once, then clean the address bar.
     try {

@@ -77,13 +77,13 @@
   var $ = function (id) { return document.getElementById(id); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function key(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
-  // Two languages. The Hub's choice wins; a visitor with no choice gets their phone's language.
+  // Two languages. English unless Spanish was chosen on this phone.
   var T = {
     en: { fieldMap: 'Field map', fieldMaps: 'Field maps', teamsToday: 'Teams today', openHub: 'Site staff and referees: open the Hub', field: 'Field', gamesToday: '{n} games today', oneGame: '1 game today', noGames: 'No games today', playing: 'Playing', finished: 'Finished', upcoming: 'Upcoming', on: 'on', fieldsMatch: '{n} fields match. Tap one.', nothing: 'Nothing matches. Try a team name or a field number.', search: 'Your team, a field number, a game number', go: 'Go', youAreHere: 'You are here', hq: 'Referee HQ', hqHint: 'Site coordinators are here. Lost and found, first aid, and questions about the schedule.', legLive: 'Playing now', legDone: 'Finished', legNext: 'Game coming', tapField: '{n} games today. Tap a field, or search for your team.', noneYet: 'No games posted for this day yet.', titleTail: ', field map', lang: 'Español' },
     es: { fieldMap: 'Mapa de canchas', fieldMaps: 'Mapas de canchas', teamsToday: 'Equipos de hoy', openHub: 'Personal de sede y árbitros: abrir el Hub', field: 'Cancha', gamesToday: '{n} partidos hoy', oneGame: '1 partido hoy', noGames: 'Sin partidos hoy', playing: 'En juego', finished: 'Terminado', upcoming: 'Próximo', on: 'en', fieldsMatch: '{n} canchas coinciden. Toca una.', nothing: 'No hay coincidencias. Prueba el nombre del equipo o el número de cancha.', search: 'Tu equipo, número de cancha o de partido', go: 'Ir', youAreHere: 'Estás aquí', hq: 'Carpa de árbitros', hqHint: 'Aquí están los coordinadores de sede. Objetos perdidos, primeros auxilios y preguntas sobre el calendario.', legLive: 'En juego', legDone: 'Terminado', legNext: 'Próximo partido', tapField: '{n} partidos hoy. Toca una cancha o busca tu equipo.', noneYet: 'Todavía no hay partidos publicados para este día.', titleTail: ', mapa de canchas', lang: 'English' }
   };
   var LANG = 'en';
-  try { LANG = localStorage.getItem('hub-lang') || ((navigator.language || '').toLowerCase().indexOf('es') === 0 ? 'es' : 'en'); } catch (e) {}
+  try { LANG = localStorage.getItem('hub-lang') || 'en'; } catch (e) {}
   if (!T[LANG]) LANG = 'en';
   function t(k, n) { return (T[LANG][k] || T.en[k] || k).replace('{n}', n); }
   function applyLang() { document.documentElement.lang = LANG; document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); }); $('langBtn').textContent = t('lang'); }

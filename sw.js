@@ -1,7 +1,8 @@
 // sw.js · Colorado Referees Hub service worker · 2026-12-16
 // (16 Dec: shows the "new feedback is waiting" notification and opens the
 // Hub on Notes when it is tapped. The push carries no content: the words
-// are here, in English and Spanish, and say nothing about the note.)
+// are here and say nothing about the note. English, unless the person
+// set the Hub to Spanish on this phone.)
 // Strategy, built around the Hub's existing ?v= cache busters:
 //   - navigations: network first, cached shell as the offline fallback
 //   - same-origin GET with ?v=: cache first (a new release is a new URL)
@@ -85,10 +86,30 @@ self.addEventListener('fetch', function (e) {
 // ── New feedback is waiting ─────────────────────────────────────────
 // The server sends an empty push. Nothing about the note, the coach or
 // the game is in it or shown here.
+// English unless the person set the Hub to Spanish on this phone. The
+// Hub leaves that choice in a small store this worker can read.
+function chosenLang() {
+  return new Promise(function (done) {
+    try {
+      var rq = indexedDB.open('hub-prefs', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+      rq.onerror = function () { done('en'); };
+      rq.onsuccess = function () {
+        try {
+          var g = rq.result.transaction('kv', 'readonly').objectStore('kv').get('lang');
+          g.onsuccess = function () { done(g.result === 'es' ? 'es' : 'en'); };
+          g.onerror = function () { done('en'); };
+        } catch (e) { done('en'); }
+      };
+    } catch (e) { done('en'); }
+  });
+}
 self.addEventListener('push', function (e) {
-  e.waitUntil(self.registration.showNotification('Colorado Referees Hub', {
-    body: 'New feedback is waiting for you. / Tienes comentarios nuevos.',
-    icon: './icons/icon-192.png', tag: 'hub-feedback', renotify: false
+  e.waitUntil(chosenLang().then(function (l) {
+    return self.registration.showNotification('Colorado Referees Hub', {
+      body: l === 'es' ? 'Tienes comentarios nuevos esperándote.' : 'New feedback is waiting for you.',
+      icon: './icons/icon-192.png', tag: 'hub-feedback', renotify: false
+    });
   }));
 });
 self.addEventListener('notificationclick', function (e) {
