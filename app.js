@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec f: the live board also hears bulletins, protection alerts,
+// (16 Dec g: passkeys, built and switched off: a card on Your day adds
+// one and the sign-in screen offers it on a phone that holds one; nothing
+// shows until passkeys are turned on in Supabase, and then to admins only
+// while it is tried (PK_FOR); the emailed code always stays;
+// 16 Dec f: the live board also hears bulletins, protection alerts,
 // scores and, once 250 has run, real changes to today's games (a field
 // move, a crew switch, a cancellation); the game listener is on its own
 // channel so the rest keeps working before 250;
@@ -111,7 +115,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-f';
+  var VERSION = '2026.12.16-g';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -185,7 +189,7 @@
       else if (S.me && S.me.person_id) localStorage.setItem('hub-lang-by', String(S.me.person_id));
       else { localStorage.removeItem('hub-lang-by'); LANG_TAP = true; }
     } catch (e) {}
-    langForWorker(l); langSave(); applyWords(); renderAll();
+    langForWorker(l); langSave(); applyWords(); renderAll(); pkPaint();
   }
 
   // ── Theme ────────────────────────────────────────────────────────
@@ -523,7 +527,7 @@
   function show(id) {
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.toggle('on', s.id === id); });
     hubGuide(id);
-    if (id === 's-signin') signinBuls();
+    if (id === 's-signin') { signinBuls(); pkOffer(); }
     // State, Setup and the board are read on desktops too; they get the width.
     document.body.classList.toggle('wide', id === 's-state' || id === 's-setup' || id === 's-ops');
     renderTabbar(id);
@@ -6762,6 +6766,164 @@
     await start();
   };
 
+  // ── Passkeys ─────────────────────────────────────────────────────
+  // Sign in with the phone's own lock (face, fingerprint or PIN) in
+  // place of an emailed code. The emailed code always stays.
+  // Nothing here shows until passkeys are switched on in Supabase
+  // (Authentication, Passkeys): until then the server refuses the list
+  // call and the card and the button both stay hidden.
+  // Supabase calls the feature experimental and the pinned client
+  // library predates it, so the four calls are made here directly; every
+  // failure leaves the person where they were, with the code still open.
+  // PK_FOR: 'admin' while it is being tried, 'all' to offer it to everyone.
+  var PK_FOR = 'admin';
+  var PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
+  function pkCan() { try { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create && navigator.credentials.get); } catch (e) { return false; } }
+  function pkHere() { try { return localStorage.getItem('hub-pk') === '1'; } catch (e) { return false; } }
+  function pkMark(on) { try { if (on) localStorage.setItem('hub-pk', '1'); else localStorage.removeItem('hub-pk'); } catch (e) {} }
+  function pkBuf(s) {
+    s = String(s || '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+  function pkStr(buf) {
+    var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  // The server sends the WebAuthn options as JSON; the browser wants bytes.
+  function pkOpts(o) {
+    var out = {}; Object.keys(o || {}).forEach(function (k) { out[k] = o[k]; });
+    out.challenge = pkBuf(o.challenge);
+    if (o.user) { out.user = {}; Object.keys(o.user).forEach(function (k) { out.user[k] = o.user[k]; }); out.user.id = pkBuf(o.user.id); }
+    ['excludeCredentials', 'allowCredentials'].forEach(function (k) {
+      if (Array.isArray(o[k])) out[k] = o[k].map(function (c) { var d = {}; Object.keys(c).forEach(function (kk) { d[kk] = c[kk]; }); d.id = pkBuf(c.id); return d; });
+    });
+    return out;
+  }
+  // And back again: what the phone answered, as JSON for the server.
+  function pkJson(cred) {
+    if (cred && typeof cred.toJSON === 'function') { try { return cred.toJSON(); } catch (e) {} }
+    var r = cred.response, resp = { clientDataJSON: pkStr(r.clientDataJSON) };
+    if (r.attestationObject) { resp.attestationObject = pkStr(r.attestationObject); if (typeof r.getTransports === 'function') { try { resp.transports = r.getTransports(); } catch (e2) {} } }
+    if (r.authenticatorData) resp.authenticatorData = pkStr(r.authenticatorData);
+    if (r.signature) resp.signature = pkStr(r.signature);
+    if (r.userHandle && r.userHandle.byteLength) resp.userHandle = pkStr(r.userHandle);
+    var ext = {}; try { ext = cred.getClientExtensionResults() || {}; } catch (e3) {}
+    var out = { id: cred.id, rawId: cred.id, type: 'public-key', response: resp, clientExtensionResults: ext };
+    if (cred.authenticatorAttachment) out.authenticatorAttachment = cred.authenticatorAttachment;
+    return out;
+  }
+  async function pkApi(method, path, body, jwt) {
+    try {
+      var res = await fetch(C.supabaseUrl + '/auth/v1/passkeys' + path, {
+        method: method,
+        headers: { apikey: C.publishableKey, Authorization: 'Bearer ' + (jwt || C.publishableKey), 'Content-Type': 'application/json', 'X-Supabase-Api-Version': '2024-01-01' },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      var j = null; try { j = await res.json(); } catch (e) {}
+      // Only the server's short code or the status number is ever shown, never its sentence.
+      var c = j && (typeof j.code === 'string' ? j.code : typeof j.error_code === 'string' ? j.error_code : '');
+      return { ok: !!res.ok, data: j, code: res.ok ? '' : String(c && /^[a-z0-9_]{1,60}$/i.test(c) ? c : res.status || '') };
+    } catch (e2) { return { ok: false, data: null, code: 'offline' }; }
+  }
+  function pkScope() { return !!(S.me && !S.me.previewing && pkCan() && (PK_FOR === 'all' || S.me.real_admin)); }
+  function pkWhen(iso) { try { return new Date(iso).toLocaleDateString(S.lang === 'es' ? 'es' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' }); } catch (e) { return ''; } }
+  function pkCardHtml() {
+    if (!pkScope() || !PK.state || PK.state === 'none') return '';
+    var dis = PK.busy ? ' disabled' : '';
+    var rows = PK.list.map(function (p) {
+      var sure = PK.sure === p.id;
+      return '<div style="display:flex;gap:8px;align-items:center;justify-content:space-between"><span class="hint" style="color:var(--ink)">' + esc(p.friendly_name || t('pkOne')) + (p.created_at ? ', ' + esc(pkWhen(p.created_at)) : '') + '</span>' +
+        '<button class="btn outline small" type="button" data-pkdel="' + esc(p.id) + '"' + dis + '>' + esc(t(sure ? 'pkRemoveSure' : 'pkRemove')) + '</button></div>';
+    }).join('');
+    return '<div class="card" style="gap:8px"><b>' + esc(t(PK.list.length ? 'pkOnTitle' : 'pkTitle')) + '</b>' +
+      '<div class="hint">' + esc(t(PK.list.length ? 'pkOnHint' : 'pkHint')) + '</div>' + rows +
+      '<div><button class="btn ' + (PK.list.length ? 'outline' : 'primary') + ' small" type="button" id="pkAdd"' + dis + '>' + esc(t(PK.list.length ? 'pkAddMore' : 'pkAdd')) + '</button></div>' +
+      (PK.msg ? '<div class="msg ' + PK.kind + '">' + esc(PK.msg) + '</div>' : '') + '</div>';
+  }
+  async function pkLoad() {
+    var tok = await token(); if (!tok) { PK.state = 'none'; PK.list = []; return false; }
+    var r = await pkApi('GET', '', null, tok);
+    if (!r.ok || !Array.isArray(r.data)) { PK.state = 'none'; PK.list = []; return false; }
+    PK.list = r.data.filter(function (p) { return p && p.id; }); PK.state = 'ok';
+    // The sign-in button is offered only on a phone that has used or
+    // added a passkey itself; once the person has none left, not at all.
+    if (!PK.list.length) pkMark(false);
+    return true;
+  }
+  function pkPaint() {
+    var el = $('pkCard'); if (!el) return;
+    el.innerHTML = pkCardHtml();
+    var done = function (k, kind, extra) { PK.busy = false; PK.sure = ''; PK.msg = k ? t(k) + (extra ? ' [' + extra + ']' : '') : ''; PK.kind = kind || ''; pkPaint(); };
+    var add = $('pkAdd');
+    if (add) add.onclick = async function () {
+      PK.busy = true; PK.msg = ''; PK.sure = ''; pkPaint();
+      var tok = await token();
+      var o = await pkApi('POST', '/registration/options', {}, tok);
+      if (!o.ok || !o.data || !o.data.options || !o.data.challenge_id) return done('pkFail', 'bad', o.code);
+      var cred = null;
+      try { cred = await navigator.credentials.create({ publicKey: pkOpts(o.data.options) }); }
+      catch (e) {
+        // InvalidStateError: this phone already holds a passkey for this person.
+        if (e && e.name === 'InvalidStateError') { pkMark(true); return done('pkHave', 'nudge'); }
+        return done(e && e.name === 'NotAllowedError' ? 'pkNotNow' : 'pkFail', e && e.name === 'NotAllowedError' ? 'nudge' : 'bad', e && e.name !== 'NotAllowedError' ? e.name : '');
+      }
+      if (!cred) return done('pkNotNow', 'nudge');
+      var v = await pkApi('POST', '/registration/verify', { challenge_id: o.data.challenge_id, credential: pkJson(cred) }, tok);
+      if (!v.ok) return done('pkFail', 'bad', v.code);
+      // Saved. If the list cannot be read back just now, keep the card and say so anyway.
+      var had = PK.list.slice();
+      if (!(await pkLoad())) { PK.state = 'ok'; PK.list = had.concat([{ id: (v.data && v.data.id) || 'new', created_at: new Date().toISOString() }]); }
+      pkMark(true); done('pkDone', 'nudge');
+    };
+    el.querySelectorAll('[data-pkdel]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.getAttribute('data-pkdel');
+        if (PK.sure !== id) { PK.sure = id; PK.msg = ''; return pkPaint(); }
+        PK.busy = true; PK.msg = ''; pkPaint();
+        var r = await pkApi('DELETE', '/' + encodeURIComponent(id), null, await token());
+        if (!r.ok) return done('pkFail', 'bad', r.code);
+        if (!(await pkLoad())) { PK.state = 'ok'; PK.list = PK.list.filter(function (p) { return p.id !== id; }); if (!PK.list.length) pkMark(false); }
+        done('pkRemoved', 'nudge');
+      };
+    });
+  }
+  async function pkCard() {
+    var el = $('pkCard'); if (!el) return;
+    if (!pkScope()) { el.innerHTML = ''; return; }
+    var me = S.me.person_id;
+    await pkLoad();
+    if (!S.me || S.me.person_id !== me) return;
+    pkPaint();
+  }
+  // Sign-in screen: the button shows only on a phone that holds a passkey.
+  function pkOffer() {
+    // Signed out: nothing of the last person's card stays behind.
+    PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
+    var c = $('pkCard'); if (c) c.innerHTML = '';
+    var b = $('pkSignin'); if (!b) return;
+    // .btn sets its own display, so the hidden attribute alone would not hide it.
+    var on = pkCan() && pkHere();
+    b.hidden = !on; b.style.display = on ? '' : 'none';
+  }
+  if ($('pkSignin')) $('pkSignin').onclick = async function () {
+    var b = $('pkSignin'); b.disabled = true; say('msgEmail', t('pkAsking'));
+    var fail = function (k, extra) { b.disabled = false; say('msgEmail', t(k) + (extra ? ' [' + extra + ']' : ''), 'bad'); };
+    var o = await pkApi('POST', '/authentication/options', { gotrue_meta_security: {} });
+    if (!o.ok || !o.data || !o.data.options || !o.data.challenge_id) return fail('pkSigninFail', o.code);
+    var cred = null;
+    try { cred = await navigator.credentials.get({ publicKey: pkOpts(o.data.options) }); }
+    catch (e) { return fail(e && e.name === 'NotAllowedError' ? 'pkSigninNone' : 'pkSigninFail', e && e.name !== 'NotAllowedError' ? e.name : ''); }
+    if (!cred) return fail('pkSigninNone');
+    var v = await pkApi('POST', '/authentication/verify', { challenge_id: o.data.challenge_id, credential: pkJson(cred) });
+    var s = v.data && (v.data.session || v.data);
+    if (!v.ok || !s || !s.access_token || !s.refresh_token) return fail('pkSigninFail', v.code);
+    var r = null; try { r = await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token }); } catch (e2) { r = { error: e2 }; }
+    if (!r || r.error) return fail('pkSigninFail', r && r.error && (r.error.message || r.error.code) || '');
+    pkMark(true); b.disabled = false; say('msgEmail', t('pkSignedIn'), 'good');
+    await start();
+  };
+
   // ── Live updates ─────────────────────────────────────────────────
   // One subscription while signed in. A change to anything the person can
   // see refreshes the screen they are on, a few hundred milliseconds later
@@ -6955,10 +7117,12 @@
     // The year belongs to whoever is signed in or being viewed as.
     PROG = { ok: null, asked: false, y: {} };
     PUSH = { state: null, busy: false, msg: '', kind: '' };
+    PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
     S.me = await loadMe();
     langSave();
     if (S.me) flushOutbox();
+    pkCard();
     if (!S.me) {
       try { localStorage.removeItem('hub-snap'); } catch (e0) {}
       // No referee record: a guardian email lands on the family screen.
