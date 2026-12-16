@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec g: passkeys, built and switched off: a card on Your day adds
+// (16 Dec h: Sign out ends the session on this device only (it used to
+// end every device's); a session that ends under the Hub now says so and
+// goes to sign-in, where before the screen stayed up and searches came
+// back empty;
+// 16 Dec g: passkeys, built and switched off: a card on Your day adds
 // one and the sign-in screen offers it on a phone that holds one; nothing
 // shows until passkeys are turned on in Supabase, and then to admins only
 // while it is tried (PK_FOR); the emailed code always stays;
@@ -115,7 +119,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-g';
+  var VERSION = '2026.12.16-h';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6766,6 +6770,53 @@
     await start();
   };
 
+  // ── Signed out elsewhere ─────────────────────────────────────────
+  // Sign out now ends the session on this device only. Before, it ended
+  // every session the person had: signing out on a phone left a laptop
+  // showing Your day with a dead session, where every search came back
+  // empty and nothing said why (found live, 16 Dec).
+  // And when a session does end under the Hub (it ran out, or it was
+  // ended from somewhere else), the Hub now says so and goes to sign-in.
+  var LEAVING = false;
+  // The sign-in screen as a newcomer sees it: the email step, no old code, no old messages.
+  function signinFresh() {
+    try {
+      $('stepEmail').hidden = false; $('stepCode').hidden = true; $('code').value = '';
+      $('msgCode').hidden = true; $('msgEmail').hidden = true; $('sendBtn').disabled = false; $('verifyBtn').disabled = false;
+    } catch (e) {}
+  }
+  // The person pressed Sign out. Nobody is left on the screen before the
+  // sign-in service is asked, so its own "signed out" notice finds no one
+  // to tell. With no signal the service cannot be reached and would leave
+  // the session on the phone, signing the next person in as this one: the
+  // stored session is then removed here.
+  async function leave() {
+    LEAVING = true;
+    try {
+      try { liveStop(); } catch (e0) {}
+      S.me = null; S.fam = null;
+      var r = null; try { r = await sb.auth.signOut({ scope: 'local' }); } catch (e1) { r = { error: e1 }; }
+      if (r && r.error) {
+        try { Object.keys(localStorage).forEach(function (k) { if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); }); } catch (e2) {}
+      }
+      try { localStorage.removeItem('hub-snap'); } catch (e3) {}
+      location.hash = ''; signinFresh(); show('s-signin');
+    } finally { LEAVING = false; }
+  }
+  function signedOutHere() {
+    if (LEAVING || !(S.me || S.fam)) return;
+    try { liveStop(); } catch (e) {}
+    try { localStorage.removeItem('hub-snap'); } catch (e2) {}
+    S.me = null; S.fam = null; location.hash = ''; signinFresh(); show('s-signin');
+    say('msgEmail', t('signedOutElse'), 'bad');
+  }
+  try {
+    sb.auth.onAuthStateChange(function (ev) {
+      // Never call the sign-in service from inside its own callback: do the work a moment later.
+      if (ev === 'SIGNED_OUT') setTimeout(signedOutHere, 0);
+    });
+  } catch (e) {}
+
   // ── Passkeys ─────────────────────────────────────────────────────
   // Sign in with the phone's own lock (face, fingerprint or PIN) in
   // place of an emailed code. The emailed code always stays.
@@ -7015,7 +7066,7 @@
     var tsDay = function (ts) { return new Date(ts).toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric' }); };
     var fb = $('famBack'); if (fb) fb.style.display = S.me ? '' : 'none';
     var so = $('famSignOut'); if (so) so.onclick = async function (e) {
-      e.preventDefault(); await sb.auth.signOut(); try { localStorage.removeItem('hub-snap'); } catch (e2) {} S.fam = null; S.me = null; location.hash = ''; show('s-signin');
+      e.preventDefault(); await leave();
     };
     $('famBody').innerHTML = ((d.wards || []).map(function (w) {
       var ok = w.consent && w.consent.ok;
@@ -7208,7 +7259,7 @@
     $('emergQ').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); searchEmerg(); } };
     $('peopleGo').onclick = function () { clearTimeout(PP.timer); searchPeople($('peopleQ').value.trim()); };
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('[data-tab="staff"]'); if (a && a.getAttribute('href') === '#ops') OPS.openStaff = true; });
-    $('signOut').onclick = async function (e) { e.preventDefault(); liveStop(); await sb.auth.signOut(); try { localStorage.removeItem('hub-snap'); } catch (e2) {} S.me = null; location.hash = ''; show('s-signin'); };
+    $('signOut').onclick = async function (e) { e.preventDefault(); await leave(); };
     applyWords();
     document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v' + VERSION; });
     sb.auth.getSession().then(function (r) { if (r.data && r.data.session) start(); else show('s-signin'); });

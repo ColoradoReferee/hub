@@ -21,10 +21,12 @@ jobs:
         run: npm install --no-save --no-audit --no-fund jsdom@31.0.1 acorn@8.19.0 acorn-walk@8.3.5
       - name: Syntax
         run: |
-          for f in app.js lang.js sw.js tools/sim.js tools/lint-args.js tools/passkey-test.js; do node --check "$f"; done
+          for f in app.js lang.js sw.js tools/sim.js tools/lint-args.js tools/passkey-test.js tools/signout-test.js; do node --check "$f"; done
       - name: Argument lint
         run: node tools/lint-args.js app.js
       - name: Five personas, every screen
         run: node tools/sim.js .
       - name: Passkeys against a fake server and a fake phone
         run: node tools/passkey-test.js .
+      - name: Sign out and a session that ends
+        run: node tools/signout-test.js .
