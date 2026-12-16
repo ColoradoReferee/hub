@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec h: Sign out ends the session on this device only (it used to
+// (16 Dec i: the "check your email" line no longer says the code is
+// good for 10 minutes: how long a code lasts is a Supabase setting (now
+// longer, for codes sent the day before a class), so the Hub states no time,
+// on the sign-in screen or on the staff card that makes a code; making a
+// second code for the same person asks first for a day, not an hour;
+// 16 Dec h: Sign out ends the session on this device only (it used to
 // end every device's); a session that ends under the Hub now says so and
 // goes to sign-in, where before the screen stayed up and searches came
 // back empty;
@@ -119,7 +124,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-h';
+  var VERSION = '2026.12.16-i';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -5224,10 +5229,11 @@
       // for an address typed but never saved is a mismatch waiting to
       // happen on the next visit to this card.
       if (em !== String(p.email || '').trim().toLowerCase()) { say('ppMsg', t('signinCodeSaveFirst'), 'bad'); return; }
-      // One live code at a time. A second tap inside the hour must be a
-      // deliberate choice, because it kills the code already read out.
+      // One live code at a time. A second tap inside a day (as long as a
+      // code can now last) must be a deliberate choice, because it kills
+      // the code already read out or emailed.
       var madeAt = CODE_MADE[em] || 0;
-      if (Date.now() - madeAt < 3600000 && pc.dataset.confirm !== '1') {
+      if (Date.now() - madeAt < 86400000 && pc.dataset.confirm !== '1') {
         pc.dataset.confirm = '1'; pc.textContent = t('signinCodeAgainBtn'); return;
       }
       pc.dataset.confirm = ''; pc.disabled = true; pc.textContent = t('signinCodeMaking');
