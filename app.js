@@ -1,6 +1,11 @@
-// app.js · Colorado Referees Hub · 2026-12-15
+// app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (g: Coaching, one screen per game: a box for the whole crew and one
+// (16 Dec a: a referee can ask their phone to tell them when new feedback
+// is waiting: a card on Notes turns it on, off, and sends a test. The
+// notification says only that feedback is waiting, in English and
+// Spanish. Who is told when is decided in the database (246): adults at
+// once, anyone under 18 only between 9:00 and 19:00;
+// 15 Dec g: Coaching, one screen per game: a box for the whole crew and one
 // for each official, one Save for all of them; one photo of handwritten
 // notes is sorted into the boxes by role; the topic chips are the
 // Evaluator's categories (245, hidden until it has run); drafts stay on
@@ -89,7 +94,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.15-g';
+  var VERSION = '2026.12.16-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6478,7 +6483,82 @@
   // opens on tap, so a long history scans without scrolling through
   // every body. Staff also see rows still in the pipeline, with a
   // pill saying so and the raw note as the body meanwhile.
+  // ── "New feedback is waiting" on the phone (246, function push-send) ──
+  // The public half of the program's push key. The private half lives
+  // only in Edge Function Secrets.
+  var PUSH_KEY = 'BDAkztN4X54oe3t3yGngfpS1a1F78Lru0nIYK_EMCE17MXrcx7lvzjQhyOS_5E9lfzGDsCpUC-AUOh5rYH6CLY8';
+  var PUSH = { state: null, busy: false, msg: '', kind: '' };   // state: on | off | blocked | install | none
+  function pushCan() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; }
+  function pushKeyBytes() { var b = atob((PUSH_KEY + '===').slice(0, PUSH_KEY.length + (4 - PUSH_KEY.length % 4) % 4).replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; }
+  async function pushState() {
+    // An iPhone only offers notifications to a Hub that sits on the Home Screen.
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (!pushCan()) return ios && !standalone ? 'install' : 'none';
+    if (Notification.permission === 'denied') return 'blocked';
+    try {
+      var reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      if (!sub || Notification.permission !== 'granted') return 'off';
+      // On only if this phone is on file for the person signed in now. A
+      // phone handed over from someone else reads as off until they turn it on.
+      var mine = await sb.from('push_subscriptions').select('id').eq('endpoint', sub.endpoint).limit(1);
+      return !mine.error && (mine.data || []).length ? 'on' : 'off';
+    } catch (e) { return 'none'; }
+  }
+  function pushCardHtml() {
+    var st = PUSH.state;
+    if (!st || st === 'none' || !S.me || S.me.previewing) return '';
+    var btn = function (id, label, primary) { return '<button class="btn ' + (primary ? 'primary' : 'outline') + ' small" type="button" id="' + id + '"' + (PUSH.busy ? ' disabled' : '') + '>' + esc(label) + '</button>'; };
+    return '<div class="card" style="gap:8px"><b>' + esc(t(st === 'on' ? 'pushOnTitle' : 'pushTitle')) + '</b>' +
+      '<div class="hint">' + esc(t(st === 'on' ? 'pushOnHint' : st === 'blocked' ? 'pushBlocked' : st === 'install' ? 'pushInstall' : 'pushHint')) + '</div>' +
+      (st === 'off' ? btn('pushOn', t('pushTurnOn'), true) : st === 'on' ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' + btn('pushTest', t('pushTest'), false) + btn('pushOff', t('pushTurnOff'), false) + '</div>' : '') +
+      (PUSH.msg ? '<div class="msg ' + PUSH.kind + '">' + esc(PUSH.msg) + '</div>' : '') + '</div>';
+  }
+  function pushPaint() {
+    var el = $('pushCard'); if (!el) return;
+    el.innerHTML = pushCardHtml();
+    var say2 = function (k, kind) { PUSH.busy = false; PUSH.msg = k ? t(k) : ''; PUSH.kind = kind || ''; pushPaint(); };
+    var start2 = function () { PUSH.busy = true; PUSH.msg = ''; pushPaint(); };
+    var on = $('pushOn'), off = $('pushOff'), test = $('pushTest');
+    if (on) on.onclick = async function () {
+      start2();
+      try {
+        var perm = await Notification.requestPermission();
+        if (perm !== 'granted') { PUSH.state = perm === 'denied' ? 'blocked' : 'off'; return say2(perm === 'denied' ? '' : 'pushNotNow', 'nudge'); }
+        var reg = await navigator.serviceWorker.ready;
+        var sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes() });
+        var j = sub.toJSON(), keys = j.keys || {};
+        var r = await sb.rpc('push_subscribe', { p_endpoint: j.endpoint, p_p256dh: keys.p256dh || '', p_auth: keys.auth || '', p_lang: S.lang });
+        if (r.error || r.data !== true) { try { await sub.unsubscribe(); } catch (e2) {} PUSH.state = 'off'; return say2('pushFail', 'bad'); }
+        PUSH.state = 'on'; say2('pushDone', 'nudge');
+      } catch (e) { PUSH.state = await pushState(); say2('pushFail', 'bad'); }
+    };
+    if (off) off.onclick = async function () {
+      start2();
+      try {
+        var reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+        if (sub) { var dr = await sb.from('push_subscriptions').delete().eq('endpoint', sub.endpoint); if (dr.error) { PUSH.state = 'on'; return say2('pushFail', 'bad'); } await sub.unsubscribe(); }
+        PUSH.state = 'off'; say2('pushOffDone', 'nudge');
+      } catch (e) { PUSH.state = await pushState(); say2('pushFail', 'bad'); }
+    };
+    if (test) test.onclick = async function () {
+      start2();
+      var r = null; try { r = await sb.functions.invoke('push-send', { body: { test: true } }); } catch (e) { r = null; }
+      var d = r && r.data;
+      if (!r || r.error || !d || d.status !== 'ok') return say2('pushTestFail', 'bad');
+      say2(d.sent > 0 ? 'pushTestSent' : 'pushTestNone', d.sent > 0 ? 'nudge' : 'bad');
+    };
+  }
+  async function pushCard() {
+    if (!$('pushCard')) return;
+    if (!S.me || S.me.previewing) { $('pushCard').innerHTML = ''; return; }
+    var me = S.me.person_id;
+    var st = await pushState();
+    if (!S.me || S.me.person_id !== me) return;
+    PUSH.state = st; pushPaint();
+  }
   function renderNotes() {
+    pushCard();
     markRead(S.notes);
     S.unreadN = 0; updateNoteBadge();
     var fs0 = $('fbStrip'); if (fs0) fs0.innerHTML = '';
@@ -6786,6 +6866,7 @@
     PILLS = { at: 0, d: {} };
     // The year belongs to whoever is signed in or being viewed as.
     PROG = { ok: null, asked: false, y: {} };
+    PUSH = { state: null, busy: false, msg: '', kind: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
     S.me = await loadMe();
     if (S.me) flushOutbox();

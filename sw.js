@@ -1,4 +1,7 @@
-// sw.js · Colorado Referees Hub service worker · 2026-11-23
+// sw.js · Colorado Referees Hub service worker · 2026-12-16
+// (16 Dec: shows the "new feedback is waiting" notification and opens the
+// Hub on Notes when it is tapped. The push carries no content: the words
+// are here, in English and Spanish, and say nothing about the note.)
 // Strategy, built around the Hub's existing ?v= cache busters:
 //   - navigations: network first, cached shell as the offline fallback
 //   - same-origin GET with ?v=: cache first (a new release is a new URL)
@@ -77,4 +80,30 @@ self.addEventListener('fetch', function (e) {
       return hit || net;
     })
   );
+});
+
+// ── New feedback is waiting ─────────────────────────────────────────
+// The server sends an empty push. Nothing about the note, the coach or
+// the game is in it or shown here.
+self.addEventListener('push', function (e) {
+  e.waitUntil(self.registration.showNotification('Colorado Referees Hub', {
+    body: 'New feedback is waiting for you. / Tienes comentarios nuevos.',
+    icon: './icons/icon-192.png', tag: 'hub-feedback', renotify: false
+  }));
+});
+self.addEventListener('notificationclick', function (e) {
+  e.notification.close();
+  var target = new URL('./#notes', self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      // Only the Hub's main page is taken to Notes; an open Evaluator or
+      // fitness page is left alone, with whatever is unsaved on it.
+      var path = new URL(c.url).pathname, home = new URL(self.registration.scope).pathname;
+      if ((path === home || path === home + 'index.html') && 'focus' in c) {
+        return c.focus().then(function (w) { return w && 'navigate' in w ? w.navigate(target) : null; }).catch(function () { return null; });
+      }
+    }
+    return self.clients.openWindow(target);
+  }));
 });
