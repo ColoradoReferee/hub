@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec e: choosing Spanish is now saved to the person's own record,
+// (16 Dec f: the live board also hears bulletins, protection alerts,
+// scores and, once 250 has run, real changes to today's games (a field
+// move, a crew switch, a cancellation); the game listener is on its own
+// channel so the rest keeps working before 250;
+// 16 Dec e: choosing Spanish is now saved to the person's own record,
 // so texts and emails follow it; needs 249, harmless before it runs;
 // 16 Dec d: Assigning carries an Assignor reference fold: canceled
 // games and pay status, short crews, the post-weekend review and the
@@ -107,7 +111,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-e';
+  var VERSION = '2026.12.16-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6763,7 +6767,7 @@
   // see refreshes the screen they are on, a few hundred milliseconds later
   // so a burst of writes becomes one redraw. The 60-second timer stays as
   // the fallback for a phone that lost its connection.
-  var LIVE = { channel: null, timer: null };
+  var LIVE = { channel: null, games: null, timer: null };
   // Live updates cost battery: a socket held open and a reload on every
   // change. So they run only for people running a venue, only while the
   // Command Center board is on screen, only for today's rows, and never
@@ -6782,13 +6786,25 @@
       LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'staff_messages', filter: 'date=eq.' + today }, function () { liveBump(); });
       LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'emergencies' }, function () { liveBump(true); });
       LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'late_notices', filter: 'date=eq.' + today }, function () { liveBump(); });
+      LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'announcements' }, function () { liveBump(); });
+      LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'alerts' }, function () { liveBump(); });
+      LIVE.channel.on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, function () { liveBump(); });
       LIVE.channel.subscribe();
     } catch (e) { LIVE.channel = null; }
+    // Today's games: the database adds one small row only when a game
+    // really changed (250). Its own channel, so a database
+    // that has not had 250 yet cannot take the listeners above down.
+    try {
+      LIVE.games = sb.channel('hub-live-games');
+      LIVE.games.on('postgres_changes', { event: '*', schema: 'public', table: 'board_pokes', filter: 'date=eq.' + today }, function () { liveBump(); });
+      LIVE.games.subscribe();
+    } catch (e) { LIVE.games = null; }
   }
   function liveStop() {
-    if (!LIVE.channel) return;
-    try { sb.removeChannel(LIVE.channel); } catch (e) {}
+    if (!LIVE.channel && !LIVE.games) return;
+    if (LIVE.channel) { try { sb.removeChannel(LIVE.channel); } catch (e) {} }
     LIVE.channel = null;
+    if (LIVE.games) { try { sb.removeChannel(LIVE.games); } catch (e) {} LIVE.games = null; }
   }
   function liveSync() { if (liveWanted()) liveStart(); else liveStop(); }
   var LOADING = false;
@@ -6802,9 +6818,13 @@
     if (urgent) LIVE.urgent = true;
     clearTimeout(LIVE.timer);
     var wait = LIVE.urgent ? 1000 : Math.max(3000, (LIVE.lastLoad || 0) + 15000 - Date.now());
+    // A steady stream of changes must not put the reload off for ever:
+    // never more than 20 seconds after the first one that is waiting.
+    if (!LIVE.since) LIVE.since = Date.now();
+    wait = Math.max(0, Math.min(wait, LIVE.since + 20000 - Date.now()));
     LIVE.timer = setTimeout(function () {
-      if (LOADING || typing()) { liveBump(); return; }
-      LIVE.urgent = false;
+      if (LOADING || typing()) { LIVE.since = 0; liveBump(); return; }
+      LIVE.urgent = false; LIVE.since = 0;
       if (location.hash === '#ops' && !document.hidden) loadOps().then(renderOps);
     }, wait);
   }
