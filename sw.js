@@ -90,18 +90,23 @@ self.addEventListener('fetch', function (e) {
 // Hub leaves that choice in a small store this worker can read.
 function chosenLang() {
   return new Promise(function (done) {
+    var settled = false, finish = function (l, db) { if (db) { try { db.close(); } catch (e) {} } if (!settled) { settled = true; done(l); } };
+    // A store that never answers must not keep the notification from showing.
+    setTimeout(function () { finish('en'); }, 1500);
     try {
       var rq = indexedDB.open('hub-prefs', 1);
       rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
-      rq.onerror = function () { done('en'); };
+      rq.onerror = function () { finish('en'); };
+      rq.onblocked = function () { finish('en'); };
       rq.onsuccess = function () {
+        var db = rq.result;
         try {
-          var g = rq.result.transaction('kv', 'readonly').objectStore('kv').get('lang');
-          g.onsuccess = function () { done(g.result === 'es' ? 'es' : 'en'); };
-          g.onerror = function () { done('en'); };
-        } catch (e) { done('en'); }
+          var g = db.transaction('kv', 'readonly').objectStore('kv').get('lang');
+          g.onsuccess = function () { finish(g.result === 'es' ? 'es' : 'en', db); };
+          g.onerror = function () { finish('en', db); };
+        } catch (e) { finish('en', db); }
       };
-    } catch (e) { done('en'); }
+    } catch (e) { finish('en'); }
   });
 }
 self.addEventListener('push', function (e) {

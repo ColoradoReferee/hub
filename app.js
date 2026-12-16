@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec b: the notification is in English unless the person has set the
+// (16 Dec c: the notification can no longer be held up by the phone's
+// storage: after a second and a half it shows in English; the count of
+// emails held for a minor says 9 am, the program's own rule;
+// 16 Dec b: the notification is in English unless the person has set the
 // Hub to Spanish on that phone, the same rule as everything else; the
 // public field map opens in English too unless Spanish was chosen;
 // 16 Dec a: a referee can ask their phone to tell them when new feedback
@@ -97,7 +100,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-b';
+  var VERSION = '2026.12.16-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -133,7 +136,7 @@
     try {
       var rq = indexedDB.open('hub-prefs', 1);
       rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
-      rq.onsuccess = function () { try { var db = rq.result; db.transaction('kv', 'readwrite').objectStore('kv').put(l === 'es' ? 'es' : 'en', 'lang'); } catch (e) {} };
+      rq.onsuccess = function () { var db = rq.result; try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(l === 'es' ? 'es' : 'en', 'lang'); tx.oncomplete = tx.onabort = tx.onerror = function () { try { db.close(); } catch (e) {} }; } catch (e) { try { db.close(); } catch (e2) {} } };
     } catch (e) {}
   }
   function setLang(l) { S.lang = l; try { localStorage.setItem('hub-lang', l); } catch (e) {} langForWorker(l); applyWords(); renderAll(); }
