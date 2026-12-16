@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec d: Assigning carries an Assignor reference fold: canceled
+// (16 Dec e: choosing Spanish is now saved to the person's own record,
+// so texts and emails follow it; needs 249, harmless before it runs;
+// 16 Dec d: Assigning carries an Assignor reference fold: canceled
 // games and pay status, short crews, the post-weekend review and the
 // week, from the 2027 Assignor Reference Packet, titles only; wording on
 // contact with minors says 9 am to 7 pm everywhere; the Library gains
@@ -105,7 +107,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-d';
+  var VERSION = '2026.12.16-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -144,7 +146,43 @@
       rq.onsuccess = function () { var db = rq.result; try { var tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(l === 'es' ? 'es' : 'en', 'lang'); tx.oncomplete = tx.onabort = tx.onerror = function () { try { db.close(); } catch (e) {} }; } catch (e) { try { db.close(); } catch (e2) {} } };
     } catch (e) {}
   }
-  function setLang(l) { S.lang = l; try { localStorage.setItem('hub-lang', l); } catch (e) {} langForWorker(l); applyWords(); renderAll(); }
+  // The language a person chose goes on their own record, so the texts
+  // and emails the program sends follow it. Only that person's own tap is
+  // saved: the switch remembers who tapped it ('hub-lang-by'), so a second
+  // person signing in on the same phone neither inherits the first one's
+  // Spanish nor undoes it. A tap on the sign-in screen counts for whoever
+  // signs in next on that same page; a tap made during View as counts for
+  // nobody.
+  var LANG_TAP = false;
+  function langSave() {
+    try {
+      if (!S.me || !S.me.person_id || S.me.previewing) return;
+      var me = String(S.me.person_id);
+      if (LANG_TAP) { LANG_TAP = false; localStorage.setItem('hub-lang-by', me); }
+      if (localStorage.getItem('hub-lang-by') !== me) return;
+      var chosen = localStorage.getItem('hub-lang'); if (!chosen) return;
+      var cur = chosen === 'es' ? 'es' : 'en', key = 'hub-lang-saved:' + me;
+      if (localStorage.getItem(key) === cur) return;
+      sb.rpc('set_my_language', { p_lang: cur }).then(function (r) {
+        if (!r || r.error || r.data !== true) return;
+        try {
+          localStorage.setItem(key, cur);
+          // Tapped again while this was on its way: save the newer choice.
+          if ((localStorage.getItem('hub-lang') === 'es' ? 'es' : 'en') !== cur) langSave();
+        } catch (e) {}
+      }, function () {});
+    } catch (e) {}
+  }
+  function setLang(l) {
+    S.lang = l;
+    try {
+      localStorage.setItem('hub-lang', l);
+      if (S.me && S.me.previewing) localStorage.removeItem('hub-lang-by');
+      else if (S.me && S.me.person_id) localStorage.setItem('hub-lang-by', String(S.me.person_id));
+      else { localStorage.removeItem('hub-lang-by'); LANG_TAP = true; }
+    } catch (e) {}
+    langForWorker(l); langSave(); applyWords(); renderAll();
+  }
 
   // ── Theme ────────────────────────────────────────────────────────
   function setTheme(th) {
@@ -6899,6 +6937,7 @@
     PUSH = { state: null, busy: false, msg: '', kind: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
     S.me = await loadMe();
+    langSave();
     if (S.me) flushOutbox();
     if (!S.me) {
       try { localStorage.removeItem('hub-snap'); } catch (e0) {}
