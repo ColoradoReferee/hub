@@ -1,0 +1,28 @@
+# checks.yml · 2026-12-16 · runs on every push and pull request.
+# Syntax check of every script, the argument lint, and the five-persona
+# run-through (tools/sim.js). A red X here means: do not trust the release.
+# It does not block the Pages deploy; it reports beside it.
+name: checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test tools
+        run: npm install --no-save --no-audit --no-fund jsdom@31.0.1 acorn@8.19.0 acorn-walk@8.3.5
+      - name: Syntax
+        run: |
+          for f in app.js lang.js sw.js tools/sim.js tools/lint-args.js; do node --check "$f"; done
+      - name: Argument lint
+        run: node tools/lint-args.js app.js
+      - name: Five personas, every screen
+        run: node tools/sim.js .
