@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec c: a payments report in Setup, Fees: paid and refunded payments
+// (17 Dec d: the payments report also opens for the 'payments' key alone,
+// the Finance title (258): Setup then shows only payments, no fee boxes;
+// 17 Dec c: a payments report in Setup, Fees: paid and refunded payments
 // between two dates, totals, and a spreadsheet to download;
 // 17 Dec b: the minute of the game on a note now shows everywhere the
 // note does: the referee card, the printed evidence pack and the Released
@@ -134,7 +136,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-c';
+  var VERSION = '2026.12.17-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1950,7 +1952,7 @@
       return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="flex:1"><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b><br><span class="hint">' + sessionLine(x) + (state ? '. ' + esc(state) : '') + '</span>' + (x.notes ? '<br><span class="hint">' + esc(x.notes) + '</span>' : '') +
         (x.video_url && (me || runsSessions()) ? '<br><a class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none" href="' + esc(x.video_url) + '" target="_blank" rel="noopener">' + esc(t('sesVideoOpen')) + '</a>' : '') +
         (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + sesCheckinHtml(x, me) + '</div>' +
-        (me && ['signed', 'waitlist'].indexOf(me.status) >= 0 ? '<button class="btn outline small" data-ses-out="' + me.id + '">' + esc(t('sesWithdraw')) + '</button>' : '') + '</div>';
+        (me && ['signed', 'waitlist'].indexOf(me.status) >= 0 ? '<button class="btn outline small" data-ses-out="' + me.id + '"' + (x.fee_cents > 0 ? ' data-paid="1"' : '') + '>' + esc(t('sesWithdraw')) + '</button>' : '') + '</div>';
     }).join('') + '<div class="msg" id="sesMsg" hidden></div></div>';
     return reregisterHtml() + fold('signup', t('sesTitle'), list.length, inner, false);
   }
@@ -1966,7 +1968,7 @@
         if (x.fee_cents > 0) {
           var ok0 = await sb.rpc('session_code_ok', { p_session: sid, p_code: String(code).trim() });
           if (ok0.error || !ok0.data) { b.disabled = false; say('sesMsg', t('sesCodeBad'), 'bad'); return; }
-          var paid1 = await payStart({ kind: 'session', id: sid, waiver: x.kind === 'fitness' }, 'sesMsg'); if (!paid1) b.disabled = false; return;
+          var paid1 = await payStart({ kind: 'session', id: sid, waiver: x.kind === 'fitness', code: String(code).trim() }, 'sesMsg'); if (!paid1) b.disabled = false; return;
         }
         var rj = await sb.rpc('session_join', { p_session: sid, p_code: String(code).trim(), p_waiver: x.kind === 'fitness' });
         if (rj.error) { b.disabled = false; say('sesMsg', /wrong code/i.test(rj.error.message || '') ? t('sesCodeBad') : rj.error.message, 'bad'); return; }
@@ -1989,7 +1991,7 @@
       await loadSessions_(); renderDay();
     }; });
     root.querySelectorAll('[data-ses-out]').forEach(function (b) { b.onclick = async function () {
-      if (!window.confirm(t('sesWithdrawConfirm'))) return;
+      if (!window.confirm(t(b.getAttribute('data-paid') ? 'sesWithdrawPaid' : 'sesWithdrawConfirm'))) return;
       b.disabled = true;
       var r = await sb.from('session_signups').delete().eq('id', parseInt(b.getAttribute('data-ses-out'), 10));
       if (r.error) { b.disabled = false; say('sesMsg', r.error.message, 'bad'); return; }
@@ -2063,21 +2065,30 @@
     var val = function (p) { var r = (SU.fees || []).filter(function (x) { return x.kind === 'evaluation' && x.purpose === p; })[0]; return r && r.active && r.amount_cents > 0 ? String(r.amount_cents % 100 === 0 ? r.amount_cents / 100 : (r.amount_cents / 100).toFixed(2)) : ''; };
     var inp = function (id, v) { return '<input id="' + id + '" type="number" min="0" step="1" inputmode="decimal" value="' + esc(v) + '" placeholder="0" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
     var rows = evp.map(function (p) { return '<div class="grid2" style="align-items:center"><label class="hint" for="fee_' + p + '">' + esc(t('evalPurpose.' + p)) + '</label>' + inp('fee_' + p, val(p)) + '</div>'; }).join('');
-    var payRow = function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(p.kind === 'evaluation' ? t('evalPurpose.' + p.purpose) : t('paySession')) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : p.status === 'refunded' || p.status === 'expired' ? ' bad' : '') + '">' + money(p.amount_cents) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; };
     var nSet = (SU.fees || []).filter(function (f) { return f.active && f.amount_cents > 0; }).length;
     return fold('fees', t('feesTitle'), nSet || '', '<div class="hint">' + esc(t('feesHint')) + '</div>' + rows +
       '<div class="actions" style="padding:8px 0 0"><button class="btn primary small" id="feesSave">' + esc(t('feesSave')) + '</button></div><div class="msg" id="feesMsg" hidden></div>' +
-      ((SU.pays || []).length ? '<b style="display:block;padding-top:10px">' + esc(t('paysTitle')) + '</b>' + SU.pays.map(payRow).join('') : '') +
-      // Payments report (2026.12.17-c): paid and refunded between two dates, with a spreadsheet.
-      '<b style="display:block;padding-top:14px">' + esc(t('payRepTitle')) + '</b><div class="hint">' + esc(t('payRepHint')) + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + inp('payRepFrom', todayStr().slice(0, 8) + '01').replace('type="number" min="0" step="1" inputmode="decimal"', 'type="date"') + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + inp('payRepTo', todayStr()).replace('type="number" min="0" step="1" inputmode="decimal"', 'type="date"') + '</div>' +
+      payRecentHtml() + payReportHtml(), false);
+  }
+  // Payments report (2026.12.17-c): paid and refunded between two dates, with a spreadsheet.
+  // Shown inside Fees to people with 'setup', and on its own to people who hold
+  // only the 'payments' key (the Finance title, 258).
+  var PAY_INP = function (id, v) { return '<input id="' + id + '" type="date" value="' + esc(v) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
+  function payRecentHtml() {
+    var payRow = function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payForWords(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : p.status === 'refunded' || p.status === 'expired' ? ' bad' : '') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; };
+    return (SU.pays || []).length ? '<b style="display:block;padding-top:10px">' + esc(t('paysTitle')) + '</b>' + SU.pays.map(payRow).join('') : '';
+  }
+  function payForWords(p) { if (p.kind !== 'evaluation') return t('paySession'); var k = 'evalPurpose.' + p.purpose, w = t(k); return w === k ? (p.purpose || '') : w; }
+  function payReportHtml() {
+    return '<b style="display:block;padding-top:14px">' + esc(t('payRepTitle')) + '</b><div class="hint">' + esc(t('payRepHint')) + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('payRepFrom', todayStr().slice(0, 8) + '01') + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('payRepTo', todayStr()) + '</div>' +
       '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
-      '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>', false);
+      '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>';
   }
   function wireFees(root) {
     var ps = $('payRepShow'), pc = $('payRepCsv'), rep = null;
-    var payFor = function (p) { if (p.kind !== 'evaluation') return t('paySession'); var k = 'evalPurpose.' + p.purpose, w = t(k); return w === k ? (p.purpose || '') : w; };
+    var payFor = payForWords;
     // The spreadsheet is English throughout, whatever the screen's language.
     var payForEn = function (p) { return p.kind !== 'evaluation' ? 'Session' : ({ maintenance: 'Evaluation: maintenance', upgrade_regional: 'Evaluation: upgrade to Regional', upgrade_national: 'Evaluation: upgrade to National' }[p.purpose] || 'Evaluation'); };
     if (ps) ps.onclick = async function () {
@@ -3348,7 +3359,7 @@
   // everything), classes and sessions ('setup_events'), venues and
   // fields ('setup_venues'). Tournament and league events ride with
   // classes and sessions; fees, the import and the sync stay with 'setup'.
-  function canSetup() { return iCan('setup') || iCan('setup_events') || iCan('setup_venues'); }
+  function canSetup() { return iCan('setup') || iCan('setup_events') || iCan('setup_venues') || iCan('payments'); }
 
   // Read-only schedule (187, 189): the day's games by venue and field
   // for titles that hold schedule_view without the game-day board.
@@ -5372,11 +5383,11 @@
       if (VE.open != null) { $('setupBody').innerHTML = venueEditorHtml(); wireVenueEditor($('setupBody')); return; }
       var tdy = todayStr(), evDone = SU.events.filter(function (e) { return (e.end_date || e.start_date || '') < tdy; }), evOff = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && !e.active; }), evLive = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && e.active; }).sort(function (a, b) { return String(a.start_date || '').localeCompare(String(b.start_date || '')); });
       var evPick = '<div class="pad" style="padding-top:10px"><select id="evJump" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('evJump')) + '</option>' + [[t('evCurrent'), evLive], [t('evOffTitle'), evOff], [t('evCompleted'), evDone]].map(function (grp) { return grp[1].length ? '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.id) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></div>';
-      var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues');
-      $('setupBody').innerHTML = (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
+      var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues'), suPay = !suFull && iCan('payments');
+      $('setupBody').innerHTML = (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suPay ? '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
         (evOff.length ? fold('evoff', t('evOffTitle'), evOff.length, '<div class="list">' + evOff.map(evItem).join('') + '</div>', false) : '') +
         (evDone.length ? fold('evdone', t('evCompleted'), evDone.length, '<div class="list">' + evDone.map(evItem).join('') + '</div>', false) : '')) + (suVen ? venuesSetupHtml() : '') + (suFull ? importSetupHtml() + syncSetupHtml() : '');
-      if (suEv) wireSessionsSetup($('setupBody')); if (suVen) wireVenuesSetup($('setupBody')); if (suFull) { wireFees($('setupBody')); wireImport($('setupBody')); }
+      if (suEv) wireSessionsSetup($('setupBody')); if (suVen) wireVenuesSetup($('setupBody')); if (suFull) { wireFees($('setupBody')); wireImport($('setupBody')); } else if (suPay) wireFees($('setupBody'));
       if (!suEv) return;
       $('evNew').onclick = function () { SU.ev = blankEvent(); SU.check = null; renderSetup(); };
       $('evJump').onchange = function () { var src = SU.events.filter(function (x) { return x.id === $('evJump').value; })[0]; if (!src) return; SU.ev = JSON.parse(JSON.stringify(src)); SU.ev.venues = SU.ev.venues || []; SU.ev.tools = SU.ev.tools || []; SU.ev.alert_emails = SU.ev.alert_emails || []; SU.check = null; renderSetup(); };
@@ -7363,6 +7374,9 @@
         history.replaceState(null, '', location.pathname + location.hash);
         var pt = document.createElement('div'); pt.className = 'paytoast'; pt.textContent = t(pv === 'ok' ? 'payOkMsg' : 'payCancelMsg');
         document.body.appendChild(pt); setTimeout(function () { pt.classList.add('gone'); }, 8000);
+        // The payment is recorded a moment after Stripe sends the person back:
+        // look again twice so the sign-up shows without a refresh (17 Dec d).
+        if (pv === 'ok') [5000, 14000].forEach(function (ms) { setTimeout(function () { if (S.me && (!location.hash || location.hash === '#day') && !typing()) loadSessions_().then(function () { renderDay(); }).catch(function () {}); }, ms); });
       }
     } catch (e) {}
     ['themeBtn0', 'themeBtn1', 'themeBtn2'].forEach(function (id) { $(id).onclick = toggleTheme; });

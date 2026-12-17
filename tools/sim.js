@@ -39,7 +39,8 @@ const personas = {
   coach:   { person_id: 2, first_name: 'Cole', last_name: 'Coach', titles: [{ label: 'Referee Coach' }], coaching_title: 'Referee Coach', unlocks: ['hub', 'coaching', 'evaluations'], real_admin: false },
   sdrd:    { person_id: 3, first_name: 'Sam', last_name: 'Sdrd', titles: [{ label: 'SDRD' }], unlocks: ['hub', 'coaching', 'evaluations', 'review', 'command_center', 'private', 'classroom'], real_admin: false },
   deanna:  { person_id: 4, first_name: 'Dee', last_name: 'Ops', titles: [{ label: 'SDRO' }], unlocks: ['hub', 'coaching', 'review', 'scheduling', 'command_center', 'state_view', 'setup', 'people', 'library', 'team', 'evaluations', 'private', 'assigning'], real_admin: true },
-  esse:    { person_id: 5, first_name: 'Ed', last_name: 'Sra', titles: [{ label: 'SRA' }], unlocks: ['hub', 'coaching', 'review', 'command_center', 'state_view', 'setup', 'people', 'library'], real_admin: false }
+  esse:    { person_id: 5, first_name: 'Ed', last_name: 'Sra', titles: [{ label: 'SRA' }], unlocks: ['hub', 'coaching', 'review', 'command_center', 'state_view', 'setup', 'people', 'library'], real_admin: false },
+  finance: { person_id: 6, first_name: 'Fay', last_name: 'Finance', titles: [{ label: 'Finance' }], unlocks: ['hub', 'library', 'payments'], real_admin: false }
 };
 const games = [{ game_id: 101, date: T, game_num: 'A1', kickoff: kick(1), field: 'F1', age_group: 'U12', gender: 'B', competition: 'League', home: 'H', away: 'A', cr: 'Rae Ref', ar1: 'X Y', ar2: 'Z W', fourth: '', venue: 'Park', status: 'A', site_id: 1 },
                { game_id: 102, date: T, game_num: 'A2', kickoff: kick(2), field: 'Referee HQ', age_group: 'Site Coordinator', cr: 'Dee Ops', venue: 'Park', status: 'A', hq_role: 'SC', site_id: 1 },
@@ -165,6 +166,15 @@ const REJ = [];
       w.location.hash = '#coach/game/101'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 400));
       if (!w.document.querySelector('[data-box="crew"] [data-f="min"]')) errors.push('one screen: the whole crew box has no minute');
       if (w.document.querySelector('[data-box="crew"] [data-topic]')) errors.push('one screen: the whole crew box should not carry topics');
+    }
+    if (who === 'finance') {
+      // The Finance title (258): Setup opens on the payments report alone.
+      w.location.hash = '#setup'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 500));
+      if (!/#setup/.test(w.location.hash)) errors.push('finance: Setup did not open');
+      const ps = w.document.getElementById('payRepShow');
+      if (!ps) errors.push('finance: payments report missing'); else { ps.click(); await new Promise(r => setTimeout(r, 300)); if (txt('payRepOut').indexOf('1 paid, $125. 1 refunded, $75.') < 0) errors.push('finance: totals wrong'); }
+      ['feesSave', 'evNew', 'lcFile'].forEach(id => { if (w.document.getElementById(id)) errors.push('finance: sees ' + id + ', which belongs to full Setup'); });
+      for (const h of ['#people', '#review', '#center', '#coach', '#state']) { w.location.hash = h; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 150)); if (w.location.hash === h) errors.push('finance: could open ' + h); }
     }
     errors.push(...REJ.splice(0));
     const uniq = [...new Set(errors)];
