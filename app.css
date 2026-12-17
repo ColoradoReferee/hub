@@ -1,4 +1,4 @@
-/* app.css · Colorado Referees Hub · 2026.12.15-g
+/* app.css · Colorado Referees Hub · 2026.12.17-e
    Tokens once, two themes, every component. Nothing page-specific.
    2026.11.08-h: the Matchday layer. Broadcast hero with the Front Range
    ridgeline, fixtures-board stat strips, notched primary buttons, the
@@ -694,3 +694,9 @@ body.tabbed .screen { padding-bottom: 84px; }
 .obx-min input { width: 84px; min-height: 44px; font: inherit; font-size: 18px; padding: 6px 10px; border: 2px solid var(--navy); border-radius: 10px; background: var(--surface); color: inherit; }
 .obx-chips { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 .obx-chips .chip-btn { min-height: 40px; font-size: 13.5px; padding: 0 12px; }
+
+/* Finance home (2026.12.17-e): the Finance title sees payments and staff hours, not the referee's day. */
+#s-day.fin-only > :not(.top):not(#dayHero):not(#finHome):not(.credit) { display: none !important; }
+#s-day.fin-only #guideLink, #s-day.fin-only #heroMatch, #s-day.fin-only #countdown { display: none !important; }
+body.fin-only #tabbar { display: none !important; }
+body.fin-only.tabbed .screen { padding-bottom: 0; }

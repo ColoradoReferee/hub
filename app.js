@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec d: the payments report also opens for the 'payments' key alone,
+// (17 Dec e: a home of its own for the Finance title: payments and staff
+// hours (259), and none of the referee's day or tabs;
+// 17 Dec d: the payments report also opens for the 'payments' key alone,
 // the Finance title (258): Setup then shows only payments, no fee boxes;
 // 17 Dec c: a payments report in Setup, Fees: paid and refunded payments
 // between two dates, totals, and a spreadsheet to download;
@@ -136,7 +138,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-d';
+  var VERSION = '2026.12.17-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2086,6 +2088,60 @@
       '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
       '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>';
   }
+  // ── Finance home (2026.12.17-e) ──────────────────────────────────
+  // A person who holds the payments key and nothing else beyond what
+  // everyone has (the Finance title) gets a home of their own: the
+  // payments report and staff hours, and none of the referee's day.
+  function financeOnly() { var u = (S.me && S.me.unlocks) || []; return u.indexOf('payments') >= 0 && u.every(function (k) { return k === 'hub' || k === 'library' || k === 'payments'; }); }
+  var FIN = { loaded: false, loading: false, hours: null };
+  function renderFinance() {
+    var host = $('finHome');
+    if (!host) { host = document.createElement('div'); host.id = 'finHome'; $('dayHero').insertAdjacentElement('afterend', host); }
+    host.innerHTML = '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' +
+      '<div class="card" style="gap:6px"><b>' + esc(t('finHoursTitle')) + '</b><div class="hint">' + esc(t('finHoursHint')) + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="finFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('finFrom', shiftDate(todayStr(), -13)) + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="finTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('finTo', todayStr()) + '</div>' +
+      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="finHoursShow">' + esc(t('finHoursShow')) + '</button><button class="btn outline small" type="button" id="finHoursCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
+      '<div class="msg" id="finHoursMsg" hidden></div><div id="finHoursOut"></div></div>';
+    wireFees(host);
+    var hs = $('finHoursShow'), hc = $('finHoursCsv');
+    hs.onclick = async function () {
+      var from = $('finFrom').value, to = $('finTo').value;
+      $('finHoursMsg').hidden = true; $('finHoursOut').innerHTML = ''; hc.hidden = true; FIN.hours = null;
+      if (!from || !to || from > to) { say('finHoursMsg', t('payRepBad'), 'bad'); return; }
+      hs.disabled = true;
+      var r = await sb.rpc('finance_hours', { p_from: from, p_to: to });
+      hs.disabled = false;
+      if (r.error) { say('finHoursMsg', r.error.code === 'PGRST202' ? t('finHoursNotYet') : (r.error.message || String(r.error)), 'bad'); return; }
+      var rows = r.data || [];
+      if (!rows.length) { say('finHoursMsg', t('finHoursNone'), 'ok'); return; }
+      var hours = rows.reduce(function (n, x) { return n + Number(x.hours || 0); }, 0), open = rows.filter(function (x) { return !x.approved_at; }).length;
+      FIN.hours = { rows: rows, from: from, to: to };
+      $('finHoursOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('finHoursTotals').replace('{n}', rows.length).replace('{h}', hours.toFixed(2)).replace('{u}', open)) + '</div>' +
+        rows.map(function (x) { return '<div class="rowline"><div><b>' + esc(x.staff_name || '') + '</b> <span class="hint">' + esc(roleLabel(x.role)) + '</span><br><span class="hint">' + esc(dayShort(String(x.date))) + ', ' + esc(x.payer || x.venue || '') + '</span></div><span class="pill' + (x.approved_at ? ' ok' : '') + '">' + esc(Number(x.hours || 0).toFixed(2)) + '</span></div>'; }).join('');
+      hc.hidden = false;
+    };
+    hc.onclick = function () {
+      if (!FIN.hours) return;
+      var q = function (x) { x = String(x == null ? '' : x); if (/^\s*[=+\-@]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+      var csv = 'Date,Name,Role,Payer,Venue,In,Out,Hours,Approved by\n' + FIN.hours.rows.map(function (x) {
+        return [x.date, x.staff_name || '', String(x.role || '').toUpperCase(), x.payer || '', x.venue || '', hhmm(x.time_in), hhmm(x.time_out), x.hours != null ? Number(x.hours).toFixed(2) : '', x.approved_by || ''].map(q).join(',');
+      }).join('\n') + '\n';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      aEl.download = 'hours-' + FIN.hours.from + (FIN.hours.to !== FIN.hours.from ? '-to-' + FIN.hours.to : '') + '.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
+    };
+    // The recent list is read again on a fresh draw, at most once a minute.
+    if (!FIN.loading && (!FIN.loaded || Date.now() - (FIN.at || 0) > 60000)) {
+      FIN.loading = true; FIN.at = Date.now();
+      sb.from('payments').select('id,name,kind,purpose,amount_cents,status,created_at').order('created_at', { ascending: false }).limit(30).then(function (r) {
+        FIN.loading = false; FIN.loaded = true; SU.pays = (r && r.data) || [];
+        if (financeOnly() && $('finHome') && !typing() && !$('payRepOut').innerHTML && !$('finHoursOut').innerHTML) renderFinance();
+      }, function () { FIN.loading = false; FIN.loaded = true; });
+    }
+  }
   function wireFees(root) {
     var ps = $('payRepShow'), pc = $('payRepCsv'), rep = null;
     var payFor = payForWords;
@@ -3146,6 +3202,11 @@
 
   function renderDay() {
     var me = S.me, h = new Date().getHours();
+    // The Finance title has a home of its own (17 Dec e); everyone else never sees it.
+    var fin = financeOnly(), fh = $('finHome');
+    $('s-day').classList.toggle('fin-only', fin); document.body.classList.toggle('fin-only', fin);
+    if (!fin && fh) fh.remove();
+    if (fin && (!fh || FIN.lang !== S.lang || FIN.who !== me.person_id || (Date.now() - (FIN.at || 0) > 60000 && !typing() && !$('payRepOut').innerHTML && !$('finHoursOut').innerHTML))) { FIN.lang = S.lang; if (FIN.who !== me.person_id) { FIN.loaded = false; SU.pays = []; } FIN.who = me.person_id; renderFinance(); }
     var fs = $('fbStrip');
     if (fs) fs.innerHTML = S.unreadN > 0 ? '<a class="card fbnew" href="#notes"><b>' + esc(t('newFeedback').replace('{n}', S.unreadN)) + '</b><span class="hint">' + esc(t('newFeedbackHint')) + '</span></a>' : '';
     updateNoteBadge();
@@ -3359,7 +3420,7 @@
   // everything), classes and sessions ('setup_events'), venues and
   // fields ('setup_venues'). Tournament and league events ride with
   // classes and sessions; fees, the import and the sync stay with 'setup'.
-  function canSetup() { return iCan('setup') || iCan('setup_events') || iCan('setup_venues') || iCan('payments'); }
+  function canSetup() { return iCan('setup') || iCan('setup_events') || iCan('setup_venues') || (iCan('payments') && !financeOnly()); }
 
   // Read-only schedule (187, 189): the day's games by venue and field
   // for titles that hold schedule_view without the game-day board.
@@ -7255,6 +7316,7 @@
     }
   }
   function route() {
+    document.body.classList.toggle('fin-only', !!S.me && financeOnly());
     if (S.me) visNote();
     if (!S.me) {
       // A guardian has no referee record: their whole Hub is the family screen.
