@@ -1,6 +1,10 @@
-// app.js · Colorado Referees Hub · 2026-12-16
+// app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec a: polish, three pieces: the loader is a ball that fills in the
+// (17 Dec b: the minute of the game on a note now shows everywhere the
+// note does: the referee card, the printed evidence pack and the Released
+// column; the whole crew box takes a minute too. The card and the pack
+// show it once 256 has run and are unchanged until then;
+// 17 Dec a: polish, three pieces: the loader is a ball that fills in the
 // program's gold; a button that is working shows its own progress bar; in
 // a row of pills the highlight travels to the new choice. All
 // three stand still when the phone asks for less motion;
@@ -128,7 +132,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-a';
+  var VERSION = '2026.12.17-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -3760,7 +3764,7 @@
     var rows = outboxRows(), wait = rows.filter(function (x) { return !x._err; }), bad = rows.filter(function (x) { return x._err; });
     return (wait.length ? '<div class="card" style="border-color:var(--gold);gap:6px"><b>' + esc(t(wait.length === 1 ? 'outboxOne' : 'outboxN').replace('{n}', wait.length)) + '</b><div class="hint">' + esc(t('outboxHint')) + '</div><button class="btn outline small" type="button" data-outbox-send>' + esc(t('outboxSend')) + '</button></div>' : '') +
       bad.map(function (x) {
-        return '<div class="card" style="border-color:var(--red);gap:6px"><b>' + esc(t('outboxRefused').replace('{name}', x.ref_name || '')) + '</b><div style="font-size:15px;white-space:pre-wrap">' + esc(x.public_notes || '') + '</div><div class="hint">' + esc(x._err || '') + '</div>' +
+        return '<div class="card" style="border-color:var(--red);gap:6px"><b>' + esc(t('outboxRefused').replace('{name}', x.ref_name || '')) + '</b><div style="font-size:15px;white-space:pre-wrap">' + minTag(x.match_minute, x.topic) + esc(x.public_notes || '') + '</div><div class="hint">' + esc(x._err || '') + '</div>' +
           '<div class="chips" style="margin:0"><button class="chip-btn small" type="button" data-outbox-retry>' + esc(t('outboxRetry')) + '</button><button class="chip-btn small" type="button" data-outbox-del="' + esc(x.src_key) + '">' + esc(t('outboxDelete')) + '</button></div></div>';
       }).join('');
   }
@@ -3782,8 +3786,8 @@
         (isCrew ? '' : priorNotesHtml(name)) +
         '<textarea data-f="text" aria-label="' + esc(isCrew ? t('boxCrew') : name) + '" placeholder="' + esc(t(isCrew ? 'boxCrewPh' : 'notePlaceholder')) + '">' + esc(d.text || '') + '</textarea>' +
         '<div class="hint" data-michint hidden></div>' +
-        (isCrew ? '' : (OBS_MIN ? '<label class="obx-min">' + esc(t('boxMinute')) + ' <input data-f="min" type="number" inputmode="numeric" min="1" max="150" step="1" value="' + esc(d.min || '') + '"></label>' : '') +
-          (OBS_TOPIC ? '<div class="chips obx-chips">' + (TOPICS[k] || []).map(function (c) { return '<button type="button" class="chip-btn small' + (d.topic === c ? ' on' : '') + '" data-topic="' + c + '" aria-pressed="' + (d.topic === c ? 'true' : 'false') + '">' + esc(topicName(c)) + '</button>'; }).join('') + '</div>' : '')) +
+        (OBS_MIN ? '<label class="obx-min">' + esc(t('boxMinute')) + ' <input data-f="min" type="number" inputmode="numeric" min="1" max="150" step="1" value="' + esc(d.min || '') + '"></label>' : '') +
+        (isCrew ? '' : (OBS_TOPIC ? '<div class="chips obx-chips">' + (TOPICS[k] || []).map(function (c) { return '<button type="button" class="chip-btn small' + (d.topic === c ? ' on' : '') + '" data-topic="' + c + '" aria-pressed="' + (d.topic === c ? 'true' : 'false') + '">' + esc(topicName(c)) + '</button>'; }).join('') + '</div>' : '')) +
         '<div class="msg" data-boxmsg hidden></div></div>';
     };
     return '<div id="outboxLine"></div>' +
@@ -3890,7 +3894,7 @@
       if (!own.length && !crewText) { var first = boxEl(keys[0]); if (first) first.querySelector('textarea').focus(); return; }
       // The minute must be a real one before anything is sent.
       var bad = false;
-      own.forEach(function (k) { var raw = String(D[k].min || '').trim(); if (!raw) return; var mm = /^\d{1,3}$/.test(raw) ? parseInt(raw, 10) : 0; if (!(mm >= 1 && mm <= 150)) { boxMsg(k, t('noteMinuteBad'), 'bad'); bad = true; } });
+      (crewText ? ['crew'] : []).concat(own).forEach(function (k) { var raw = String(D[k].min || '').trim(); if (!raw) return; var mm = /^\d{1,3}$/.test(raw) ? parseInt(raw, 10) : 0; if (!(mm >= 1 && mm <= 150)) { boxMsg(k, t('noteMinuteBad'), 'bad'); bad = true; } });
       if (bad) return;
       // The short-note nudge, once: a very short note gets one gentle ask.
       if (!nudged) {
@@ -3919,7 +3923,7 @@
         if (d && OBS_TOPIC && d.topic) row.topic = d.topic;
         return row;
       };
-      var jobs = (crewText ? [{ box: 'crew', rows: crew.map(function (k) { return mk(k, t('wholeCrewPrefix') + crewText, null, true); }) }] : [])
+      var jobs = (crewText ? [{ box: 'crew', rows: crew.map(function (k) { return mk(k, t('wholeCrewPrefix') + crewText, { min: D.crew.min }, true); }) }] : [])
         .concat(own.map(function (k) { return { box: k, rows: [mk(k, D[k].text.trim(), D[k], false)] }; }));
       var sentN = 0, queuedN = 0, failed = [], offline = false;
       for (var i = 0; i < jobs.length; i++) {
@@ -3974,7 +3978,7 @@
       var readAt = (S.coach.reads || {})[String(n.id)];
       if (ok && readAt) label = t('readBy') + ' ' + dayLong(readAt.slice(0, 10));
       return '<div class="card" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div><b>' + refLink(n.ref_name || '') + '</b> <span class="hint">' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + '</span></div><span class="pill' + (ok ? ' ok' : '') + '">' + esc(label) + '</span></div>' +
-        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? esc(n.final_note || n.cleaned_note || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + (n.coach_tip ? '<div class="hint" style="margin-top:6px"><b>' + esc(t('tipLabel')) + '</b> ' + esc(n.coach_tip) + '</div>' : '') +
+        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? minTag(n.match_minute, n.topic) + esc(n.final_note || n.cleaned_note || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + (n.coach_tip ? '<div class="hint" style="margin-top:6px"><b>' + esc(t('tipLabel')) + '</b> ' + esc(n.coach_tip) + '</div>' : '') +
         (n.coach_issue ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px">' + esc(t('flagNoteSet').replace('{w}', n.coach_issue)) + '</div>' : (n.id ? '<div><button class="linkbtn" data-flagnote="' + n.id + '">' + esc(t('flagNoteBtn')) + '</button></div>' : '')) + '</div>';
     };
     var recent = S.coach.notes.filter(function (n) { return !n.date || n.date >= cut; }), older = S.coach.notes.filter(function (n) { return n.date && n.date < cut; });
@@ -4073,7 +4077,7 @@
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div><b>' + refLink(n.refName) + '</b><br><span class="hint">' + esc(n.observer || '') + (n.raterRole ? ', ' + esc(n.raterRole) : '') + '. ' + esc(n.date ? dayLong(n.date) : '') + (n.field ? ', ' + esc(n.field) : '') + (n.officialRole ? ', ' + esc(n.officialRole) : '') + '</span></div>' +
         (st === 'approved' ? '<span class="pill ok">' + esc(t('approved')) + (n.reviewedBy ? ' ' + esc(t('approvedBy')) + ' ' + esc(n.reviewedBy) : '') + '</span>' : '') + '</div>' +
         (n.flagged ? '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('flaggedNote')) + '</div>' : '') +
-        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.minute, n.topic) + esc(n.notesPublic || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleanedNote ? esc(n.cleanedNote) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (st === 'approved' ? esc(n.finalNote || n.cleanedNote || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' +
+        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.minute, n.topic) + esc(n.notesPublic || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleanedNote ? esc(n.cleanedNote) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (st === 'approved' ? minTag(n.minute, n.topic) + esc(n.finalNote || n.cleanedNote || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' +
         (REV.editing === n.rowNum ? '<label class="hint" style="font-weight:700" for="revEdit">' + esc(t('editLabel')) + '</label><textarea id="revEdit" style="min-height:140px">' + esc(REV.draft || n.finalNote || (n.flagged ? n.notesPublic : n.cleanedNote) || n.notesPublic || '') + '</textarea><div class="actions" style="padding:0"><button class="btn go small" data-release-edit="' + n.rowNum + '">' + esc(t('releaseEdited')) + '</button><button class="btn outline small" data-cancel-edit="1">' + esc(t('neverMind')) + '</button></div>' :
           (st !== 'approved' ? '<div class="actions" style="padding:0;flex-wrap:wrap">' +
             (st === 'pending' ? '<button class="btn outline small" data-clean="' + n.rowNum + '">' + esc(t('cleanBtn')) + '</button>' : '') +
@@ -6103,7 +6107,7 @@
         var one = function (n) {
           var st = n.status || 'pending';
           var stLabel = t('status.' + st); if (stLabel === 'status.' + st) stLabel = t('status.pending');
-          return '<div class="note"><div class="who">' + esc(n.observer || '') + (n.rater_role ? ', ' + esc(n.rater_role) : '') + ', ' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + (n.released === false ? ' <span class="pill">' + esc(stLabel) + '</span>' : '') + '</div><div class="text clip" data-nclip>' + esc(n.text || '') + '</div></div>';
+          return '<div class="note"><div class="who">' + esc(n.observer || '') + (n.rater_role ? ', ' + esc(n.rater_role) : '') + ', ' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + (n.released === false ? ' <span class="pill">' + esc(stLabel) + '</span>' : '') + '</div><div class="text clip" data-nclip>' + minTag(n.match_minute, n.topic) + esc(n.text || '') + '</div></div>';
         };
         return list.slice(0, 4).map(one).join('') + (list.length > 4 ? fold('refnotes-older', t('olderNotes'), list.length - 4, list.slice(4).map(one).join(''), false) : '');
       })();
@@ -6210,7 +6214,7 @@
       sec(t('packFitness'),
         fits.length ? '<table>' + fits.map(function (x) { return row([esc(dayLong(x.date)), esc(x.standard || ''), esc(x.status || '')]); }).join('') + '</table>' : '') +
       sec(t('packNotes') + (nts.length ? ', ' + nts.length : ''),
-        nts.length ? nts.map(function (x) { return '<div class="pnote"><div class="pn-who">' + esc(x.observer || '') + (x.role ? ', ' + esc(x.role) : '') + ', ' + esc(dayLong(x.date)) + '</div><div>' + esc(x.text || '') + '</div></div>'; }).join('') : '');
+        nts.length ? nts.map(function (x) { return '<div class="pnote"><div class="pn-who">' + esc(x.observer || '') + (x.role ? ', ' + esc(x.role) : '') + ', ' + esc(dayLong(x.date)) + (parseInt(x.match_minute, 10) > 0 ? ', ' + esc(t('noteMinuteTag').replace('{m}', parseInt(x.match_minute, 10))) : '') + (x.topic ? ', ' + esc(topicName(x.topic)) : '') + '</div><div>' + esc(x.text || '') + '</div></div>'; }).join('') : '');
     document.body.appendChild(div);
     document.body.classList.add('packmode');
     var done = function () { document.body.classList.remove('packmode'); window.removeEventListener('afterprint', done); };
@@ -6243,7 +6247,7 @@
         var st = n.cleanup_status || 'pending', ok = st === 'approved' || st === 'edited';
         var label = t('status.' + st); if (label === 'status.' + st) label = t('status.pending'); if (ok && reads[String(n.id)]) label = t('readBy').replace(/ on$| el$/, '');
         return '<div class="card" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div><b>' + refLink(n.ref_name || '') + '</b> <span class="hint">' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + '</span></div><span class="pill' + (ok ? ' ok' : '') + '">' + esc(label) + '</span></div>' +
-          '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? esc(n.final_note || n.cleaned_note || n.public_notes || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div></div>';
+          '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? minTag(n.match_minute, n.topic) + esc(n.final_note || n.cleaned_note || n.public_notes || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div></div>';
       }).join('') : '<div class="card"><div class="hint">' + esc(t('noMyNotes')) + '</div></div>');
   }
 
