@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec b: the minute of the game on a note now shows everywhere the
+// (17 Dec c: a payments report in Setup, Fees: paid and refunded payments
+// between two dates, totals, and a spreadsheet to download;
+// 17 Dec b: the minute of the game on a note now shows everywhere the
 // note does: the referee card, the printed evidence pack and the Released
 // column; the whole crew box takes a minute too. The card and the pack
 // show it once 256 has run and are unchanged until then;
@@ -132,7 +134,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-b';
+  var VERSION = '2026.12.17-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2061,13 +2063,55 @@
     var val = function (p) { var r = (SU.fees || []).filter(function (x) { return x.kind === 'evaluation' && x.purpose === p; })[0]; return r && r.active && r.amount_cents > 0 ? String(r.amount_cents % 100 === 0 ? r.amount_cents / 100 : (r.amount_cents / 100).toFixed(2)) : ''; };
     var inp = function (id, v) { return '<input id="' + id + '" type="number" min="0" step="1" inputmode="decimal" value="' + esc(v) + '" placeholder="0" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
     var rows = evp.map(function (p) { return '<div class="grid2" style="align-items:center"><label class="hint" for="fee_' + p + '">' + esc(t('evalPurpose.' + p)) + '</label>' + inp('fee_' + p, val(p)) + '</div>'; }).join('');
-    var payRow = function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(p.kind === 'evaluation' ? t('evalPurpose.' + p.purpose) : t('paySession')) + ', ' + esc(dayShort(String(p.created_at).slice(0, 10))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : p.status === 'refunded' || p.status === 'expired' ? ' bad' : '') + '">' + money(p.amount_cents) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; };
+    var payRow = function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(p.kind === 'evaluation' ? t('evalPurpose.' + p.purpose) : t('paySession')) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : p.status === 'refunded' || p.status === 'expired' ? ' bad' : '') + '">' + money(p.amount_cents) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; };
     var nSet = (SU.fees || []).filter(function (f) { return f.active && f.amount_cents > 0; }).length;
     return fold('fees', t('feesTitle'), nSet || '', '<div class="hint">' + esc(t('feesHint')) + '</div>' + rows +
       '<div class="actions" style="padding:8px 0 0"><button class="btn primary small" id="feesSave">' + esc(t('feesSave')) + '</button></div><div class="msg" id="feesMsg" hidden></div>' +
-      ((SU.pays || []).length ? '<b style="display:block;padding-top:10px">' + esc(t('paysTitle')) + '</b>' + SU.pays.map(payRow).join('') : ''), false);
+      ((SU.pays || []).length ? '<b style="display:block;padding-top:10px">' + esc(t('paysTitle')) + '</b>' + SU.pays.map(payRow).join('') : '') +
+      // Payments report (2026.12.17-c): paid and refunded between two dates, with a spreadsheet.
+      '<b style="display:block;padding-top:14px">' + esc(t('payRepTitle')) + '</b><div class="hint">' + esc(t('payRepHint')) + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + inp('payRepFrom', todayStr().slice(0, 8) + '01').replace('type="number" min="0" step="1" inputmode="decimal"', 'type="date"') + '</div>' +
+      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + inp('payRepTo', todayStr()).replace('type="number" min="0" step="1" inputmode="decimal"', 'type="date"') + '</div>' +
+      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
+      '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>', false);
   }
   function wireFees(root) {
+    var ps = $('payRepShow'), pc = $('payRepCsv'), rep = null;
+    var payFor = function (p) { if (p.kind !== 'evaluation') return t('paySession'); var k = 'evalPurpose.' + p.purpose, w = t(k); return w === k ? (p.purpose || '') : w; };
+    // The spreadsheet is English throughout, whatever the screen's language.
+    var payForEn = function (p) { return p.kind !== 'evaluation' ? 'Session' : ({ maintenance: 'Evaluation: maintenance', upgrade_regional: 'Evaluation: upgrade to Regional', upgrade_national: 'Evaluation: upgrade to National' }[p.purpose] || 'Evaluation'); };
+    if (ps) ps.onclick = async function () {
+      var from = $('payRepFrom').value, to = $('payRepTo').value;
+      $('payRepMsg').hidden = true; $('payRepOut').innerHTML = ''; pc.hidden = true; rep = null;
+      if (!from || !to || from > to) { say('payRepMsg', t('payRepBad'), 'bad'); return; }
+      ps.disabled = true;
+      // The dates are days on this device's clock; the database keeps UTC.
+      var a = new Date(from + 'T00:00:00').toISOString(), z = new Date(shiftDate(to, 1) + 'T00:00:00').toISOString();
+      var r = await fetchAll(function () { return sb.from('payments').select('id,name,email,kind,purpose,amount_cents,status,created_at,paid_at,stripe_payment_intent').in('status', ['paid', 'refunded']).gte('created_at', a).lt('created_at', z).order('created_at').order('id'); });
+      ps.disabled = false;
+      if (r.error) { say('payRepMsg', r.error.message || String(r.error), 'bad'); return; }
+      var rows = r.data || [];
+      if (!rows.length) { say('payRepMsg', t('payRepNone'), 'ok'); return; }
+      var sum = function (st) { return rows.filter(function (p) { return p.status === st; }).reduce(function (n, p) { return n + (p.amount_cents || 0); }, 0); };
+      var cnt = function (st) { return rows.filter(function (p) { return p.status === st; }).length; };
+      rep = { rows: rows, from: from, to: to };
+      $('payRepOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('payRepTotals').replace('{n}', cnt('paid')).replace('{a}', money(sum('paid'))).replace('{m}', cnt('refunded')).replace('{b}', money(sum('refunded')))) + '</div>' +
+        rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join('');
+      pc.hidden = false;
+    };
+    if (pc) pc.onclick = function () {
+      if (!rep) return;
+      var q = function (x) { x = String(x == null ? '' : x); if (/^\s*[=+\-@]/.test(x)) x = "'" + x; return /[",\r\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+      var csv = 'Payment number,Date,Time,Name,Email,For,Amount,Status,Stripe payment\n' + rep.rows.map(function (p) {
+        var d = new Date(p.created_at);
+        return [p.id, todayStr(d), String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), p.name || '', p.email || '', payForEn(p), ((p.amount_cents || 0) / 100).toFixed(2), p.status, p.stripe_payment_intent || ''].map(q).join(',');
+      }).join('\n') + '\n';
+      var aEl = document.createElement('a');
+      aEl.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' }));
+      aEl.download = 'payments-' + rep.from + (rep.to !== rep.from ? '-to-' + rep.to : '') + '.csv';
+      document.body.appendChild(aEl); aEl.click();
+      setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
+    };
     var b = $('feesSave'); if (!b) return;
     b.onclick = async function () {
       b.disabled = true;

@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-16
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-17
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -1375,6 +1375,15 @@ window.LANG = {
     paysTitle: 'Recent payments',
     paySession: 'Session',
     payStatus: { pending: 'Pending', paid: 'Paid', refunded: 'Refunded', expired: 'Expired', canceled: 'Canceled' },
+    payRepTitle: 'Payments report',
+    payRepHint: 'Paid and refunded payments between two dates, by the day the payment was started.',
+    payRepFrom: 'From',
+    payRepTo: 'To',
+    payRepShow: 'Show payments',
+    payRepCsv: 'Download spreadsheet',
+    payRepBad: 'Pick a start date and an end date, start first.',
+    payRepNone: 'No payments in those dates.',
+    payRepTotals: '{n} paid, {a}. {m} refunded, {b}.',
     asgTitle: 'ASSIGNING',
     asgLead: 'Hub games, offers and the demo roster. Nothing here touches Assignr.',
     asgEntryT: 'Assigning',
@@ -3047,6 +3056,15 @@ window.LANG = {
     paysTitle: 'Pagos recientes',
     paySession: 'Sesión',
     payStatus: { pending: 'Pendiente', paid: 'Pagado', refunded: 'Reembolsado', expired: 'Expirado', canceled: 'Cancelado' },
+    payRepTitle: 'Informe de pagos',
+    payRepHint: 'Pagos cobrados y reembolsados entre dos fechas, por el día en que se inició el pago.',
+    payRepFrom: 'Desde',
+    payRepTo: 'Hasta',
+    payRepShow: 'Ver pagos',
+    payRepCsv: 'Descargar hoja de cálculo',
+    payRepBad: 'Elige una fecha de inicio y una de fin, primero la de inicio.',
+    payRepNone: 'No hay pagos en esas fechas.',
+    payRepTotals: '{n} cobrados, {a}. {m} reembolsados, {b}.',
     asgTitle: 'ASIGNACIONES',
     asgLead: 'Partidos del Hub, ofertas y el grupo de demostración. Nada de esto toca Assignr.',
     asgEntryT: 'Asignaciones',
