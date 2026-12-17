@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-16
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (16 Dec i: the "check your email" line no longer says the code is
+// (17 Dec a: polish, three pieces: the loader is a ball that fills in the
+// program's gold; a button that is working shows its own progress bar; in
+// a row of pills the highlight travels to the new choice. All
+// three stand still when the phone asks for less motion;
+// 16 Dec i: the "check your email" line no longer says the code is
 // good for 10 minutes: how long a code lasts is a Supabase setting (now
 // longer, for codes sent the day before a class), so the Hub states no time,
 // on the sign-in screen or on the staff card that makes a code; making a
@@ -124,7 +128,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.16-i';
+  var VERSION = '2026.12.17-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6775,6 +6779,76 @@
     say('msgCode', t('signingIn'), 'good');
     await start();
   };
+
+  // ── Polish ───────────────────────────────────────────────────────
+  // Two small movements, both skipped when the phone asks for less motion,
+  // and neither able to stop a tap from working (every step is guarded).
+  // 1. A button that is working is its own progress bar. No screen has to
+  //    ask for it: a .btn that was just pressed and is now disabled is
+  //    working, and it stops when it is enabled again or leaves the page.
+  // 2. In a row of pills where one is chosen, the highlight
+  //    travels from the old choice to the new one.
+  var CALM = false; try { CALM = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  function polishBusy(b) {
+    try {
+      if (!b || !b.isConnected || !b.disabled || b.classList.contains('busy')) return;
+      b.classList.add('busy');
+      var done = function () { try { b.classList.remove('busy'); mo.disconnect(); } catch (e) {} };
+      var mo = new MutationObserver(function () { if (!b.disabled) done(); });
+      mo.observe(b, { attributes: true, attributeFilter: ['disabled'] });
+      setTimeout(done, 45000);
+    } catch (e) {}
+  }
+  function polishGlide(el) {
+    try {
+      if (CALM || !el.animate) return;
+      var row = el.parentNode; if (!row) return;
+      var on = Array.prototype.filter.call(row.children, function (c) { return c.classList && c.classList.contains('on'); });
+      // One chosen, and not the one pressed: a single choice is moving. Several chosen: tags, leave them be.
+      if (on.length !== 1 || on[0] === el) return;
+      var from = on[0].getBoundingClientRect(); if (!from.width) return;
+      // A screen that redraws itself throws the row away. The new one is found
+      // again only when that is certain: by its own id, or as the same-numbered
+      // row of its kind under the same parent with the same count of them.
+      var anchor = row.id ? null : row.closest('[id]'), cls = row.className, tries = 0, nth = -1, count = 0;
+      var same = function () { return Array.prototype.filter.call(anchor.getElementsByClassName(cls.split(' ')[0]), function (r) { return r.className === cls; }); };
+      if (anchor && cls) { var before = same(); nth = before.indexOf(row); count = before.length; }
+      var find = function () {
+        if (row.isConnected) return row;
+        if (row.id) return document.getElementById(row.id);
+        if (!anchor || !anchor.isConnected || nth < 0) return null;
+        var after = same(); return after.length === count ? after[nth] : null;
+      };
+      var look = function () { try {
+        var r = find(), now = r && Array.prototype.filter.call(r.children, function (c) { return c.classList && c.classList.contains('on'); });
+        var to = now && now.length === 1 ? now[0].getBoundingClientRect() : null;
+        if (!to || !to.width || (Math.abs(to.left - from.left) < 2 && Math.abs(to.top - from.top) < 2)) { if (++tries < 40) requestAnimationFrame(look); return; }
+        var cs = getComputedStyle(now[0]), g = document.createElement('div');
+        g.className = 'glide-ghost';
+        g.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px;border-radius:' + cs.borderRadius + ';background:' + (cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? cs.color : cs.backgroundColor) + ';';
+        document.body.appendChild(g);
+        var a = g.animate([
+          { transform: 'translate(0,0) scale(1,1)', opacity: 0.45 },
+          { transform: 'translate(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px) scale(' + (to.width / from.width) + ',' + (to.height / from.height) + ')', opacity: 0 }
+        ], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        g.style.transformOrigin = '0 0';
+        var gone = function () { try { g.remove(); } catch (e) {} };
+        a.onfinish = gone; a.oncancel = gone; setTimeout(gone, 600);
+      } catch (e) {} };
+      requestAnimationFrame(look);
+    } catch (e) {}
+  }
+  document.addEventListener('click', function (ev) {
+    try {
+      var t0 = ev.target && ev.target.closest ? ev.target : null; if (!t0) return;
+      var pill = t0.closest('.chip-btn'); if (pill) polishGlide(pill);
+      var b = t0.closest('button.btn'); if (!b) return;
+      var id = b.id;
+      // Redrawn at once under the same id: follow it. Later, only the button that was pressed counts.
+      setTimeout(function () { polishBusy(b.isConnected ? b : (id ? document.getElementById(id) : null)); }, 0);
+      setTimeout(function () { polishBusy(b); }, 160);
+    } catch (e) {}
+  }, true);
 
   // ── Signed out elsewhere ─────────────────────────────────────────
   // Sign out now ends the session on this device only. Before, it ended

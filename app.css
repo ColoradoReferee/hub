@@ -226,7 +226,29 @@ textarea { font: inherit; width: 100%; min-height: 140px; padding: 12px; border:
 .chip-btn.avail { border-color: var(--green); }
 .mine { border-color: var(--gold) !important; box-shadow: 0 0 0 1px var(--gold) !important; }
 #busy { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.08); z-index: 50; pointer-events: none; }
-#busy .ball { font-size: 56px; line-height: 1; animation: spin 1.1s linear infinite; filter: drop-shadow(0 2px 6px rgba(0,0,0,.3)); }
+/* The loader: a ball that fills and sloshes in the program's gold. One loader, used wherever the Hub waits. */
+#busy .ball { width: 76px; height: 76px; filter: drop-shadow(0 3px 8px rgba(0,0,0,.35)); }
+/* The public map and the classroom board share this stylesheet and still show the older emoji ball. */
+#busy span.ball { width: auto; height: auto; font-size: 56px; line-height: 1; animation: spin 1.1s linear infinite; }
+#busy .b-shell { fill: var(--surface); }
+#busy .b-wave { fill: var(--goldlt); animation: bwave 1.15s linear infinite; }
+#busy .b-lvl { animation: blvl 2.6s ease-in-out infinite alternate; }
+#busy .b-seams { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#busy .b-pent { fill: var(--ink); }
+#busy .b-ring { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+@keyframes bwave { from { transform: translateX(0); } to { transform: translateX(32px); } }
+@keyframes blvl { from { transform: translateY(50px); } to { transform: translateY(12px); } }
+/* A button that is working is its own progress bar. */
+.btn.busy { position: relative; overflow: hidden; cursor: progress; }
+.btn.busy::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 45%; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--goldlt) 35%, #FFFFFF 50%, var(--goldlt) 65%, transparent); animation: btnrun 1.05s cubic-bezier(.45,.05,.55,.95) infinite; pointer-events: none; }
+@keyframes btnrun { from { transform: translateX(-100%); } to { transform: translateX(225%); } }
+/* The highlight that travels from the old choice to the new one in a row of pills or tabs. */
+.glide-ghost { position: fixed; z-index: 45; pointer-events: none; margin: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #busy .b-wave, #busy .b-lvl, #busy span.ball, .btn.busy::after { animation: none; }
+  #busy .b-lvl { transform: translateY(30px); }
+  .btn.busy::after { width: 100%; background: var(--goldlt); }
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 .go { display: flex; gap: 8px; }
 .go input { flex-grow: 1; }
