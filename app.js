@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec e: a home of its own for the Finance title: payments and staff
+// (17 Dec f: the payments and hours reports show totals and short
+// breakdowns; every row sits in a fold; the two dates share one line;
+// 17 Dec e: a home of its own for the Finance title: payments and staff
 // hours (259), and none of the referee's day or tabs;
 // 17 Dec d: the payments report also opens for the 'payments' key alone,
 // the Finance title (258): Setup then shows only payments, no fee boxes;
@@ -138,7 +140,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-e';
+  var VERSION = '2026.12.17-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2083,8 +2085,7 @@
   function payForWords(p) { if (p.kind !== 'evaluation') return t('paySession'); var k = 'evalPurpose.' + p.purpose, w = t(k); return w === k ? (p.purpose || '') : w; }
   function payReportHtml() {
     return '<b style="display:block;padding-top:14px">' + esc(t('payRepTitle')) + '</b><div class="hint">' + esc(t('payRepHint')) + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('payRepFrom', todayStr().slice(0, 8) + '01') + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('payRepTo', todayStr()) + '</div>' +
+      '<div class="grid2"><div><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('payRepFrom', todayStr().slice(0, 8) + '01') + '</div><div><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('payRepTo', todayStr()) + '</div></div>' +
       '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
       '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>';
   }
@@ -2092,6 +2093,9 @@
   // A person who holds the payments key and nothing else beyond what
   // everyone has (the Finance title) gets a home of their own: the
   // payments report and staff hours, and none of the referee's day.
+  // A report shows its totals and short breakdowns; long lists stay folded (17 Dec f).
+  function repLine(name, sub, right) { return '<div class="rowline"><div><b>' + esc(name) + '</b> <span class="hint">' + esc(sub) + '</span></div><span class="pill">' + esc(right) + '</span></div>'; }
+  function repFold(k, title, n, inner) { FOLD[k] = false; return fold(k, title, n, inner, false).replace('<details class="fold"', '<details class="fold repfold"'); }
   function financeOnly() { var u = (S.me && S.me.unlocks) || []; return u.indexOf('payments') >= 0 && u.every(function (k) { return k === 'hub' || k === 'library' || k === 'payments'; }); }
   var FIN = { loaded: false, loading: false, hours: null };
   function renderFinance() {
@@ -2099,8 +2103,7 @@
     if (!host) { host = document.createElement('div'); host.id = 'finHome'; $('dayHero').insertAdjacentElement('afterend', host); }
     host.innerHTML = '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' +
       '<div class="card" style="gap:6px"><b>' + esc(t('finHoursTitle')) + '</b><div class="hint">' + esc(t('finHoursHint')) + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="finFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('finFrom', shiftDate(todayStr(), -13)) + '</div>' +
-      '<div class="grid2" style="align-items:center"><label class="hint" for="finTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('finTo', todayStr()) + '</div>' +
+      '<div class="grid2"><div><label class="hint" for="finFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('finFrom', shiftDate(todayStr(), -13)) + '</div><div><label class="hint" for="finTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('finTo', todayStr()) + '</div></div>' +
       '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="finHoursShow">' + esc(t('finHoursShow')) + '</button><button class="btn outline small" type="button" id="finHoursCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
       '<div class="msg" id="finHoursMsg" hidden></div><div id="finHoursOut"></div></div>';
     wireFees(host);
@@ -2117,8 +2120,11 @@
       if (!rows.length) { say('finHoursMsg', t('finHoursNone'), 'ok'); return; }
       var hours = rows.reduce(function (n, x) { return n + Number(x.hours || 0); }, 0), open = rows.filter(function (x) { return !x.approved_at; }).length;
       FIN.hours = { rows: rows, from: from, to: to };
+      var grp = function (keyOf) { var m = {}; rows.forEach(function (x) { var label = String(keyOf(x) || '').replace(/\s+/g, ' ').trim() || t('finNotSet'), k = label.toLowerCase(), g = m[k] || (m[k] = { label: label, n: 0, h: 0 }); g.n++; g.h += Number(x.hours || 0); }); return Object.keys(m).sort(function (a, b) { return m[b].h - m[a].h || a.localeCompare(b); }).map(function (k) { return repLine(m[k].label, m[k].n === 1 ? t('finHoursCountOne') : t('finHoursCount').replace('{n}', m[k].n), m[k].h.toFixed(2)); }); };
+      var byPayer = grp(function (x) { return x.payer || x.venue; }), byPerson = grp(function (x) { return x.staff_name; });
       $('finHoursOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('finHoursTotals').replace('{n}', rows.length).replace('{h}', hours.toFixed(2)).replace('{u}', open)) + '</div>' +
-        rows.map(function (x) { return '<div class="rowline"><div><b>' + esc(x.staff_name || '') + '</b> <span class="hint">' + esc(roleLabel(x.role)) + '</span><br><span class="hint">' + esc(dayShort(String(x.date))) + ', ' + esc(x.payer || x.venue || '') + '</span></div><span class="pill' + (x.approved_at ? ' ok' : '') + '">' + esc(Number(x.hours || 0).toFixed(2)) + '</span></div>'; }).join('');
+        repFold('finpayer', t('finByPayer'), byPayer.length, byPayer.join('')) + repFold('finperson', t('finByPerson'), byPerson.length, byPerson.join('')) +
+        repFold('finall', t('finHoursEvery'), rows.length, rows.map(function (x) { return '<div class="rowline"><div><b>' + esc(x.staff_name || '') + '</b> <span class="hint">' + esc(roleLabel(x.role)) + '</span><br><span class="hint">' + esc(dayShort(String(x.date))) + ', ' + esc(x.payer || x.venue || '') + '</span></div><span class="pill' + (x.approved_at ? ' ok' : '') + '">' + esc(Number(x.hours || 0).toFixed(2)) + '</span></div>'; }).join(''));
       hc.hidden = false;
     };
     hc.onclick = function () {
@@ -2162,8 +2168,11 @@
       var sum = function (st) { return rows.filter(function (p) { return p.status === st; }).reduce(function (n, p) { return n + (p.amount_cents || 0); }, 0); };
       var cnt = function (st) { return rows.filter(function (p) { return p.status === st; }).length; };
       rep = { rows: rows, from: from, to: to };
-      $('payRepOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('payRepTotals').replace('{n}', cnt('paid')).replace('{a}', money(sum('paid'))).replace('{m}', cnt('refunded')).replace('{b}', money(sum('refunded')))) + '</div>' +
-        rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join('');
+      // Totals and a short breakdown first; every payment sits in a fold (17 Dec f).
+      var byFor = {}; rows.forEach(function (p) { var k = payFor(p), g = byFor[k] || (byFor[k] = { n: 0, c: 0 }); if (p.status === 'paid') { g.n++; g.c += (p.amount_cents || 0); } });
+      var forRows = Object.keys(byFor).sort().filter(function (k) { return byFor[k].n; }).map(function (k) { return repLine(k, t('payRepCount').replace('{n}', byFor[k].n), money(byFor[k].c)); }).join('');
+      $('payRepOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('payRepTotals').replace('{n}', cnt('paid')).replace('{a}', money(sum('paid'))).replace('{m}', cnt('refunded')).replace('{b}', money(sum('refunded')))) + '</div>' + forRows +
+        repFold('payall', t('payRepEvery'), rows.length, rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join(''));
       pc.hidden = false;
     };
     if (pc) pc.onclick = function () {
