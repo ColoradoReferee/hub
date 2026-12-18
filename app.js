@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec b: game notes. A coach jots moments during a game (minute,
+// (18 Dec c: when a draft cannot be written, the reason the draft
+// writer gave is shown under the message.
+// 18 Dec b: game notes. A coach jots moments during a game (minute,
 // official, a line) in a private notebook, kept on the phone and in the
 // coach's own store for 3 days (261). Each official's box lists its
 // moments, a tick sends one with the feedback, and "Draft from my notes"
@@ -155,7 +157,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-b';
+  var VERSION = '2026.12.18-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4126,7 +4128,13 @@
         if (!alive()) return;   // the coach left this game while the draft was written
         var d = rp && rp.data, stc = rp && rp.error && rp.error.context && rp.error.context.status;
         if (body.contains(b)) { b.disabled = saving || finished; b.removeAttribute('data-sure'); b.textContent = t('momDraft'); }
-        if (!rp || rp.error || !d || d.status !== 'ok' || !String(d.text || '').trim()) return boxSay(k, t(stc === 404 ? 'momDraftOff' : (navigator.onLine ? 'momDraftFail' : 'momDraftOffline')), 'bad');
+        if (!rp || rp.error || !d || d.status !== 'ok' || !String(d.text || '').trim()) {
+          // The function's own reason goes under the message, so a failure can be told apart from the screen.
+          var why = d && d.message ? String(d.message) : '';
+          if (!why && rp && rp.error) { try { var eb = await rp.error.context.json(); why = String((eb && (eb.message || eb.msg || eb.error)) || ''); } catch (e3) { why = String(rp.error.message || ''); } }
+          if (!alive()) return;
+          return boxSay(k, t(stc === 404 ? 'momDraftOff' : (navigator.onLine ? 'momDraftFail' : 'momDraftOffline')) + (why && stc !== 404 && navigator.onLine ? ' (' + (stc ? stc + ': ' : '') + why.slice(0, 200) + ')' : ''), 'bad');
+        }
         if (saving || finished) return;
         // Words typed while the draft was being written are kept: the draft goes under them.
         var typed = ta.value !== before && ta.value.trim();
