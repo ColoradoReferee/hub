@@ -690,8 +690,21 @@ body.tabbed .screen { padding-bottom: 84px; }
 .obx-tools .btn { min-height: 40px; padding: 0 12px; font-size: 14px; }
 .obx textarea { min-height: 96px; }
 .obx .note { margin: 0; }
-.obx-min { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; }
-.obx-min input { width: 84px; min-height: 44px; font: inherit; font-size: 18px; padding: 6px 10px; border: 2px solid var(--navy); border-radius: 10px; background: var(--surface); color: inherit; }
+/* Game notes (261): the coach's notebook and the moments on a note. */
+.mombox { border-left-color: var(--gold); }
+.mom-add { display: flex; gap: 8px; align-items: stretch; }
+.mom-add input { min-height: 44px; min-width: 0; font: inherit; font-size: 16px; padding: 6px 10px; border: 2px solid var(--navy); border-radius: 10px; background: var(--surface); color: inherit; }
+#momMin { flex: 0 0 68px; width: 68px; }
+#momText { flex: 1 1 auto; }
+.mom-add .btn { flex: 0 0 auto; min-height: 44px; }
+.mom-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.mom-row .mom-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.mom-row input[type="checkbox"] { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; }
+.mom-x { flex: 0 0 auto; min-width: 40px; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.moms { display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.moms > b { font-size: 13px; }
+.moms .btn { align-self: flex-start; margin-top: 4px; }
+.mom-line { padding: 2px 0; overflow-wrap: anywhere; }
 .obx-chips { margin: 0; display: flex; gap: 6px; flex-wrap: wrap; }
 .obx-chips .chip-btn { min-height: 40px; font-size: 13.5px; padding: 0 12px; }
 

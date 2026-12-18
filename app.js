@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec a: the guardian approval on a referee's contact card read
+// (18 Dec b: game notes. A coach jots moments during a game (minute,
+// official, a line) in a private notebook, kept on the phone and in the
+// coach's own store for 3 days (261). Each official's box lists its
+// moments, a tick sends one with the feedback, and "Draft from my notes"
+// asks note-draft for a first paragraph. The Minute field left the boxes.
+// 18 Dec a: the guardian approval on a referee's contact card read
 // "Invalid Date"; it now shows the day the approval was recorded;
 // 17 Dec i: the week by week registration chart drew counts on a percent
 // scale with every date written out; it now fits its numbers, places points
@@ -150,7 +155,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-a';
+  var VERSION = '2026.12.18-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -613,6 +618,8 @@
   // The minute of the game on a note (242). Until the column exists the
   // box is not shown and no read asks for it.
   var OBS_MIN = '', OBS_MIN_DONE = false, OBS_TOPIC = false, OBS_TOPIC_DONE = false;
+  // The moments a coach sends with a note (261). Asked for only once the column exists.
+  var OBS_MOM = false, OBS_MOM_DONE = false;
   async function obsMinProbe() {
     if (!OBS_TOPIC_DONE) {
       try {
@@ -622,16 +629,32 @@
       } catch (e0) {}
       if (OBS_TOPIC && OBS_MIN && OBS_MIN.indexOf('topic') < 0) OBS_MIN += ',topic';
     }
+    if (!OBS_MOM_DONE) {
+      try {
+        var r2 = await sb.from('observations').select('moments').limit(1);
+        if (!r2.error) { OBS_MOM = true; OBS_MOM_DONE = true; }
+        else if (/42703|PGRST204|moments/.test(String(r2.error.code || '') + ' ' + String(r2.error.message || ''))) OBS_MOM_DONE = true;
+      } catch (e2) {}
+    }
+    if (OBS_MOM && OBS_MIN && OBS_MIN.indexOf('moments') < 0) OBS_MIN += ',moments';
     if (OBS_MIN_DONE) return;
     // Settled only by a clear answer: the column is there, or the database
     // says it is not. A dropped request is asked again on the next load.
     try {
       var r = await sb.from('observations').select('match_minute').limit(1);
-      if (!r.error) { OBS_MIN = ',match_minute' + (OBS_TOPIC ? ',topic' : ''); OBS_MIN_DONE = true; }
+      if (!r.error) { OBS_MIN = ',match_minute' + (OBS_TOPIC ? ',topic' : '') + (OBS_MOM ? ',moments' : ''); OBS_MIN_DONE = true; }
       else if (/42703|PGRST204|match_minute/.test(String(r.error.code || '') + ' ' + String(r.error.message || ''))) OBS_MIN_DONE = true;
     } catch (e) {}
   }
   function minTag(m, tp) { m = parseInt(m, 10); return (m > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', m)) + '</span> ' : '') + (tp ? '<span class="pill">' + esc(topicName(tp)) + '</span> ' : ''); }
+  // The moments a coach chose to send with a note: minute and line, as written.
+  function momsHtml(a) {
+    if (!Array.isArray(a) || !a.length) return '';
+    return '<div class="moms"><b>' + esc(t('momFromGame')) + '</b>' + a.map(function (x) {
+      var m = parseInt(x && x.m, 10);
+      return '<div class="mom-line">' + (m > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', m)) + '</span> ' : '') + esc(String((x && x.t) || '')) + '</div>';
+    }).join('') + '</div>';
+  }
   async function loadMe() {
     ME_ERR = '';
     var who = await sb.rpc('whoami');
@@ -3294,7 +3317,7 @@
     up.innerHTML = '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div><div class="hint">' + esc(t('loadingReview')) + '</div>'; upcomingFor(S.me.first_name + ' ' + S.me.last_name, 90, S.me.nameKeys).then(function (list) { var l2 = list.filter(function (g) { return g.date !== todayStr(); }); up.innerHTML = l2.length ? '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div>' + upcomingHtml(l2, S.me.first_name + ' ' + S.me.last_name, S.me.nameKeys) : ''; }).catch(function () { up.innerHTML = ''; });
     var note = S.notes[0];
     if (note) markRead([note]);
-    $('noteBox').innerHTML = note ? '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div><a href="#notes">' + esc(t('allNotes')) + '</a></div>'
+    $('noteBox').innerHTML = note ? '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div>' + momsHtml(note.moments) + '<a href="#notes">' + esc(t('allNotes')) + '</a></div>'
       : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
     var lateLine = (S.lateOpen || []).length ? '<a class="rowbtn" href="#ops" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('lateOpenTitle').replace('{n}', S.lateOpen.length)) + '</span><br><span class="s">' + esc(S.lateOpen.map(function (l) { return l.ref_name + ', ' + (l.venue || '') + (l.field ? ' ' + fieldShort(l.field) : '') + ', ' + (l.eta_min || '') + ' min'; }).slice(0, 3).join('. ')) + '</span></span></a>' : '';
     var evalLine = (S.evalWaiting || []).length ? '<a class="rowbtn" href="#center/evals" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('evalWaitingTitle').replace('{n}', S.evalWaiting.length)) + '</span><br><span class="s">' + esc(S.evalWaiting.slice(0, 3).map(function (q) { return q.ref_name + ', ' + dayShort(q.game_date); }).join('. ')) + '</span></span></a>' : '';
@@ -3828,6 +3851,7 @@
     }
     S.coach.game = g || null;
     if (!g) { location.hash = '#coach'; return; }
+    momPurge();
     var crew = ['cr', 'ar1', 'ar2', 'fourth'].filter(function (k) { return g[k]; });
     var signed = S.me.coaching_title || (S.me.titles || [])[0] || '';
     $('coachGameBody').innerHTML =
@@ -3866,6 +3890,76 @@
   function topicName(c) { var w = t('topics.' + c); return (!w || w === 'topics.' + c) ? String(c || '') : w; }
   function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
   function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+  // ── Game notes (261): the coach's own notebook for a game. A moment is
+  // a minute, an official and a line. It is kept on the phone the instant
+  // it is added, then in the coach's private store, so it can be read at
+  // home on another device. Nobody else can read it. Moments older than
+  // MOM_DAYS are dropped from the phone here and from the store by 261.
+  var MOM_DAYS = 3, MOM_DB = null, MOM_BUSY = false;   // MOM_DB: null not asked yet, false the store is not there
+  function momKey(gid) { return 'hub-moments|' + C.org + '|' + S.me.person_id + '|' + gid; }
+  function momRows(gid) { var a = lsGet(momKey(gid)); return Array.isArray(a) ? a : []; }
+  function momSave(gid, a) { return lsSet(momKey(gid), a.length ? a : null); }
+  function momSort(a) { return a.slice().sort(function (x, y) { return (x.min || 999) - (y.min || 999) || String(x.at || '').localeCompare(String(y.at || '')); }); }
+  function momMissing(err) { return /42P01|PGRST205/.test(String((err && err.code) || '')) || /coach_moments/.test(String((err && err.message) || '')) && /schema cache|does not exist|not find/i.test(String(err.message)); }
+  function momPurge() {
+    try {
+      var cut = shiftDate(todayStr(), -MOM_DAYS), pre = 'hub-moments|', ks = [];
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0) ks.push(k); }
+      ks.forEach(function (k) {
+        var a = lsGet(k); if (!Array.isArray(a)) { localStorage.removeItem(k); return; }
+        var b = a.filter(function (x) { return x && (!x.date || x.date >= cut); });
+        if (b.length !== a.length) lsSet(k, b.length ? b : null);
+      });
+    } catch (e) {}
+  }
+  // Sends what the phone holds and reads what another device added. The
+  // list is read fresh and written whole around every wait, never held
+  // across one, so a moment added meanwhile is not overwritten.
+  async function momSync(g) {
+    if (MOM_BUSY || MOM_DB === false || !S.me || !S.me.person_id || S.me.previewing || !navigator.onLine) return;
+    MOM_BUSY = true;
+    var gid = g.game_id, me = S.me.person_id;
+    try {
+      var todo = momRows(gid).filter(function (x) { return x.del || (!x.up && !x.no); });
+      for (var i = 0; i < todo.length; i++) {
+        var x = todo[i], r = null;
+        try {
+          r = x.del ? await sb.from('coach_moments').delete().eq('src_key', x.k)
+            : await sb.from('coach_moments').insert({ org_id: S.me.org_id, person_id: me, game_id: gid, game_date: x.date || g.date, who: x.who, minute: x.min || null, body: x.text, src_key: x.k });
+        } catch (e) { r = { error: e }; }
+        if (!S.me || S.me.person_id !== me) return;
+        if (r.error && momMissing(r.error)) { MOM_DB = false; return; }
+        var code = String((r.error && r.error.code) || ''), done = !r.error || code === '23505';
+        // Only the store's own rules (a bad value, not allowed) end the retries; anything else is tried again later.
+        if (!done && !/^(23514|42501)$/.test(code)) return;
+        MOM_DB = true;
+        var b = momRows(gid);
+        if (x.del) { if (done) b = b.filter(function (y) { return y.k !== x.k; }); }
+        else b.forEach(function (y) { if (y.k === x.k) { if (done) y.up = true; else y.no = true; } });   // a refusal stays on the phone and is not asked again
+        momSave(gid, b);
+      }
+      var p = null; try { p = await sb.from('coach_moments').select('src_key,who,minute,body,created_at,game_date').eq('game_id', gid).eq('person_id', me).limit(500); } catch (e2) { p = { error: e2 }; }
+      if (!S.me || S.me.person_id !== me) return;
+      if (p.error) { if (momMissing(p.error)) MOM_DB = false; return; }
+      MOM_DB = true;
+      var there = {}; (p.data || []).forEach(function (d) { there[d.src_key] = d; });
+      // Only ever adds: a moment on this phone is never dropped because the
+      // store does not list it. Its days are counted by momPurge.
+      var c = momRows(gid), have = {};
+      c.forEach(function (y) { have[y.k] = 1; });
+      Object.keys(there).forEach(function (k) { if (have[k]) return; var d = there[k]; c.push({ k: k, who: d.who, min: d.minute || null, text: d.body, at: d.created_at, date: d.game_date, up: true }); });
+      momSave(gid, c);
+    } finally { MOM_BUSY = false; }
+  }
+  function momBoxHtml(crew) {
+    var ks = (crew.length > 1 ? ['crew'] : []).concat(crew);
+    return '<div class="obx mombox" id="momBox"><div class="obx-head"><div><div class="t">' + esc(t('momTitle')) + '</div><div class="s">' + esc(t('momLead').replace('{n}', MOM_DAYS)) + '</div></div></div>' +
+      '<div class="chips obx-chips" id="momWho">' + ks.map(function (k) { return '<button type="button" class="chip-btn small" data-who="' + k + '" aria-pressed="false">' + esc(t('momWho.' + k)) + '</button>'; }).join('') + '</div>' +
+      '<div class="mom-add"><input id="momMin" type="number" inputmode="numeric" min="1" max="150" step="1" placeholder="' + esc(t('momMinPh')) + '" aria-label="' + esc(t('boxMinute')) + '">' +
+      '<input id="momText" type="text" maxlength="600" enterkeyhint="done" autocomplete="off" placeholder="' + esc(t('momTextPh')) + '" aria-label="' + esc(t('momTextPh')) + '">' +
+      '<button type="button" class="btn outline small" id="momAdd">' + esc(t('momAdd')) + '</button></div>' +
+      '<div class="msg" id="momMsg" hidden></div><div id="momList"></div><div class="hint" id="momState" hidden></div></div>';
+  }
   function draftKey(g) { return 'hub-note-draft|' + C.org + '|' + S.me.person_id + '|' + g.game_id; }
   function outboxKey() { return 'hub-note-outbox|' + C.org + '|' + S.me.person_id; }
   // The outbox is always read fresh and written whole in one step, never
@@ -3901,10 +3995,11 @@
     outboxPaint();
     return sent;
   }
-  window.addEventListener('online', function () { flushOutbox(); });
+  function momWake() { if (S.me && S.me.person_id && S.coach && S.coach.game && $('momBox')) momSync(S.coach.game); }
+  window.addEventListener('online', function () { flushOutbox(); momWake(); });
   // A weak signal does not always announce itself: also try when the Hub
   // comes back to the front, and once a minute while notes are waiting.
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flushOutbox(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { flushOutbox(); momWake(); } });
   setInterval(function () { if (S.me && S.me.person_id && outboxRows().some(function (x) { return !x._err; })) flushOutbox(); }, 60000);
   var ONE_SAVING = {};
   function outboxHtml() {
@@ -3931,13 +4026,14 @@
         '<div class="obx-head"><div><div class="t">' + esc(isCrew ? t('boxCrew') : name) + '</div><div class="s">' + (isCrew ? esc(t('boxCrewHint')) : esc(t('role.' + k)) + '. ' + seenLine(name)) + '</div></div>' +
         '<div class="obx-tools">' + (Mic.ok() ? '<button class="btn outline small" type="button" data-mic aria-pressed="false">' + esc(t('micTalk')) + '</button>' : '') + (isCrew ? '' : '<a class="btn outline small" href="#ref/' + encodeURIComponent(name) + '">' + esc(t('refCardTitle')) + '</a>') + '</div></div>' +
         (isCrew ? '' : priorNotesHtml(name)) +
+        '<div data-momfor="' + k + '"></div>' +
         '<textarea data-f="text" aria-label="' + esc(isCrew ? t('boxCrew') : name) + '" placeholder="' + esc(t(isCrew ? 'boxCrewPh' : 'notePlaceholder')) + '">' + esc(d.text || '') + '</textarea>' +
         '<div class="hint" data-michint hidden></div>' +
-        (OBS_MIN ? '<label class="obx-min">' + esc(t('boxMinute')) + ' <input data-f="min" type="number" inputmode="numeric" min="1" max="150" step="1" value="' + esc(d.min || '') + '"></label>' : '') +
         (isCrew ? '' : (OBS_TOPIC ? '<div class="chips obx-chips">' + (TOPICS[k] || []).map(function (c) { return '<button type="button" class="chip-btn small' + (d.topic === c ? ' on' : '') + '" data-topic="' + c + '" aria-pressed="' + (d.topic === c ? 'true' : 'false') + '">' + esc(topicName(c)) + '</button>'; }).join('') + '</div>' : '')) +
         '<div class="msg" data-boxmsg hidden></div></div>';
     };
     return '<div id="outboxLine"></div>' +
+      (S.me.previewing ? '' : momBoxHtml(crew)) +
       '<div class="disp h2">' + esc(t('boxTitle')) + '</div><div class="pad hint" style="padding-bottom:6px">' + esc(t('boxLead')) + '</div>' +
       '<div class="pad" style="padding-top:6px"><button class="btn outline" type="button" id="photoBtn" style="width:100%">' + esc(t('photoBtn')) + '</button><input type="file" id="photoFile" accept="image/*" hidden><div class="hint" style="margin-top:6px">' + esc(t('photoHint')) + '</div><div class="msg" id="photoMsg" hidden></div></div>' +
       (crew.length > 1 ? box('crew') : '') + crew.map(box).join('') +
@@ -3962,9 +4058,10 @@
       var D = {};
       keys.forEach(function (k) {
         var b = boxEl(k); if (!b) return;
-        var tx = b.querySelector('[data-f="text"]'), mn = b.querySelector('[data-f="min"]'), tp = b.querySelector('[data-topic].on');
-        var d = { text: tx ? tx.value : '' }; if (mn && mn.value) d.min = mn.value; if (tp) d.topic = tp.getAttribute('data-topic');
-        if (d.text.trim() || d.min || d.topic) D[k] = d;
+        var tx = b.querySelector('[data-f="text"]'), tp = b.querySelector('[data-topic].on'), at = [];
+        b.querySelectorAll('[data-att]:checked').forEach(function (c) { at.push(c.getAttribute('data-att')); });
+        var d = { text: tx ? tx.value : '' }; if (tp) d.topic = tp.getAttribute('data-topic'); if (at.length) d.att = at;
+        if (d.text.trim() || d.topic || at.length) D[k] = d;
         b.classList.toggle('has', !!d.text.trim());
       });
       return D;
@@ -3988,6 +4085,73 @@
     };
     var keep = function () { if (!alive() || saving || finished) return; var D = read(); store(D); label(D); };
     body.querySelectorAll('[data-box] textarea, [data-box] input').forEach(function (el) { el.oninput = keep; el.onblur = keep; });
+    // ── Game notes: add, list, delete; each official's box lists its own. ──
+    var gid = g.game_id, momWho = keys.indexOf(lsGet('hub-mom-who')) >= 0 ? lsGet('hub-mom-who') : crew[0];
+    var momLine = function (x, withWho) { return (x.min ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.min)) + '</span> ' : '') + (withWho ? '<b>' + esc(t('momWho.' + x.who)) + '</b> ' : '') + esc(x.text); };
+    var boxSay = function (k, text, kind) { var m = boxEl(k) && boxEl(k).querySelector('[data-boxmsg]'); if (m) { m.hidden = false; m.className = 'msg ' + kind; m.textContent = text; } };
+    var momPaint = function () {
+      var list = $('momList'); if (!list || !body.contains(list)) return;
+      var D0 = lsGet(dkey) || {}, rows = momSort(momRows(gid).filter(function (x) { return !x.del; }));
+      list.innerHTML = rows.length ? rows.map(function (x) { return '<div class="mom-row"><div class="mom-t">' + momLine(x, true) + '</div><button type="button" class="mom-x" data-mom-del="' + esc(x.k) + '" aria-label="' + esc(t('momDelete')) + '">\u00d7</button></div>'; }).join('') : '<div class="hint">' + esc(t('momNone')) + '</div>';
+      var st = $('momState'), waiting = rows.some(function (x) { return !x.up; });
+      if (st) { st.hidden = !(MOM_DB === false || waiting) || !rows.length; st.textContent = MOM_DB === false ? t('momLocal') : t('momWaiting'); }
+      body.querySelectorAll('#momWho [data-who]').forEach(function (b) { var on = b.getAttribute('data-who') === momWho; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      keys.forEach(function (k) {
+        var host = body.querySelector('[data-momfor="' + k + '"]'); if (!host) return;
+        var mine = rows.filter(function (x) { return x.who === k; }), att = (D0[k] && D0[k].att) || [], dead = saving || finished;
+        host.innerHTML = !mine.length ? '' : '<div class="moms"><b>' + esc(t('momYours')) + '</b>' + mine.map(function (x) {
+          return '<label class="mom-row">' + (OBS_MOM ? '<input type="checkbox" data-att="' + esc(x.k) + '"' + (att.indexOf(x.k) >= 0 ? ' checked' : '') + (dead ? ' disabled' : '') + '>' : '') + '<span class="mom-t">' + momLine(x, false) + '</span></label>';
+        }).join('') + (OBS_MOM ? '<div class="hint">' + esc(t('momAttachHint')) + '</div>' : '') +
+          '<button type="button" class="btn outline small" data-draft="' + k + '"' + (dead ? ' disabled' : '') + '>' + esc(t('momDraft')) + '</button></div>';
+      });
+      body.querySelectorAll('[data-att]').forEach(function (c) { c.onchange = keep; });
+      // Deleting a moment takes two presses.
+      list.querySelectorAll('[data-mom-del]').forEach(function (b) { b.onclick = function () {
+        if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = t('momDeleteSure'); return; }
+        keep();
+        // A marker stays until the store has dropped it, so a send still on its way cannot bring it back.
+        var key = b.getAttribute('data-mom-del'), a = momRows(gid).filter(function (y) { return !(y.k === key && (y.no || MOM_DB === false)); });
+        a.forEach(function (y) { if (y.k === key) y.del = true; });
+        momSave(gid, a); momPaint(); keep();
+        momSync(g).then(function () { if (alive()) momPaint(); });
+      }; });
+      // A first draft of the paragraph from the moments about this official.
+      body.querySelectorAll('[data-draft]').forEach(function (b) { b.onclick = async function () {
+        var k = b.getAttribute('data-draft'), bx = boxEl(k), ta = bx && bx.querySelector('[data-f="text"]'); if (!ta || saving || finished || viewing) return;
+        var mine = momSort(momRows(gid).filter(function (x) { return !x.del && x.who === k; })); if (!mine.length) return;
+        if (ta.value.trim() && b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.textContent = t('momDraftSure'); return; }
+        b.disabled = true; b.textContent = t('momDraftBusy');
+        var before = ta.value;
+        var rp = null; try { rp = await sb.functions.invoke('note-draft', { body: { role: k, moments: mine.map(function (x) { return { min: x.min || null, text: x.text }; }), lang: S.lang } }); } catch (e) { rp = null; }
+        if (!alive()) return;   // the coach left this game while the draft was written
+        var d = rp && rp.data, stc = rp && rp.error && rp.error.context && rp.error.context.status;
+        if (body.contains(b)) { b.disabled = saving || finished; b.removeAttribute('data-sure'); b.textContent = t('momDraft'); }
+        if (!rp || rp.error || !d || d.status !== 'ok' || !String(d.text || '').trim()) return boxSay(k, t(stc === 404 ? 'momDraftOff' : (navigator.onLine ? 'momDraftFail' : 'momDraftOffline')), 'bad');
+        if (saving || finished) return;
+        // Words typed while the draft was being written are kept: the draft goes under them.
+        var typed = ta.value !== before && ta.value.trim();
+        ta.value = (typed ? ta.value.replace(/\s+$/, '') + '\n\n' : '') + String(d.text).trim(); keep(); boxSay(k, t('momDraftDone'), 'nudge');
+      }; });
+    };
+    if ($('momBox')) {
+      body.querySelectorAll('#momWho [data-who]').forEach(function (b) { b.onclick = function () { momWho = b.getAttribute('data-who'); lsSet('hub-mom-who', momWho); momPaint(); $('momText').focus(); }; });
+      var momAdd = function () {
+        var tx = $('momText'), mn = $('momMin'), msg = $('momMsg'); if (!tx || !alive()) return;
+        var text = tx.value.replace(/\s+/g, ' ').trim().slice(0, 600); if (!text) { tx.focus(); return; }
+        var raw = String(mn.value || '').trim(), m = raw ? (/^\d{1,3}$/.test(raw) ? parseInt(raw, 10) : 0) : null;
+        if (raw && !(m >= 1 && m <= 150)) { msg.hidden = false; msg.className = 'msg bad'; msg.textContent = t('noteMinuteBad'); mn.focus(); return; }
+        keep();
+        var a = momRows(gid), now = new Date();
+        a.push({ k: now.getTime().toString(36) + Math.random().toString(36).slice(2, 8) + '|' + S.me.person_id + '|' + gid, who: momWho, min: m, text: text, at: now.toISOString(), date: g.date, up: false });
+        if (!momSave(gid, a)) { msg.hidden = false; msg.className = 'msg bad'; msg.textContent = t('momFull'); return; }
+        msg.hidden = true; tx.value = ''; mn.value = ''; momPaint(); tx.focus();
+        momSync(g).then(function () { if (alive()) momPaint(); });
+      };
+      $('momAdd').onclick = momAdd;
+      $('momText').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); momAdd(); } };
+      momPaint();
+      momSync(g).then(function () { if (alive()) momPaint(); });
+    }
     body.querySelectorAll('[data-topic]').forEach(function (b) { b.onclick = function () { var was = b.classList.contains('on'); b.parentNode.querySelectorAll('[data-topic]').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); if (!was) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } keep(); }; });
     body.querySelectorAll('[data-mic]').forEach(function (b) { b.onclick = function () {
       var bx = b.closest('[data-box]'), h = bx.querySelector('[data-michint]'), go = function () { if (!alive()) return; h.hidden = false; Mic.toggle(bx.querySelector('[data-f="text"]'), b, h); };
@@ -4039,10 +4203,6 @@
       var boxMsg = function (k, text, kind) { var m = boxEl(k) && boxEl(k).querySelector('[data-boxmsg]'); if (m) { m.hidden = false; m.className = 'msg ' + kind; m.textContent = text; } };
       var crewText = D.crew ? D.crew.text.trim() : '', own = crew.filter(function (k) { return D[k] && D[k].text.trim(); });
       if (!own.length && !crewText) { var first = boxEl(keys[0]); if (first) first.querySelector('textarea').focus(); return; }
-      // The minute must be a real one before anything is sent.
-      var bad = false;
-      (crewText ? ['crew'] : []).concat(own).forEach(function (k) { var raw = String(D[k].min || '').trim(); if (!raw) return; var mm = /^\d{1,3}$/.test(raw) ? parseInt(raw, 10) : 0; if (!(mm >= 1 && mm <= 150)) { boxMsg(k, t('noteMinuteBad'), 'bad'); bad = true; } });
-      if (bad) return;
       // The short-note nudge, once: a very short note gets one gentle ask.
       if (!nudged) {
         var shorts = (crewText && crewText.length < 40 ? ['crew'] : []).concat(own.filter(function (k) { return D[k].text.trim().length < 40; }));
@@ -4066,11 +4226,13 @@
           game_id: g.game_id, date: g.date, field: g.field || '', age_group: g.age_group || '', kickoff_time: kt,
           official_role: String(k).toUpperCase(), position: String(k).toUpperCase(),
           public_notes: text, area: null, cleanup_status: 'pending' };
-        if (d && OBS_MIN && d.min) row.match_minute = parseInt(d.min, 10);
+        // The moments the coach ticked in this box go with the note (261).
+        var at = OBS_MOM && d && d.att ? d.att : [], ms = at.length ? momSort(momRows(gid).filter(function (x) { return !x.del && at.indexOf(x.k) >= 0; })).slice(0, 20).map(function (x) { return { m: x.min || null, t: x.text }; }) : [];
+        if (ms.length) row.moments = ms;
         if (d && OBS_TOPIC && d.topic) row.topic = d.topic;
         return row;
       };
-      var jobs = (crewText ? [{ box: 'crew', rows: crew.map(function (k) { return mk(k, t('wholeCrewPrefix') + crewText, { min: D.crew.min }, true); }) }] : [])
+      var jobs = (crewText ? [{ box: 'crew', rows: crew.map(function (k) { return mk(k, t('wholeCrewPrefix') + crewText, { att: D.crew.att }, true); }) }] : [])
         .concat(own.map(function (k) { return { box: k, rows: [mk(k, D[k].text.trim(), D[k], false)] }; }));
       var sentN = 0, queuedN = 0, failed = [], offline = false;
       for (var i = 0; i < jobs.length; i++) {
@@ -4087,7 +4249,7 @@
           if (!state) { ok = false; break; }
           if (state === 'sent') sentN++; else queuedN++;
           meta.sent[row.src_key] = state; store(D);   // remembered at once, so a closed app cannot send it again
-          S.coach.notes.unshift({ date: g.date, ref_name: row.ref_name, observer: who, rater_role: signed, public_notes: row.public_notes, cleanup_status: 'pending', area: null, field: g.field, match_minute: row.match_minute || null, topic: row.topic || null, created_at: row.created_at });
+          S.coach.notes.unshift({ date: g.date, ref_name: row.ref_name, observer: who, rater_role: signed, public_notes: row.public_notes, cleanup_status: 'pending', area: null, field: g.field, match_minute: row.match_minute || null, topic: row.topic || null, moments: row.moments || null, created_at: row.created_at });
         }
         // A finished box moves on to its next key and forgets the keys it used.
         if (ok) { meta.seq[j.box] = (Number(meta.seq[j.box]) || 0) + 1; j.rows.forEach(function (row) { delete meta.sent[row.src_key]; }); delete D[j.box]; store(D); } else failed.push(j.box);
@@ -4097,9 +4259,9 @@
       if (failed.length) {
         lock(false);
         // What went through is cleared; what failed stays in its box with its words.
-        keys.forEach(function (k) { if (failed.indexOf(k) >= 0 || D[k]) return; var b = boxEl(k); if (!b) return; var ta = b.querySelector('[data-f="text"]'); if (ta) ta.value = ''; var mn = b.querySelector('[data-f="min"]'); if (mn) mn.value = ''; b.querySelectorAll('[data-topic]').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
+        keys.forEach(function (k) { if (failed.indexOf(k) >= 0 || D[k]) return; var b = boxEl(k); if (!b) return; var ta = b.querySelector('[data-f="text"]'); if (ta) ta.value = ''; b.querySelectorAll('[data-topic]').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
         failed.forEach(function (k) { boxMsg(k, t('noteFailed'), 'bad'); });
-        nudged = true; label(read());
+        momPaint(); nudged = true; label(read());
         say('saveAllMsg', t('saveSome').replace('{a}', sentN + queuedN).replace('{b}', failed.length), 'bad');
         outboxPaint();
         return;
@@ -4125,7 +4287,7 @@
       var readAt = (S.coach.reads || {})[String(n.id)];
       if (ok && readAt) label = t('readBy') + ' ' + dayLong(readAt.slice(0, 10));
       return '<div class="card" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div><b>' + refLink(n.ref_name || '') + '</b> <span class="hint">' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + '</span></div><span class="pill' + (ok ? ' ok' : '') + '">' + esc(label) + '</span></div>' +
-        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? minTag(n.match_minute, n.topic) + esc(n.final_note || n.cleaned_note || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + (n.coach_tip ? '<div class="hint" style="margin-top:6px"><b>' + esc(t('tipLabel')) + '</b> ' + esc(n.coach_tip) + '</div>' : '') +
+        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? minTag(n.match_minute, n.topic) + esc(n.final_note || n.cleaned_note || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + momsHtml(n.moments) + (n.coach_tip ? '<div class="hint" style="margin-top:6px"><b>' + esc(t('tipLabel')) + '</b> ' + esc(n.coach_tip) + '</div>' : '') +
         (n.coach_issue ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px">' + esc(t('flagNoteSet').replace('{w}', n.coach_issue)) + '</div>' : (n.id ? '<div><button class="linkbtn" data-flagnote="' + n.id + '">' + esc(t('flagNoteBtn')) + '</button></div>' : '')) + '</div>';
     };
     var recent = S.coach.notes.filter(function (n) { return !n.date || n.date >= cut; }), older = S.coach.notes.filter(function (n) { return n.date && n.date < cut; });
@@ -4162,7 +4324,7 @@
     if (rr.error) throw new Error(rr.error.message || String(rr.error));
     REV.notes = (rr.data || []).map(function (o) {
       return { rowNum: o.id, refName: o.ref_name || '', observer: o.observer || '', raterRole: o.rater_role || '',
-        officialRole: o.official_role || '', date: o.date || '', field: o.field || '', minute: o.match_minute || null, topic: o.topic || null,
+        officialRole: o.official_role || '', date: o.date || '', field: o.field || '', minute: o.match_minute || null, topic: o.topic || null, moments: o.moments || null,
         notesPublic: o.public_notes || '', cleanedNote: o.cleaned_note || '', finalNote: o.final_note || '',
         cleanupStatus: o.cleanup_status || 'pending', reviewedBy: o.reviewed_by || '',
         flagged: /^\s*FLAG:/i.test(o.cleaned_note || '') && !o.flag_override_by };
@@ -4224,7 +4386,7 @@
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div><b>' + refLink(n.refName) + '</b><br><span class="hint">' + esc(n.observer || '') + (n.raterRole ? ', ' + esc(n.raterRole) : '') + '. ' + esc(n.date ? dayLong(n.date) : '') + (n.field ? ', ' + esc(n.field) : '') + (n.officialRole ? ', ' + esc(n.officialRole) : '') + '</span></div>' +
         (st === 'approved' ? '<span class="pill ok">' + esc(t('approved')) + (n.reviewedBy ? ' ' + esc(t('approvedBy')) + ' ' + esc(n.reviewedBy) : '') + '</span>' : '') + '</div>' +
         (n.flagged ? '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('flaggedNote')) + '</div>' : '') +
-        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.minute, n.topic) + esc(n.notesPublic || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleanedNote ? esc(n.cleanedNote) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (st === 'approved' ? minTag(n.minute, n.topic) + esc(n.finalNote || n.cleanedNote || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' +
+        '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.minute, n.topic) + esc(n.notesPublic || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleanedNote ? esc(n.cleanedNote) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (st === 'approved' ? minTag(n.minute, n.topic) + esc(n.finalNote || n.cleanedNote || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + momsHtml(n.moments) +
         (REV.editing === n.rowNum ? '<label class="hint" style="font-weight:700" for="revEdit">' + esc(t('editLabel')) + '</label><textarea id="revEdit" style="min-height:140px">' + esc(REV.draft || n.finalNote || (n.flagged ? n.notesPublic : n.cleanedNote) || n.notesPublic || '') + '</textarea><div class="actions" style="padding:0"><button class="btn go small" data-release-edit="' + n.rowNum + '">' + esc(t('releaseEdited')) + '</button><button class="btn outline small" data-cancel-edit="1">' + esc(t('neverMind')) + '</button></div>' :
           (st !== 'approved' ? '<div class="actions" style="padding:0;flex-wrap:wrap">' +
             (st === 'pending' ? '<button class="btn outline small" data-clean="' + n.rowNum + '">' + esc(t('cleanBtn')) + '</button>' : '') +
@@ -6823,7 +6985,7 @@
         '<span class="who">' + esc(n.observer || '') + (n.rater_role ? ', ' + esc(n.rater_role) : '') + (n.date ? ', ' + esc(dayLong(n.date)) : '') + (n.field ? ', ' + esc(n.field) : '') + '</span>' +
         (pills ? '<span class="note-pills">' + pills + '</span>' : '') +
         '<svg class="note-chev" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>' +
-        '<div class="text" hidden>' + esc(body || t('noteNoText')) + '</div></div>';
+        '<div class="text" hidden>' + esc(body || t('noteNoText')) + momsHtml(n.moments) + '</div></div>';
     };
     var recent = S.notes.filter(function (n) { return !n.date || n.date >= cut; }), older = S.notes.filter(function (n) { return n.date && n.date < cut; });
     $('notesList').innerHTML = S.notes.length ? recent.map(noteCard).join('') + (older.length ? fold('notes-older', t('olderNotes'), older.length, older.map(noteCard).join(''), !recent.length) : '') : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
