@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec h: the two Download spreadsheet buttons showed before there was
+// (17 Dec i: the week by week registration chart drew counts on a percent
+// scale with every date written out; it now fits its numbers, places points
+// by date and writes only a few dates. Switching the year in Your year shows
+// the loader and keeps each year once read;
+// 17 Dec h: the two Download spreadsheet buttons showed before there was
 // anything to download (a button ignores the hidden attribute here);
 // 17 Dec g: the pill glide was too faint and too quick to see: the moving
 // highlight is now gold, solid while it slides, and takes 420 ms;
@@ -144,7 +148,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-h';
+  var VERSION = '2026.12.17-i';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1582,8 +1586,20 @@
     var boardOk = iCan('people') || iCan('state_view') || iCan('command_center');
     if (WRAP.year !== y || !WRAP.me) {
       WRAP.year = y;
-      var r = await Promise.all([sb.rpc('my_season', { p_year: y }), yearLoad(y)].concat(boardOk ? [sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })] : []));
-      WRAP.me = r[0].data || {}; WRAP.board = boardOk && r[2] ? (r[2].data || []) : [];
+      // A year already read is shown at once; a new one shows the loader while it is fetched (17 Dec i).
+      var ck = y + '|' + (WRAP.club || ''); WRAP.kept = WRAP.kept || {};
+      if (WRAP.kept[ck]) { WRAP.me = WRAP.kept[ck].me; WRAP.board = WRAP.kept[ck].board; await yearLoad(y); }
+      else {
+        // The loader only for a year the person tapped, not for the first draw of the home screen.
+        var tapped = !!WRAP.pick, kept0 = WRAP.kept; if (tapped) busy(true);
+        try {
+          var r = await Promise.all([sb.rpc('my_season', { p_year: y }), yearLoad(y)].concat(boardOk ? [sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 })] : []));
+          // Another year was tapped, or the person changed, while this one was on its way: drop it.
+          if (WRAP.year !== y || WRAP.kept !== kept0) return;
+          WRAP.me = r[0].data || {}; WRAP.board = boardOk && r[2] ? (r[2].data || []) : [];
+          if (r[0].data && !r[0].error && (!boardOk || (r[2] && !r[2].error))) WRAP.kept[ck] = { me: WRAP.me, board: WRAP.board };
+        } finally { if (tapped) busy(false); }
+      }
     }
     var m = WRAP.me, stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var mine = '<div class="stats">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
@@ -5865,23 +5881,27 @@
     return out;
   }
   function svgLines(labels, series, opt) {
-    opt = opt || {}; var W = 360, H = 190, L = 34, R = 44, T = 14, B = 26, n = labels.length, max = opt.max || 100, ch = H - T - B, pw = (W - L - R) / Math.max(1, n - 1);
+    opt = opt || {}; var pc = opt.unit == null, W = 360, H = 190, L = pc ? 34 : 40, R = pc ? 44 : 58, T = 14, B = 26, n = labels.length, ch = H - T - B, pw = (W - L - R) / Math.max(1, n - 1);
+    // Percents by default. With opt.unit = '' the values are counts: the scale fits them (17 Dec i).
+    var top = 0; series.forEach(function (s) { s.values.forEach(function (v) { if (v != null && v > top) top = v; }); });
+    var p10 = Math.pow(10, Math.floor(Math.log(Math.max(1, top)) / Math.LN10)), nice = [1, 2, 2.5, 5, 10].map(function (k) { return k * p10; }).filter(function (k) { return k >= top; })[0] || 10 * p10;
+    var max = opt.max || (pc ? 100 : nice), show = function (v) { return pc ? v + '%' : fmtN(v); }, px = function (i) { return L + (opt.xs ? opt.xs[i] * (W - L - R) : i * pw); }, rad = !pc && n > 12 ? 2.5 : 4;
     var out = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(opt.label || '') + '">';
-    [0, 50, 100].forEach(function (tv) { var y = T + ch - ch * tv / max; out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" class="grid"/><text x="' + (L - 4) + '" y="' + (y + 4) + '" class="tick" text-anchor="end">' + tv + '%</text>'; });
-    labels.forEach(function (l, i) { out += '<text x="' + (L + i * pw) + '" y="' + (H - 8) + '" class="tick" text-anchor="middle">' + esc(String(l)) + '</text>'; });
+    [0, max / 2, max].forEach(function (tv) { var y = T + ch - ch * tv / max; out += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y + '" y2="' + y + '" class="grid"/><text x="' + (L - 4) + '" y="' + (y + 4) + '" class="tick" text-anchor="end">' + esc(show(tv)) + '</text>'; });
+    labels.forEach(function (l, i) { if (opt.ticks && !opt.ticks[i]) return; out += '<text x="' + px(i) + '" y="' + (H - 8) + '" class="tick" text-anchor="middle">' + esc(String(l)) + '</text>'; });
     var ends = [];
     series.forEach(function (s, k) {
       var pts = [], last = null;
-      s.values.forEach(function (v, i) { if (v == null) return; var x = L + i * pw, y = T + ch - ch * v / max; pts.push(x + ',' + y); last = { x: x, y: y, v: v }; });
+      s.values.forEach(function (v, i) { if (v == null) return; var x = px(i), y = T + ch - ch * v / max; pts.push(x + ',' + y); last = { x: x, y: y, v: v }; });
       if (!pts.length) return;
       out += '<polyline points="' + pts.join(' ') + '" class="line c' + (k + 1) + '"/>';
-      s.values.forEach(function (v, i) { if (v == null) return; var x = L + i * pw, y = T + ch - ch * v / max; out += '<circle cx="' + x + '" cy="' + y + '" r="4" class="dot c' + (k + 1) + '"><title>' + esc(labels[i] + ', ' + s.name + ': ' + v + '%') + '</title></circle>'; });
+      s.values.forEach(function (v, i) { if (v == null) return; var x = px(i), y = T + ch - ch * v / max; out += '<circle cx="' + x + '" cy="' + y + '" r="' + rad + '" class="dot c' + (k + 1) + '"><title>' + esc(labels[i] + ', ' + s.name + ': ' + show(v)) + '</title></circle>'; });
       ends.push({ x: last.x, y: last.y, v: last.v, k: k });
     });
     // End labels: value only (the legend names the series), pushed apart so they never overlap.
     ends.sort(function (a, b) { return a.y - b.y; });
     for (var e = 1; e < ends.length; e++) if (ends[e].y - ends[e - 1].y < 13) ends[e].y = ends[e - 1].y + 13;
-    ends.forEach(function (e) { out += '<text x="' + (e.x + 8) + '" y="' + (e.y + 4) + '" class="val"><tspan class="sw' + (e.k + 1) + '">\u25CF</tspan> ' + e.v + '%</text>'; });
+    ends.forEach(function (e) { out += '<text x="' + (e.x + 8) + '" y="' + (e.y + 4) + '" class="val"><tspan class="sw' + (e.k + 1) + '">\u25CF</tspan> ' + esc(show(e.v)) + '</text>'; });
     out += '</svg><div class="legend">' + series.map(function (s, k) { return '<span><i class="sw c' + (k + 1) + '"></i>' + esc(s.name) + '</span>'; }).join('') + '</div>';
     return out;
   }
@@ -5996,9 +6016,13 @@
     var openY = open || Number(latest) + 1, snaps = (ST.snaps || []).filter(function (r) { return Number(r.season) === Number(openY); });
     if (snaps.length) {
       var last = snaps[snaps.length - 1], prevWeek = snaps.filter(function (r) { return r.taken_on <= new Date(Date.parse(last.taken_on) - 6 * 86400000).toISOString().slice(0, 10); }).pop();
-      var labels = snaps.map(function (r) { var d = new Date(r.taken_on + 'T12:00:00'); return (d.getMonth() + 1) + '/' + d.getDate(); });
+      var labels = snaps.map(function (r) { return new Date(r.taken_on + 'T12:00:00').toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { day: 'numeric', month: 'short' }); });
+      // Points sit where their dates fall, and only a few dates are written under them, never touching.
+      var t0 = Date.parse(snaps[0].taken_on), t1 = Date.parse(last.taken_on), xs = snaps.map(function (r) { return t1 > t0 ? (Date.parse(r.taken_on) - t0) / (t1 - t0) : 0; });
+      var ticks = xs.map(function () { return false; }), lastShown = -1; ticks[xs.length - 1] = true;
+      xs.forEach(function (x, i) { if (i === xs.length - 1) return; if ((lastShown < 0 || x - xs[lastShown] >= 0.2) && 1 - x >= 0.2) { ticks[i] = true; lastShown = i; } });
       html += '<div class="card chartcard" style="gap:6px"><b>' + esc(t('stPace').replace('{y}', openY)) + '</b><div class="hint">' + esc(t('stPaceLine').replace('{n}', fmtN(last.licensed)).replace('{d}', dayLong(last.taken_on)) + (prevWeek && prevWeek !== last ? ' ' + esc(t('stPaceWeek').replace('{n}', fmtN(last.licensed - prevWeek.licensed))) : '')) + '</div>' +
-        (snaps.length > 1 ? svgLines(labels, [{ name: t('stReferees').replace('{y}', openY), short: '', values: snaps.map(function (r) { return r.licensed; }) }, { name: t('stContinuing'), short: '', values: snaps.map(function (r) { return r.continuing; }) }, { name: t('stFirstTime'), short: '', values: snaps.map(function (r) { return r.first_year; }) }], { label: t('stPace').replace('{y}', openY) }) : '') + '</div>';
+        (snaps.length > 1 ? svgLines(labels, [{ name: t('stReferees').replace('{y}', openY), short: '', values: snaps.map(function (r) { return r.licensed; }) }, { name: t('stContinuing'), short: '', values: snaps.map(function (r) { return r.continuing; }) }, { name: t('stFirstTime'), short: '', values: snaps.map(function (r) { return r.first_year; }) }], { label: t('stPace').replace('{y}', openY), unit: '', xs: xs, ticks: ticks }) : '') + '</div>';
     }
     // Who comes back: of the referees who left after a year, the share that ever registered again.
     var lvYears = full.filter(function (y) { return stVal(y, 'leavers') != null && Number(y) <= Number(latest) - 2; });
@@ -7384,7 +7408,7 @@
     PROG = { ok: null, asked: false, y: {} };
     PUSH = { state: null, busy: false, msg: '', kind: '' };
     PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
-    YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null;
+    YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null; WRAP.kept = {};
     S.me = await loadMe();
     langSave();
     if (S.me) flushOutbox();
