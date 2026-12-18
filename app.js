@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec g: refunds (266). A referee who paid for a session and is no
+// (18 Dec h: incident reports in the Hub's own database (269). The
+// incident page finds the game in the database and files there; the
+// Command Center has an Incidents tab for follow up; a send-off puts
+// the person on a sit out that shows, in red, on the referee's screen
+// for that team's next game.
+// 18 Dec g: refunds (266). A referee who paid for a session and is no
 // longer on it can ask for a refund; a holder of Setup approves or
 // declines, or sends a payment for refund from the payments report;
 // Finance sees what is approved and refunds it in Stripe. Setup opens
@@ -178,7 +183,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-g';
+  var VERSION = '2026.12.18-h';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -5173,8 +5178,12 @@
       sb.from('late_notices').select('id,game_id,ref_name,venue,field,eta_min,created_at,ack_by,ack_at').eq('date', OPS.date),
       iCan('command_center') ? sb.rpc('unreported_games', { p_days: 7 }) : Promise.resolve({ data: null }),
       (iCan('command_center') || iCan('scheduling')) ? sb.rpc('assignr_pending') : Promise.resolve({ data: null }),
-      sb.from('scores').select('game_id,home_score,away_score,status,entered_by,created_at').eq('date', OPS.date).limit(1000)
+      sb.from('scores').select('game_id,home_score,away_score,status,entered_by,created_at').eq('date', OPS.date).limit(1000),
+      iCan('command_center') && !INC_OFF ? sb.from('incidents').select(INC_COLS).order('created_at', { ascending: false }).limit(200) : Promise.resolve({ data: null, error: true })
     ]);
+    if (r[10] && incMissing(r[10].error)) INC_OFF = true;
+    OPS.inc = (r[10] && !r[10].error && r[10].data) || null;
+    if (OPS.inc == null && OPS.tab === 'incidents') OPS.tab = 'board';
     OPS.scores = {}; ((r[9] && r[9].data) || []).forEach(function (x) { OPS.scores[String(x.game_id)] = x; });
     OPS.unreported = r[7] && r[7].data || null;
     OPS.e5 = r[8] && r[8].data || null;
@@ -5310,6 +5319,63 @@
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return (y.tier - x.tier) || String(x.name || '').localeCompare(String(y.name || '')); });
   }
+  // ── Incident reports (269, 2026.12.18-h). Filed on incident.html into
+  // the database; read here by everyone with the Command Center so a
+  // Site Coordinator or the Director of Referee Operations can follow
+  // up. A send-off starts with a one game sit out on that team's next
+  // game; only a holder of Setup changes it.
+  var INC_OFF = false;   // the database has no incident reports yet: stop asking for the rest of this visit
+  function incMissing(e) { return !!e && /^(PGRST202|PGRST205|42P01|42883)$/.test(String(e.code || '')); }
+  var INC_COLS = 'id,created_at,filed_by_name,game_id,game_date,kickoff,game_num,venue,field,competition,home,away,type,code,person_name,person_num,person_team,team_name,minute,half,narrative,witnesses,extra,status,reviewed_by,reviewed_at,sitout_games,sitout_set_by';
+  function incTypeWords(x) { var k = 'incType.' + x.type, w = t(k); return (w === k ? (x.type || '') : w) + (x.code ? ' ' + x.code : ''); }
+  function incidentsHtml() {
+    var rows = (OPS.inc || []).slice().sort(function (a, b) { return (a.status === 'reviewed') - (b.status === 'reviewed') || String(b.created_at).localeCompare(String(a.created_at)); });
+    var canSit = iCan('setup') && !S.me.previewing, canRev = !S.me.previewing;
+    if (!rows.length) return '<div class="pad lead" style="padding-top:12px">' + esc(t('incLead')) + '</div><div class="card"><div class="hint">' + esc(t('incNone')) + '</div></div>';
+    return '<div class="pad lead" style="padding-top:12px">' + esc(t('incLead')) + '</div>' + rows.map(function (x) {
+      var done = x.status === 'reviewed', ex = x.extra && typeof x.extra === 'object' ? x.extra : {};
+      var exLines = Object.keys(ex).filter(function (k) { var v = ex[k]; return v !== '' && v != null && v !== false && typeof v !== 'object'; }).map(function (k) { return '<div class="hint"><b>' + esc(k.replace(/_/g, ' ')) + ':</b> ' + esc(ex[k] === true ? t('yes') : String(ex[k])) + '</div>'; }).join('');
+      var sit = canSit ? '<label class="hint" for="incSit' + x.id + '" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + esc(t('incSitLabel')) + ' <select id="incSit' + x.id + '" data-inc-sit="' + x.id + '" data-was="' + x.sitout_games + '" style="font:inherit;padding:8px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' + [0, 1, 2, 3, 4, 5].concat(x.sitout_games > 5 ? [x.sitout_games] : []).map(function (n) { return '<option value="' + n + '"' + (n === x.sitout_games ? ' selected' : '') + '>' + esc(n === 0 ? t('incSitNone') : n === 1 ? t('incSitOne') : t('incSitMany').replace('{n}', n)) + '</option>'; }).join('') + '</select></label>'
+        : (x.sitout_games > 0 ? '<div class="hint"><b>' + esc(t('incSitLabel')) + '</b> ' + esc(x.sitout_games === 1 ? t('incSitOne') : t('incSitMany').replace('{n}', x.sitout_games)) + '</div>' : '');
+      return '<div class="card" style="gap:6px' + (done ? ';opacity:.6' : ';border-color:var(--gold)') + '">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><b>' + esc(incTypeWords(x)) + '</b><span class="hint" style="white-space:nowrap">' + esc(dayShort(todayStr(new Date(x.created_at)))) + '</span></div>' +
+        (x.person_name ? '<div><b>' + esc(x.person_name) + '</b>' + (x.person_num ? ' #' + esc(x.person_num) : '') + (x.team_name || x.person_team ? ', ' + esc(x.team_name || x.person_team) : '') + (x.minute ? ', ' + esc(t('incMinute').replace('{m}', x.minute)) : '') + '</div>' : '') +
+        '<div class="hint">' + (x.game_id ? esc((x.game_num ? x.game_num + ', ' : '') + (x.home || '') + ' v ' + (x.away || '') + ', ' + [x.venue, x.field].filter(Boolean).join(' ')) + (x.game_date ? ', ' + esc(dayShort(String(x.game_date))) : '') : esc(t('incNoGame'))) + '. ' + esc(t('incFiledBy').replace('{who}', x.filed_by_name || '')) + '</div>' +
+        fold('inc' + x.id, t('incRead'), '', '<div class="pad" style="padding-top:8px;padding-bottom:10px"><div style="white-space:pre-wrap">' + esc(x.narrative || '') + '</div>' + (x.witnesses ? '<div class="hint" style="padding-top:8px"><b>' + esc(t('incWitnesses')) + '</b> ' + esc(x.witnesses) + '</div>' : '') + exLines + '</div>', false) +
+        (x.team_name || x.sitout_games > 0 ? sit : '') +
+        (done ? '<div class="hint">' + esc(t('incReviewedBy').replace('{who}', x.reviewed_by || '')) + '</div>' : '') +
+        (canRev ? '<div class="actions no-print" style="padding:4px 0 0"><button class="btn ' + (done ? 'outline' : 'primary') + ' small" data-inc-rev="' + x.id + '" data-to="' + (done ? 'open' : 'reviewed') + '">' + esc(t(done ? 'incReopen' : 'incMarkReviewed')) + '</button></div>' : '') +
+        '</div>';
+    }).join('') + '<div class="msg" id="incMsg" hidden style="margin:10px 20px 0"></div>';
+  }
+  function wireIncidents(root) {
+    var send = async function (el, id, status, sit) {
+      el.disabled = true;
+      var r = null; try { r = await sb.rpc('incident_review', { p_id: id, p_status: status, p_sitout: sit, p_note: null }); } catch (e) { r = { error: e }; }
+      if (r.error || !(r.data && r.data.ok)) { el.disabled = false; if (el.tagName === 'SELECT' && el.getAttribute('data-was') != null) el.value = el.getAttribute('data-was'); say('incMsg', t('incFail') + (r.error ? ' (' + String(r.error.message || '').slice(0, 120) + ')' : r.data && r.data.err ? ' (' + r.data.err + ')' : ''), 'bad'); return; }
+      var q = await sb.from('incidents').select(INC_COLS).order('created_at', { ascending: false }).limit(200);
+      if (!q.error) OPS.inc = q.data || [];
+      renderOps();
+    };
+    root.querySelectorAll('[data-inc-rev]').forEach(function (b) { b.onclick = function () { send(b, parseInt(b.getAttribute('data-inc-rev'), 10), b.getAttribute('data-to'), null); }; });
+    root.querySelectorAll('[data-inc-sit]').forEach(function (sel) { sel.onchange = function () { send(sel, parseInt(sel.getAttribute('data-inc-sit'), 10), null, parseInt(sel.value, 10)); }; });
+  }
+  // On the referee's game screen: who sits this game out (from a report
+  // on an earlier game of that team), and the reports this person filed
+  // on this game. Nothing shows until 269 has run.
+  async function gameIncLoad(g) {
+    if (INC_OFF) return;
+    var r = null;
+    try { r = await Promise.all([sb.rpc('game_sitouts', { p_game: g.game_id }), sb.from('incidents').select('id,type,code,person_name,status,created_at').eq('game_id', g.game_id).eq('filed_by', S.me.person_id).order('created_at')]); } catch (e) { return; }
+    if ((r[0] && incMissing(r[0].error)) || (r[1] && incMissing(r[1].error))) { INC_OFF = true; return; }
+    if (!S.game || String(S.game.game_id) !== String(g.game_id) || !$('gameBody')) return;
+    var sit = (r[0] && !r[0].error && r[0].data) || [], mine = (r[1] && !r[1].error && r[1].data) || [];
+    var old = $('gameSit'); if (old) old.remove();
+    if (sit.length) $('gameBody').insertAdjacentHTML('afterbegin', '<div class="card" id="gameSit" style="gap:6px;border-color:var(--red)"><b>' + esc(t('sitTitle')) + '</b>' + sit.map(function (x) {
+      return '<div><b>' + esc(x.person_name || t('sitUnnamed')) + '</b>' + (x.person_num ? ' #' + esc(x.person_num) : '') + ', ' + esc(x.team_name || '') + '<br><span class="hint">' + esc(t('sitFrom').replace('{what}', incTypeWords(x)).replace('{when}', x.from_date ? dayShort(String(x.from_date)) : '')) + (x.games > 1 ? ' ' + esc(t('sitNth').replace('{n}', x.nth).replace('{of}', x.games)) : '') + '</span></div>';
+    }).join('') + '<div class="hint">' + esc(t('sitHint')) + '</div></div>');
+    var box = $('gameInc'); if (box) box.innerHTML = mine.length ? '<div class="hint" style="margin:8px 24px 0"><b>' + esc(t('incMine')) + '</b>' + mine.map(function (x) { return '<br>' + esc(incTypeWords(x)) + (x.person_name ? ', ' + esc(x.person_name) : '') + '. ' + esc(t(x.status === 'reviewed' ? 'incMineReviewed' : 'incMineFiled')); }).join('') + '</div>' : '';
+  }
   // Scores the crews have sent for the day on the board: where a score
   // goes after a referee presses Send, and which finished games have none.
   function scoresCardHtml() {
@@ -5331,8 +5397,11 @@
     // Thumbnails need the venue layouts; fetch once, then repaint.
     if (!MAPS.all) ensureMaps().then(function () { if (location.hash.indexOf('#ops') === 0) renderOps(); });
     var tabs = iCan('people') ? ['board', 'staff', 'protection', 'retain', 'premium', 'bulletins', 'matrix', 'feedback'] : ['board', 'staff', 'protection', 'retain', 'bulletins', 'matrix', 'feedback'];
+    // Incident reports (269) sit right after the board; the tab shows only once the database has them.
+    if (OPS.inc != null) tabs.splice(1, 0, 'incidents');
+    var incOpen = (OPS.inc || []).filter(function (x) { return x.status !== 'reviewed'; }).length;
     var openAlerts = OPS.alerts.filter(function (a) { return a.status === 'open'; }).length, msgCount = (OPS.msgs || []).length;
-    var head = '<div class="tabs">' + tabs.map(function (k) { return '<button class="chip-btn' + (OPS.tab === k ? ' on' : '') + '" data-otab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'protection' && openAlerts ? ' ' + openAlerts : '') + (k === 'staff' && msgCount ? ' ' + msgCount : '') + (k === 'premium' ? premBadge() : '') + '</button>'; }).join('') + '</div>';
+    var head = '<div class="tabs">' + tabs.map(function (k) { return '<button class="chip-btn' + (OPS.tab === k ? ' on' : '') + '" data-otab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'protection' && openAlerts ? ' ' + openAlerts : '') + (k === 'staff' && msgCount ? ' ' + msgCount : '') + (k === 'incidents' && incOpen ? ' ' + incOpen : '') + (k === 'premium' ? premBadge() : '') + '</button>'; }).join('') + '</div>';
     // Her A4: filter the whole screen to one assigning group when the day
     // mixes several (a three event weekend). Hidden when only one group plays.
     var SITE_NAMES = { 20901: 'CSA', 21036: 'MLS NEXT', 23484: 'Elite', 23652: 'EAL', 25138: 'WPSL', 90000: 'Hub' };
@@ -5469,6 +5538,8 @@
            return lead + kids;
          }).join('') + '</tbody></table></div>' +
          '<div class="pad hint">' + esc(t('mxReqHint2')) + '</div><div class="msg" id="mxMsg" hidden style="margin:0 20px"></div>');
+    } else if (OPS.tab === 'incidents') {
+      body = incidentsHtml();
     } else if (OPS.tab === 'feedback') {
       var fb = OPS.fb;
       body = '<div class="pad lead" style="padding-top:12px">' + esc(t('fbReadLead')) + '</div>' +
@@ -5549,6 +5620,7 @@
       if (r.error) { say('mxMsg', r.error.message, 'bad'); return; }
       OPS.mx = null; loadMatrix();
     }; });
+    wireIncidents($('opsBody'));
     $('opsBody').querySelectorAll('[data-fbdone]').forEach(function (b) { b.onclick = async function () { b.disabled = true; var r = await sb.from('feedback').update({ done_at: new Date().toISOString(), done_by: S.me.first_name + ' ' + S.me.last_name }).eq('id', parseInt(b.getAttribute('data-fbdone'), 10)); if (r.error) { b.disabled = false; return; } OPS.fb = null; sb.from('feedback').select('id,name,screen,body,created_at,done_at,done_by').order('created_at', { ascending: false }).limit(60).then(function (r2) { OPS.fb = r2.data || []; renderOps(); }); }; });
     // The approved list in Assignr's working shape: one row per referee with
     // the tier that was approved, for the premium pay group work before March 1.
@@ -7100,8 +7172,9 @@
       (g.score_url ? '<a class="rowbtn" href="' + esc(g.score_url) + '" target="_blank" rel="noopener"><span><span class="t">' + esc(t('gsaOpen')) + '</span><br><span class="s">' + esc(t('gsaHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '') +
       scoreHtml(g) +
       '<a class="rowbtn" href="incident.html?gameId=' + esc(g.game_id) + '&date=' + esc(g.date) + '&event=' + esc(ev ? ev.id : '') + '&by=' + encodeURIComponent(myNameOn(g)) + '"><span><span class="t">' + esc(t('incident')) + '</span><br><span class="s">' + esc(t('incidentHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' +
-      '<div class="hint" style="margin:8px 24px 0">' + esc(t('incidentNote')) + '</div>';
+      '<div class="hint" style="margin:8px 24px 0">' + esc(t('incidentNote')) + '</div><div id="gameInc"></div>';
     wireCheckin(g, $('gameBody'));
+    gameIncLoad(g);
     wireScore(g);
     wireEvalRequest(g);
   }

@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- incident.html v2026.12.18-a · 2026-12-18 · Incident report. The game comes from the Hub's database and the report is filed there (269); the old backend is the fallback. Labels follow the Hub's language; the report text stays in English. The done screen is back (it had fallen inside the form it hides). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -81,6 +82,7 @@ body[data-mode="full"] .full-only { display: block; }
 .raphand { display: none; }
 .raphand.on { display: block; }
 .jaref { display: none; }
+#codeList .code b { margin-right: 6px; }
 .done-screen { display: none; padding: 40px 20px; text-align: center; }
 .done-screen.on { display: block; }
 .done-screen .tick { width: 72px; height: 72px; margin: 0 auto 12px; border-radius: 50%; background: var(--green); color: var(--ongreen); font-size: 40px; line-height: 72px; }
@@ -106,7 +108,7 @@ body[data-mode="short"] #form .full-only { display: none; }
     <div class="ctx-meta">
       <div class="ctx-num" id="cNum">Incident report</div>
       <div class="ctx-teams" id="cTeams">Loading…</div>
-      <div class="ctx-where" id="cWhere">—</div>
+      <div class="ctx-where" id="cWhere">&nbsp;</div>
     </div>
     <button class="x" onclick="history.back()">Close</button>
   </div>
@@ -139,8 +141,8 @@ body[data-mode="short"] #form .full-only { display: none; }
       <button data-type="abandon"  data-tone="red"    aria-pressed="false" onclick="setType(this)">Abandoned</button>
     </div>
     <div class="sitnote" id="sitNote">
-      <b>Goes on the sit out list</b>
-      <p>Tournament staff will see this person is expected to stay off the fields. Nothing about them appears on the public scoreboard.</p>
+      <b>A send-off means sitting out</b>
+      <p>This person is expected to sit out the team's next game. The Director of Referee Operations decides how many games. Nothing about them appears on the public scoreboard.</p>
     </div>
   </div>
 
@@ -187,7 +189,7 @@ body[data-mode="short"] #form .full-only { display: none; }
     </div>
     <textarea id="narr" oninput="onNarrInput()" placeholder="Pick a code above and a template lands here."></textarea>
     <p class="hint">The narrative fills in as you answer above. You can also type
-      straight into it &mdash; either works, and editing it by hand never
+      straight into it, either works, and editing it by hand never
       loses what you have already answered.</p>
     <div class="prev">
       <h4>What the committee reads</h4>
@@ -277,18 +279,24 @@ body[data-mode="short"] #form .full-only { display: none; }
   </div>
 
   <div class="err" id="err"></div>
+</div>
 
-  <div class="id" id="doneId"></div>
-  <a class="btn" href="index.html">Back to the hub</a>
+<div class="done-screen" id="done">
+  <div class="tick">&#10003;</div>
+  <h2 id="doneH">Report filed</h2>
+  <p id="doneMsg">The referee department has it.</p>
+  <div class="id" id="doneId" style="color:var(--muted);font-size:14px"></div>
+  <p style="margin-top:18px"><a class="btn outline" href="index.html" id="doneBack">Back to the Hub</a></p>
 </div>
 
 <div class="bar" id="bar">
   <div class="bar-in">
-    <div class="meta"><b id="barMode">Short report</b><i id="barSub">Goes to the tournament administrators</i></div>
+    <div class="meta"><b id="barMode">Short report</b><i id="barSub">Goes to the referee department</i></div>
     <button class="file" id="fileBtn" onclick="submitIncident()">File report</button>
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script>
 /* ── branding from config.js ─────────────────────────────
@@ -361,7 +369,7 @@ var T={
 };
 
 var FORCE_FULL={VC:1,S:1,AL:1,SFP:1};
-var SITOUT_TYPES={sendoff:1,official:1,spectator:1};
+var SITOUT_TYPES={sendoff:1,official:1};
 
 var S={mode:'short',type:'caution',code:null,
        gameId:P.get('gameId')||'', date:P.get('date')||'',
@@ -374,10 +382,8 @@ function setMode(m){
   S.mode=m; document.body.dataset.mode=m;
   document.getElementById('swShort').setAttribute('aria-pressed',m==='short');
   document.getElementById('swFull').setAttribute('aria-pressed',m==='full');
-  document.getElementById('barMode').textContent=m==='short'?'Short report':'Full USSF report';
-  document.getElementById('barSub').textContent=m==='short'
-    ?'Goes to the tournament administrators'
-    :'Goes to the tournament administrators and CSA discipline';
+  document.getElementById('barMode').textContent=TR(m==='short'?'Short report':'Full USSF report');
+  document.getElementById('barSub').textContent=TR('Goes to the referee department');
 }
 
 function setType(btn){
@@ -397,7 +403,7 @@ function renderCodes(){
   var red=S.type==='sendoff'?' red':'';
   list.innerHTML=set.map(function(c){
     return '<button class="code'+red+'" aria-pressed="false" onclick="pickCode(this,\''+c[0]+'\')">'+
-      '<b>'+c[0]+'</b><i>'+c[1]+'</i></button>';}).join('');
+      '<b>'+c[0]+'</b><i>'+TR(c[1])+'</i></button>';}).join('');
   S.code=null;
 }
 
@@ -409,13 +415,11 @@ function pickCode(btn,code){
   setNarr(applyTokens(T[code]||''));
   if(FORCE_FULL[code]){
     setMode('full');
-    document.getElementById('modeNote').innerHTML='<b>'+code+' requires the full report.</b> '+
-      'Contact with a person, or language of this kind, goes to a disciplinary committee. '+
-      'The short form does not carry enough detail for them to act on.';
+    document.getElementById('modeNote').innerHTML='<b>'+code+' '+TR('requires the full report.')+'</b> '+
+      TR('Contact with a person, or language of this kind, goes to a disciplinary committee. The short form does not carry enough detail for them to act on.');
   } else {
-    document.getElementById('modeNote').innerHTML='<b>Short</b> covers cautions and routine dismissals. '+
-      'Anything involving contact with an official, discriminatory language, or an abandoned match '+
-      'switches to Full automatically.';
+    document.getElementById('modeNote').innerHTML='<b>'+TR('Short')+'</b> '+
+      TR('covers cautions and routine dismissals. Anything involving contact with an official, discriminatory language, or an abandoned match switches to Full automatically.');
   }
 }
 
@@ -496,7 +500,7 @@ function renderFills(){
 
   if(!uniq.length){
     el.innerHTML = v.trim()
-      ? '<div class="fills-done">Nothing left to fill. Read the narrative below, then file.</div>' : '';
+      ? '<div class="fills-done">'+TR('Nothing left to fill. Read the narrative below, then file.')+'</div>' : '';
     return;
   }
   el.innerHTML = uniq.map(function(b,i){
@@ -510,9 +514,9 @@ function renderFills(){
         }).join('')+'</div></div>';
     }
     return '<div class="fill"><div class="fill-k">'+esc(label)+'</div><div class="fill-in">'+
-      '<input type="text" id="fi'+i+'" placeholder="Type it" '+
+      '<input type="text" id="fi'+i+'" placeholder="'+TR('Type it')+'" '+
         'onkeydown="if(event.key===\'Enter\'){event.preventDefault();fillType('+i+')}">'+
-      '<button onclick="fillType('+i+')">Add</button></div></div>';
+      '<button onclick="fillType('+i+')">'+TR('Add')+'</button></div></div>';
   }).join('');
   el._uniq=uniq;
 }
@@ -555,10 +559,10 @@ function countBlanks(){
   var v=document.getElementById('narr').value;
   var m=v.match(/\[[^\]]+\]/g)||[];
   var el=document.getElementById('blankCount');
-  el.textContent=m.length===0?'all blanks filled':m.length+(m.length===1?' blank left':' blanks left');
+  el.textContent=m.length===0?TR('all blanks filled'):m.length+' '+TR(m.length===1?'blank left':'blanks left');
   el.classList.toggle('done',m.length===0);
   var pv=document.getElementById('preview');
-  if(!v.trim()){ pv.textContent='Pick a misconduct code to load a template.'; return; }
+  if(!v.trim()){ pv.textContent=TR('Pick a misconduct code to load a template.'); return; }
   pv.innerHTML=v.replace(/&/g,'&amp;').replace(/</g,'&lt;')
     .replace(/\[[^\]]+\]/g,function(s){return '<em>'+s+'</em>';});
   renderFills();
@@ -570,8 +574,74 @@ function checkDisc(){
   if(on) setMode('full');
 }
 
+/* ── The Hub's database (2026.12.18-a) ───────────────────────
+   The game is read from the database and the report is filed there, so
+   every game the Hub knows works and the Command Center sees the report.
+   The old backend stays as the fallback: no sign-in on this phone, or a
+   database that does not have incident reports yet. */
+/* ── Spanish (2026.12.18-a) ───────────────────────────────
+   The page's own words follow the Hub's language setting. The report
+   itself, its templates and what is stored stay in English, because the
+   people who act on a report read English: every option keeps its
+   English value and only the words shown change. */
+var LANG_ES=false; try{ LANG_ES=localStorage.getItem('hub-lang')==='es'; }catch(e){}
+var ES_WORDS={"Game card": "Tarjeta del partido","Incident report": "Reporte de incidente","Loading…": "Cargando…","Close": "Cerrar","Report length": "Tipo de reporte","Short": "Corto","7 fields · about 90 sec": "7 campos · unos 90 seg","Full USSF": "USSF completo","20+ fields · about 6 min": "Más de 20 campos · unos 6 min","covers cautions and routine dismissals. Anything involving contact with an official, discriminatory language, or an abandoned match switches to Full automatically.": "cubre amonestaciones y expulsiones de rutina. Todo lo que implique contacto con un oficial, lenguaje discriminatorio o un partido abandonado cambia a Completo automáticamente.","What happened": "Qué pasó","Caution": "Amonestación","Send-off": "Expulsión","Team official": "Oficial de equipo","Spectator": "Espectador","Injury": "Lesión","Abandoned": "Abandonado","A send-off means sitting out": "Una expulsión significa suspensión","This person is expected to sit out the team's next game. The Director of Referee Operations decides how many games. Nothing about them appears on the public scoreboard.": "Se espera que esta persona no juegue el siguiente partido del equipo. La Dirección de Operaciones de Árbitros decide cuántos partidos. Nada sobre esta persona aparece en el marcador público.","Misconduct code": "Código de la falta","Who": "Quién","Full name": "Nombre completo","Jersey": "Número","Pass / ID": "Pase / ID","Team": "Equipo","Minute": "Minuto","Half": "Tiempo","First half": "Primer tiempo","Second half": "Segundo tiempo","Halftime": "Medio tiempo","Before the match": "Antes del partido","After the match": "Después del partido","What you saw": "Lo que viste","Facts only.": "Solo hechos.","No opinion, no interpretation.": "Sin opinión ni interpretación.","Names, never pronouns.": "Nombres, nunca pronombres.","Write the name every time, not \"he\" or \"they.\"": "Escribe el nombre cada vez, no \"él\" ni \"ellos\".","Laws of the Game wording.": "Palabras de las Reglas de Juego.","Say \"struck\" and \"serious foul play,\" not \"hit\" and \"bad tackle.\"": "Escribe el reporte en inglés: \"struck\" y \"serious foul play\", no \"hit\" ni \"bad tackle\".","Narrative": "Narración","0 blanks left": "0 espacios por llenar","The narrative fills in as you answer above. You can also type straight into it, either works, and editing it by hand never loses what you have already answered.": "La narración se llena mientras respondes arriba. También puedes escribir directamente en ella; editarla a mano nunca borra lo que ya respondiste. La narración va en inglés.","What the committee reads": "Lo que lee el comité","Pick a misconduct code to load a template.": "Elige un código para cargar una plantilla.","Observed by": "Observado por","Loading crew…": "Cargando al equipo arbitral…","Circumstances": "Circunstancias","Full only": "Solo completo","Challenge for the ball?": "¿Disputa por el balón?","Not applicable": "No aplica","Yes, during a challenge": "Sí, durante una disputa","No, away from the ball": "No, lejos del balón","Ball status": "Estado del balón","In play": "En juego","Out of play": "Fuera de juego","At a stoppage": "En una detención","Where on the field": "En qué parte del campo","Anyone injured?": "¿Alguien lesionado?","No injury": "Sin lesión","Yes, treated on field": "Sí, atendido en el campo","Yes, left the match": "Sí, salió del partido","Yes, medical called": "Sí, se llamó a médicos","Prior incident involved?": "¿Hubo un incidente previo?","None": "Ninguno","Yes, earlier foul": "Sí, una falta anterior","Yes, ongoing dispute": "Sí, una disputa en curso","Yes, prior caution": "Sí, una amonestación previa","Demeanour when told to leave": "Conducta al pedirle que saliera","Left without incident": "Salió sin incidente","Protested but left": "Protestó pero salió","Refused, coach escorted": "Se negó, lo acompañó el entrenador","Refused, match delayed": "Se negó, el partido se retrasó","Other players who entered the area": "Otros jugadores que entraron al área","Exact words or gestures": "Palabras o gestos exactos","Quote it word for word, including profanity": "Cítalo palabra por palabra, incluidas las groserías","Directed at": "Dirigido a","The language targeted a protected characteristic": "El lenguaje atacó una característica protegida","Discriminatory language protocol": "Protocolo de lenguaje discriminatorio","Characteristic targeted": "Característica atacada","Race": "Raza","Colour": "Color","Gender": "Género","Sexual orientation": "Orientación sexual","Religion": "Religión","National origin": "Origen nacional","Age": "Edad","Disability": "Discapacidad","Both head coaches informed": "Se informó a ambos entrenadores","Event staff called": "Se llamó al personal del evento","Final warning given to both benches": "Última advertencia a ambas bancas","Stoppage time added": "Se agregó tiempo","Who reported it, if not heard directly": "Quién lo reportó, si no lo oíste tú","Match details": "Datos del partido","Home score": "Goles del local","Away score": "Goles del visitante","Match completed?": "¿Se completó el partido?","Completed normally": "Se completó normalmente","Suspended then resumed": "Suspendido y luego reanudado","Terminated": "Terminado","Submitted by": "Presentado por","Name": "Nombre","USSF ID": "ID de USSF","Phone": "Teléfono","Email": "Correo","Do not stall on the ID number. Filing the report matters more than filling every box.": "No te detengas por el número de ID. Presentar el reporte importa más que llenar cada casilla.","Report filed": "Reporte presentado","The referee department has it.": "El departamento de árbitros lo tiene.","The Command Center has it. A Site Coordinator or the Director of Referee Operations follows up.": "El Centro de Mando lo tiene. Un Coordinador de Sede o la Dirección de Operaciones de Árbitros le da seguimiento.","Back to the Hub": "Volver al Hub","Short report": "Reporte corto","Full USSF report": "Reporte USSF completo","Goes to the referee department": "Va al departamento de árbitros","File report": "Presentar reporte","Last, First": "Apellido, Nombre","Optional": "Opcional","Pick a code above and a template lands here.": "Elige un código arriba y aquí aparece una plantilla.","Centre circle, 30 yards from the goal line": "Círculo central, a 30 yardas de la línea de meta","Names, or 'none'": "Nombres, o 'ninguno'","Name and role of the person targeted": "Nombre y función de la persona atacada","Name and role": "Nombre y función","Optional, we can look it up": "Opcional, lo podemos buscar","Where we reply if there are questions": "A donde respondemos si hay preguntas","Home": "Local","Away": "Visitante","home": "local","away": "visitante","Neither / spectator": "Ninguno / espectador","No crew on file for this game.": "No hay equipo arbitral registrado para este partido.","No crew on file.": "No hay equipo arbitral registrado.","No game attached": "Sin partido asociado","This report is not tied to a game. You can still file it.": "Este reporte no está ligado a un partido. Puedes presentarlo de todos modos.","Reference": "Referencia","The Command Center has it.": "El Centro de Mando lo tiene.","A one game sit out is attached to the next game of": "Se asignó una suspensión de un partido al siguiente partido de","The Director of Referee Operations decides if it should be longer.": "La Dirección de Operaciones de Árbitros decide si debe ser más larga.","Add": "Agregar","Type it": "Escríbelo","Nothing left to fill. Read the narrative below, then file.": "No queda nada por llenar. Lee la narración abajo y presenta el reporte.","Sending…": "Enviando…","Could not send the report.": "No se pudo enviar el reporte.","No signal. Stay on this page and try again in a moment.": "Sin señal. Quédate en esta página e inténtalo de nuevo en un momento.","You are viewing as someone else. Nothing is filed.": "Estás viendo como otra persona. No se presenta nada.","Sign in to the Hub first, then file.": "Primero inicia sesión en el Hub y luego presenta el reporte.","requires the full report.": "requiere el reporte completo.","Contact with a person, or language of this kind, goes to a disciplinary committee. The short form does not carry enough detail for them to act on.": "El contacto con una persona, o un lenguaje de este tipo, va a un comité disciplinario. El reporte corto no lleva suficiente detalle para que actúen.","all blanks filled": "todos los espacios llenos","blank left": "espacio por llenar","blanks left": "espacios por llenar","Who is this report about?": "¿Sobre quién es este reporte?","The narrative is required.": "La narración es obligatoria.","Blanks still to fill in the narrative:": "Espacios por llenar en la narración:","Unsporting behaviour": "Conducta antideportiva","Dissent, word or action": "Desaprobar con palabras o acciones","Persistent infringement": "Infracciones persistentes","Delaying restart or distance": "Retrasar la reanudación o no respetar la distancia","Entering or leaving, no permission": "Entrar o salir sin permiso","Serious foul play": "Juego brusco grave","Violent conduct": "Conducta violenta","Spitting at a person": "Escupir a una persona","Denied goal, handling": "Evitar gol con la mano","Denied goal, foul": "Evitar gol con falta","Abusive language or gestures": "Lenguaje o gestos ofensivos","Second caution": "Segunda amonestación"};
+function TR(x){ return LANG_ES&&Object.prototype.hasOwnProperty.call(ES_WORDS,x)?ES_WORDS[x]:x; }
+function applySpanish(){
+  if(!LANG_ES) return;
+  try{ document.documentElement.lang='es'; }catch(e){}
+  document.querySelectorAll('option').forEach(function(o){ if(!o.hasAttribute('value')) o.setAttribute('value',o.textContent); });
+  var w=document.createTreeWalker(document.querySelector('.app')||document.body,NodeFilter.SHOW_TEXT,null), n, list=[];
+  while((n=w.nextNode())) list.push(n);
+  list.forEach(function(t){
+    if(t.parentNode&&/^(SCRIPT|STYLE|TEXTAREA)$/.test(t.parentNode.nodeName)) return;
+    var raw=t.nodeValue, key=raw.replace(/\s+/g,' ').trim();
+    if(key&&Object.prototype.hasOwnProperty.call(ES_WORDS,key)) t.nodeValue=raw.replace(raw.trim(),ES_WORDS[key]);
+  });
+  document.querySelectorAll('[placeholder]').forEach(function(el){ var k=el.getAttribute('placeholder'); if(Object.prototype.hasOwnProperty.call(ES_WORDS,k)) el.setAttribute('placeholder',ES_WORDS[k]); });
+}
+var SB=null, SESSION=false;
+try{ if(window.supabase&&window.HUB&&HUB.supabaseUrl) SB=window.supabase.createClient(HUB.supabaseUrl,HUB.publishableKey); }catch(e){ SB=null; }
+function clockOf(iso){ var d=new Date(iso); if(isNaN(d)) return ''; var h=d.getHours(), m=d.getMinutes(); return ((h%12)||12)+':'+(m<10?'0':'')+m+' '+(h<12?'AM':'PM'); }
+function showGame(g, src){
+  S.game=g; S.gameSrc=src||'old';
+  document.getElementById('cNum').textContent=(g.gameNumber?'#'+g.gameNumber:'')+(g.division?(g.gameNumber?' \u00b7 ':'')+g.division:'')||TR('Incident report');
+  document.getElementById('cTeams').textContent=(g.home||'?')+' vs '+(g.away||'?');
+  document.getElementById('cWhere').textContent=[g.venue,g.field,g.time].filter(Boolean).join(' \u00b7 ');
+  var sel=document.getElementById('pTeam');
+  sel.innerHTML='<option value="'+esc((g.home||'Home')+' (home)')+'">'+esc(g.home||TR('Home'))+' ('+TR('home')+')</option>'+
+                '<option value="'+esc((g.away||'Away')+' (away)')+'">'+esc(g.away||TR('Away'))+' ('+TR('away')+')</option>'+
+                '<option value="Neither / spectator">'+TR('Neither / spectator')+'</option>';
+  var w=document.getElementById('witnessList');
+  w.innerHTML=(g.crew&&g.crew.length)
+    ? g.crew.map(function(c){
+        var mine=S.by&&c.name.toLowerCase()===S.by.toLowerCase();
+        return '<label class="chk"><input type="checkbox" class="wit" value="'+
+          esc(c.name+' ('+c.pos+')')+'"'+(mine?' checked':'')+'> '+esc(c.name)+' ('+esc(c.pos)+')</label>';
+      }).join('')
+    : '<span style="color:var(--steel);font-size:13px">'+TR('No crew on file for this game.')+'</span>';
+  rebuildNarr();
+  if(g.homeScore!=null) document.getElementById('fHomeScore').value=g.homeScore;
+  if(g.awayScore!=null) document.getElementById('fAwayScore').value=g.awayScore;
+}
 function loadGame(){
-  if(!S.gameId){ noGame(); return; }
+  if(!SB){ loadGameOld(); return; }
+  SB.auth.getSession().then(function(s){
+    SESSION=!!(s&&s.data&&s.data.session);
+    if(!SESSION){ loadGameOld(); return; }
+    if(!S.by){ SB.rpc('whoami').then(function(w){ var d=w&&w.data; if(d&&!S.by){ S.by=((d.first_name||'')+' '+(d.last_name||'')).trim(); var fb=document.getElementById('fBy'); if(fb&&!fb.value) fb.value=S.by; } },function(){}); }
+    if(!S.gameId){ noGame(); return; }
+    SB.from('games').select('game_id,date,game_num,kickoff,field,age_group,competition,home,away,cr,ar1,ar2,fourth,venue').eq('game_id',S.gameId).limit(1).then(function(r){
+      var x=r&&r.data&&r.data[0];
+      if(!x){ loadGameOld(); return; }
+      var crew=[]; [['cr','CR'],['ar1','AR1'],['ar2','AR2'],['fourth','4th']].forEach(function(k){ if(x[k[0]]) crew.push({name:String(x[k[0]]),pos:k[1]}); });
+      if(!S.date) S.date=x.date||'';
+      showGame({gameId:x.game_id,gameNumber:x.game_num||'',division:[x.age_group,x.competition].filter(Boolean).join(', '),home:x.home,away:x.away,venue:x.venue,field:x.field,time:x.kickoff?clockOf(x.kickoff):'',crew:crew},'db');
+    },function(){ loadGameOld(); });
+  },function(){ loadGameOld(); });
+}
+function loadGameOld(){
+  if(!S.gameId||!BACKEND){ noGame(); return; }
   fetch(BACKEND+'?action=eventBoard&date='+encodeURIComponent(S.date)+evParam())
     .then(function(r){return r.json();})
     .then(function(res){
@@ -579,35 +649,28 @@ function loadGame(){
       var g=null;
       res.data.forEach(function(x){ if(String(x.gameId)===String(S.gameId)) g=x; });
       if(!g){ noGame(); return; }
-      S.game=g;
-      document.getElementById('cNum').textContent='#'+(g.gameNumber||'')+' · '+(g.division||'');
-      document.getElementById('cTeams').textContent=(g.home||'?')+' vs '+(g.away||'?');
-      document.getElementById('cWhere').textContent=
-        [g.venue,g.field,g.time].filter(Boolean).join(' · ');
-      var sel=document.getElementById('pTeam');
-      sel.innerHTML='<option>'+esc(g.home||'Home')+' (home)</option>'+
-                    '<option>'+esc(g.away||'Away')+' (away)</option>'+
-                    '<option>Neither / spectator</option>';
-      var w=document.getElementById('witnessList');
-      w.innerHTML=(g.crew&&g.crew.length)
-        ? g.crew.map(function(c,i){
-            var mine=S.by&&c.name.toLowerCase()===S.by.toLowerCase();
-            return '<label class="chk"><input type="checkbox" class="wit" value="'+
-              esc(c.name+' ('+c.pos+')')+'"'+(mine?' checked':'')+'> '+esc(c.name)+' ('+esc(c.pos)+')</label>';
-          }).join('')
-        : '<span style="color:var(--steel);font-size:13px">No crew on file for this game.</span>';
-      rebuildNarr();
-      if(g.homeScore!=null) document.getElementById('fHomeScore').value=g.homeScore;
-      if(g.awayScore!=null) document.getElementById('fAwayScore').value=g.awayScore;
+      showGame(g);
     })
     .catch(noGame);
 }
 function noGame(){
-  document.getElementById('cTeams').textContent='No game attached';
-  document.getElementById('cWhere').textContent='Filing a standalone report';
-  document.getElementById('pTeam').innerHTML='<option>Home</option><option>Away</option><option>Neither / spectator</option>';
+  document.getElementById('cTeams').textContent=TR('No game attached');
+  document.getElementById('cWhere').textContent=TR('This report is not tied to a game. You can still file it.');
+  document.getElementById('pTeam').innerHTML='<option value="Home">'+TR('Home')+'</option><option value="Away">'+TR('Away')+'</option><option value="Neither / spectator">'+TR('Neither / spectator')+'</option>';
   document.getElementById('witnessList').innerHTML=
-    '<span style="color:var(--steel);font-size:13px">No crew on file.</span>';
+    '<span style="color:var(--steel);font-size:13px">'+TR('No crew on file.')+'</span>';
+}
+function showDone(ref, sitOut, team, viaHub){
+  document.getElementById('form').style.display='none';
+  document.getElementById('bar').style.display='none';
+  document.getElementById('done').classList.add('on');
+  document.getElementById('doneId').textContent=ref?TR('Reference')+' '+ref:'';
+  var msg=document.getElementById('doneMsg');
+  if(viaHub){
+    msg.textContent=TR('The Command Center has it. A Site Coordinator or the Director of Referee Operations follows up.');
+    if(sitOut&&team) msg.textContent=TR('The Command Center has it.')+' '+TR('A one game sit out is attached to the next game of')+' '+team+'. '+TR('The Director of Referee Operations decides if it should be longer.');
+  } else msg.textContent=TR('The referee department has it.');
+  window.scrollTo(0,0);
 }
 
 function submitIncident(){
@@ -615,10 +678,10 @@ function submitIncident(){
   var narr=document.getElementById('narr').value.trim();
   var name=document.getElementById('pName').value.trim();
 
-  if(!name){ err.textContent='Who is this report about?'; return; }
-  if(!narr){ err.textContent='The narrative is required.'; return; }
+  if(!name){ err.textContent=TR('Who is this report about?'); return; }
+  if(!narr){ err.textContent=TR('The narrative is required.'); return; }
   var left=(narr.match(/\[[^\]]+\]/g)||[]).length;
-  if(left){ err.textContent='Still '+left+' blank'+(left===1?'':'s')+' to fill in the narrative.'; return; }
+  if(left){ err.textContent=TR('Blanks still to fill in the narrative:')+' '+left; return; }
 
   var wit=[].slice.call(document.querySelectorAll('.wit:checked')).map(function(c){return c.value;});
 
@@ -667,33 +730,50 @@ function submitIncident(){
   }
 
   var btn=document.getElementById('fileBtn');
-  btn.disabled=true; btn.textContent='Sending…';
-
-  fetch(BACKEND,{method:'POST',body:JSON.stringify(body)})
-    .then(function(r){return r.json();})
-    .then(function(res){
-      if(res&&res.status==='ok'){
-        document.getElementById('form').style.display='none';
-        document.getElementById('bar').style.display='none';
-        document.getElementById('done').classList.add('on');
-        document.getElementById('doneId').textContent='Reference '+(res.incidentId||'');
-        if(res.sitOut){
-          document.getElementById('doneMsg').textContent=
-            'The tournament administrators have it, and this person is on the sit out list.';
-          document.getElementById('rapHand').classList.add('on');
-        }
-        window.scrollTo(0,0);
-      } else {
-        btn.disabled=false; btn.textContent='File report';
-        err.textContent=(res&&res.message)||'Could not send the report.';
-      }
-    })
-    .catch(function(){
-      btn.disabled=false; btn.textContent='File report';
-      err.textContent='No signal. Stay on this page and try again in a moment.';
-    });
+  btn.disabled=true; btn.textContent=TR('Sending…');
+  var back=function(msg){ btn.disabled=false; btn.textContent=TR('File report'); err.textContent=msg; };
+  var old=function(){
+    if(!BACKEND){ back(TR('Could not send the report.')); return; }
+    fetch(BACKEND,{method:'POST',body:JSON.stringify(body)})
+      .then(function(r){return r.json();})
+      .then(function(res){
+        if(res&&res.status==='ok') showDone(res.incidentId||'', false, '', false);
+        else back((res&&res.message)||TR('Could not send the report.'));
+      })
+      .catch(function(){ back(TR('No signal. Stay on this page and try again in a moment.')); });
+  };
+  if(!SB||!SESSION||(S.game&&S.gameSrc!=='db')){ old(); return; }
+  var ti=document.getElementById('pTeam').selectedIndex;
+  var extra={};
+  if(S.mode==='full'){
+    extra.discriminatory=!!body.discriminatory; extra.characteristic=body.characteristic||'';
+    extra.exact_words=body.exactWords||''; extra.directed_at=body.target||'';
+    if(body.homeScore!=null) extra.home_score=body.homeScore;
+    if(body.awayScore!=null) extra.away_score=body.awayScore;
+    var c=body.circumstances||{};
+    extra.challenge=c.challenge||''; extra.ball=c.ball||''; extra.location=c.location||''; extra.injury=c.injury||'';
+    extra.prior_incident=c.prior||''; extra.demeanour=c.demeanour||''; extra.others_entered=c.others||'';
+    extra.match_completed=c.completed||''; extra.reported_by=c.reporter||'';
+    extra.coaches_informed=!!c.coachesInformed; extra.event_staff_called=!!c.eventStaffCalled;
+    extra.final_warning=!!c.finalWarning; extra.stoppage_added=!!c.stoppageAdded;
+  }
+  var p={ game_id:S.game?String(S.gameId||''):'', type:S.type==='abandon'?'abandoned':S.type, code:body.code, mode:S.mode,
+          person_name:body.personName, person_num:body.personNum, person_pass:body.personId,
+          team_side:S.game?(ti===0?'home':ti===1?'away':''):'', person_team:body.personTeam,
+          minute:body.minute, half:body.half, narrative:body.narrative, witnesses:body.witnesses, extra:extra };
+  SB.rpc('incident_file',{p:p}).then(function(r){
+    if(r&&r.error){
+      // The database does not have incident reports yet: the old way.
+      if(String(r.error.code||'')==='PGRST202'||/incident_file/.test(String(r.error.message||''))){ old(); return; }
+      back(TR('Could not send the report.')+' ('+String(r.error.message||'').slice(0,120)+')'); return;
+    }
+    var d=(r&&r.data)||{};
+    if(d.ok) showDone('#'+d.id, d.sitout>0, d.team||'', true);
+    else back(d.err==='preview'?TR('You are viewing as someone else. Nothing is filed.'):d.err==='signin'?TR('Sign in to the Hub first, then file.'):TR('Could not send the report.')+' ('+(d.err||'')+')');
+  },function(){ back(TR('No signal. Stay on this page and try again in a moment.')); });
 }
 
+applySpanish();
 if(document.getElementById('fBy')) document.getElementById('fBy').value=S.by;
 renderCodes(); countBlanks(); loadGame();
 
@@ -711,7 +791,7 @@ try{ jarBrand('Incident report');
    cached one from three deploys ago. Printed in the console and shown in
    the footer. If this does not match what was last shipped, the page is
    stale -- hard refresh before reporting a bug. */
-var PAGE_VERSION='2026.08.25-a';
+var PAGE_VERSION='2026.12.18-a';
 try{
   console.log('page '+PAGE_VERSION);
   var _v=document.createElement('div');
@@ -722,7 +802,7 @@ try{
   document.body.appendChild(_v);
 }catch(e){}
 </script>
-<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.10.30-c</span></div>
+<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.18-a</span></div>
 </div>
 </body>
 </html>
