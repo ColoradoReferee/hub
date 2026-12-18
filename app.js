@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec c: when a draft cannot be written, the reason the draft
+// (18 Dec d: a referee coach publishes their own saved notes from the
+// game screen (262, the coach_release unlock) and the AI draft is for
+// that unlock too; mentors keep the Review path.
+// 18 Dec c: when a draft cannot be written, the reason the draft
 // writer gave is shown under the message.
 // 18 Dec b: game notes. A coach jots moments during a game (minute,
 // official, a line) in a private notebook, kept on the phone and in the
@@ -157,7 +160,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-c';
+  var VERSION = '2026.12.18-d';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4039,7 +4042,7 @@
       '<div class="disp h2">' + esc(t('boxTitle')) + '</div><div class="pad hint" style="padding-bottom:6px">' + esc(t('boxLead')) + '</div>' +
       '<div class="pad" style="padding-top:6px"><button class="btn outline" type="button" id="photoBtn" style="width:100%">' + esc(t('photoBtn')) + '</button><input type="file" id="photoFile" accept="image/*" hidden><div class="hint" style="margin-top:6px">' + esc(t('photoHint')) + '</div><div class="msg" id="photoMsg" hidden></div></div>' +
       (crew.length > 1 ? box('crew') : '') + crew.map(box).join('') +
-      '<div class="pad" id="saveAllWrap" style="padding-top:16px"><button class="btn primary" type="button" id="saveAll" style="width:100%"></button><div class="hint" id="saveAllHint" style="margin-top:8px"></div><div class="msg" id="saveAllMsg" hidden></div>' +
+      '<div id="pubBar"></div><div class="pad" id="saveAllWrap" style="padding-top:16px"><button class="btn primary" type="button" id="saveAll" style="width:100%"></button><div class="hint" id="saveAllHint" style="margin-top:8px"></div><div class="msg" id="saveAllMsg" hidden></div>' +
       '<div class="hint" style="margin-top:8px">' + esc(t('signedAs')) + ' ' + esc(S.me.first_name + ' ' + S.me.last_name) + ', ' + esc(signed) + '</div></div>';
   }
   function wireOneScreen(g, crew, signed, id, focusKey) {
@@ -4089,6 +4092,42 @@
     body.querySelectorAll('[data-box] textarea, [data-box] input').forEach(function (el) { el.oninput = keep; el.onblur = keep; });
     // ── Game notes: add, list, delete; each official's box lists its own. ──
     var gid = g.game_id, momWho = keys.indexOf(lsGet('hub-mom-who')) >= 0 ? lsGet('hub-mom-who') : crew[0];
+    // ── Publish (262): a referee coach drafts with the AI and releases
+    // their own saved notes on this game. Mentors do neither; their notes
+    // wait in Review. Nothing shows until the unlock exists.
+    var canRel = iCan('coach_release') && !viewing, pubDone = 0, publishing = false;
+    var nameKey = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+    var mineNote = function (n) { var o = nameKey(n.observer); return !!o && ((S.me.nameKeys || []).indexOf(o) >= 0 || o === nameKey(S.me.first_name + ' ' + S.me.last_name)); };
+    // A note still waiting on the phone for a signal is not in the database yet, so it is not counted.
+    var pubWaiting = function () { var q = {}; outboxRows().forEach(function (x) { q[x.src_key] = 1; }); return (S.coach.notes || []).filter(function (n) { return String(n.game_id) === String(g.game_id) && (n.cleanup_status || 'pending') === 'pending' && String(n.public_notes || '').trim() && mineNote(n) && !(n.src_key && q[n.src_key]); }); };
+    var pubPaint = function (msg, kind) {
+      var el = $('pubBar'); if (!el || !body.contains(el)) return;
+      if (!canRel) { el.innerHTML = ''; return; }
+      var n = pubWaiting().length, q = outboxRows().filter(function (x) { return String(x.game_id) === String(g.game_id); }).length;
+      if (!n && !pubDone && !msg) { el.innerHTML = ''; return; }
+      el.innerHTML = '<div class="pad" style="padding-top:16px"><div class="card" style="gap:8px;border-color:var(--gold)">' +
+        (n ? '<b>' + esc(t(n === 1 ? 'pubWaitOne' : 'pubWaitN').replace('{n}', n)) + '</b><div class="hint">' + esc(t('pubHint')) + '</div>' +
+          (q ? '<div class="hint">' + esc(t('pubQueued').replace('{n}', q)) + '</div>' : '') +
+          '<button class="btn primary" type="button" id="pubBtn" style="width:100%">' + esc(t('pubBtn')) + '</button>' : '') +
+        (!n && pubDone ? '<b>' + esc(t(pubDone === 1 ? 'pubDoneOne' : 'pubDoneN').replace('{n}', pubDone)) + '</b><div class="hint">' + esc(t('pubDoneHint')) + '</div>' : '') +
+        (msg ? '<div class="msg ' + (kind || 'bad') + '">' + esc(msg) + '</div>' : '') + '</div></div>';
+      var pb = $('pubBtn'); if (!pb) return;
+      // Publishing cannot be taken back, so it takes two presses.
+      pb.onclick = async function () {
+        if (saving || publishing) return;
+        if (pb.getAttribute('data-sure') !== '1') { pb.setAttribute('data-sure', '1'); pb.textContent = t(n === 1 ? 'pubSureOne' : 'pubSureN').replace('{n}', n); return; }
+        pb.disabled = true; pb.textContent = t('pubBusy');
+        // What is published is what was waiting when the button was pressed: a save cannot start meanwhile.
+        publishing = true; var mine0 = pubWaiting();
+        var r = null; try { r = await sb.rpc('coach_publish_game', { p_game_id: g.game_id }); } catch (e) { r = { error: e }; }
+        publishing = false;
+        if (!alive()) return;
+        if (r.error) return pubPaint(String(r.error.code || '') === 'PGRST202' ? t('pubOff') : (netFail(r.error) ? t('pubOffline') : t('pubFail') + ' (' + String(r.error.message || '').slice(0, 160) + ')'), 'bad');
+        var k = Number(r.data && r.data.released) || 0;
+        if (k) mine0.forEach(function (x) { x.cleanup_status = 'approved'; x.final_note = x.public_notes; });
+        pubDone += k; pubPaint(k ? '' : t('pubNone'), 'nudge');
+      };
+    };
     var momLine = function (x, withWho) { return (x.min ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.min)) + '</span> ' : '') + (withWho ? '<b>' + esc(t('momWho.' + x.who)) + '</b> ' : '') + esc(x.text); };
     var boxSay = function (k, text, kind) { var m = boxEl(k) && boxEl(k).querySelector('[data-boxmsg]'); if (m) { m.hidden = false; m.className = 'msg ' + kind; m.textContent = text; } };
     var momPaint = function () {
@@ -4104,7 +4143,7 @@
         host.innerHTML = !mine.length ? '' : '<div class="moms"><b>' + esc(t('momYours')) + '</b>' + mine.map(function (x) {
           return '<label class="mom-row">' + (OBS_MOM ? '<input type="checkbox" data-att="' + esc(x.k) + '"' + (att.indexOf(x.k) >= 0 ? ' checked' : '') + (dead ? ' disabled' : '') + '>' : '') + '<span class="mom-t">' + momLine(x, false) + '</span></label>';
         }).join('') + (OBS_MOM ? '<div class="hint">' + esc(t('momAttachHint')) + '</div>' : '') +
-          '<button type="button" class="btn outline small" data-draft="' + k + '"' + (dead ? ' disabled' : '') + '>' + esc(t('momDraft')) + '</button></div>';
+          (canRel ? '<button type="button" class="btn outline small" data-draft="' + k + '"' + (dead ? ' disabled' : '') + '>' + esc(t('momDraft')) + '</button>' : '') + '</div>';
       });
       body.querySelectorAll('[data-att]').forEach(function (c) { c.onchange = keep; });
       // Deleting a moment takes two presses.
@@ -4160,6 +4199,7 @@
       momPaint();
       momSync(g).then(function () { if (alive()) momPaint(); });
     }
+    pubPaint();
     body.querySelectorAll('[data-topic]').forEach(function (b) { b.onclick = function () { var was = b.classList.contains('on'); b.parentNode.querySelectorAll('[data-topic]').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); if (!was) { b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); } keep(); }; });
     body.querySelectorAll('[data-mic]').forEach(function (b) { b.onclick = function () {
       var bx = b.closest('[data-box]'), h = bx.querySelector('[data-michint]'), go = function () { if (!alive()) return; h.hidden = false; Mic.toggle(bx.querySelector('[data-f="text"]'), b, h); };
@@ -4203,7 +4243,7 @@
     };
 
     $('saveAll').onclick = async function () {
-      if (saving || finished || viewing || ONE_SAVING[dkey]) return;
+      if (saving || finished || viewing || publishing || ONE_SAVING[dkey]) return;
       // The same game open twice (left and reopened mid-save): go by what the phone holds now.
       meta = metaRead();
       var sv = $('saveAll'), D = read();
@@ -4257,7 +4297,7 @@
           if (!state) { ok = false; break; }
           if (state === 'sent') sentN++; else queuedN++;
           meta.sent[row.src_key] = state; store(D);   // remembered at once, so a closed app cannot send it again
-          S.coach.notes.unshift({ date: g.date, ref_name: row.ref_name, observer: who, rater_role: signed, public_notes: row.public_notes, cleanup_status: 'pending', area: null, field: g.field, match_minute: row.match_minute || null, topic: row.topic || null, moments: row.moments || null, created_at: row.created_at });
+          S.coach.notes.unshift({ date: g.date, ref_name: row.ref_name, observer: who, rater_role: signed, public_notes: row.public_notes, cleanup_status: 'pending', area: null, field: g.field, game_id: g.game_id, src_key: row.src_key, match_minute: row.match_minute || null, topic: row.topic || null, moments: row.moments || null, created_at: row.created_at });
         }
         // A finished box moves on to its next key and forgets the keys it used.
         if (ok) { meta.seq[j.box] = (Number(meta.seq[j.box]) || 0) + 1; j.rows.forEach(function (row) { delete meta.sent[row.src_key]; }); delete D[j.box]; store(D); } else failed.push(j.box);
@@ -4269,13 +4309,13 @@
         // What went through is cleared; what failed stays in its box with its words.
         keys.forEach(function (k) { if (failed.indexOf(k) >= 0 || D[k]) return; var b = boxEl(k); if (!b) return; var ta = b.querySelector('[data-f="text"]'); if (ta) ta.value = ''; b.querySelectorAll('[data-topic]').forEach(function (x) { x.classList.remove('on'); x.setAttribute('aria-pressed', 'false'); }); });
         failed.forEach(function (k) { boxMsg(k, t('noteFailed'), 'bad'); });
-        momPaint(); nudged = true; label(read());
+        momPaint(); pubPaint(); nudged = true; label(read());
         say('saveAllMsg', t('saveSome').replace('{a}', sentN + queuedN).replace('{b}', failed.length), 'bad');
         outboxPaint();
         return;
       }
-      finished = true; store({});
-      $('saveAllWrap').innerHTML = '<div class="btn done"><span class="disp">' + esc(t(queuedN ? (queuedN === 1 ? 'savedQueuedOne' : 'savedQueued') : sentN === 1 ? 'savedOne' : 'savedN').replace('{n}', queuedN || sentN)) + '</span><small>' + esc(clock(new Date().toISOString())) + '</small></div><div class="hint" style="margin-top:8px">' + esc(t(queuedN ? 'savedQueuedHint' : 'noteSavedHint')) + '</div><a class="btn outline" href="#coach" style="margin-top:10px">' + esc(t('backToGames')) + '</a>';
+      finished = true; store({}); pubPaint();
+      $('saveAllWrap').innerHTML = '<div class="btn done"><span class="disp">' + esc(t(queuedN ? (queuedN === 1 ? 'savedQueuedOne' : 'savedQueued') : sentN === 1 ? 'savedOne' : 'savedN').replace('{n}', queuedN || sentN)) + '</span><small>' + esc(clock(new Date().toISOString())) + '</small></div><div class="hint" style="margin-top:8px">' + esc(t(queuedN ? 'savedQueuedHint' : canRel ? 'noteSavedPubHint' : 'noteSavedHint')) + '</div><a class="btn outline" href="#coach" style="margin-top:10px">' + esc(t('backToGames')) + '</a>';
       outboxPaint();
       if (queuedN) flushOutbox();
     };
