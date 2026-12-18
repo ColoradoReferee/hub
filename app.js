@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec i: the coach's notebook (270). My notes becomes My notebook:
+// (18 Dec j: the notebook's search also looks in game notes and personal
+// notes, and a game note keeps the name of the official it was written
+// about (271), so a later crew change does not move it.
+// 18 Dec i: the coach's notebook (270). My notes becomes My notebook:
 // every referee this coach has given feedback to, a search across all of
 // it, one referee's page with the feedback, the game notes kept and a
 // private line of notes; game notes are no longer deleted after 3 days;
@@ -188,7 +191,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-i';
+  var VERSION = '2026.12.18-j';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4158,7 +4161,7 @@
   // home on another device. Nobody else can read it.
   // Game notes are kept in the coach's notebook (270). The phone drops only
   // its own copy of a note the store already holds, after MOM_LOCAL_DAYS.
-  var MOM_LOCAL_DAYS = 30, MOM_DB = null, MOM_BUSY = false;   // MOM_DB: null not asked yet, false the store is not there
+  var MOM_LOCAL_DAYS = 30, MOM_DB = null, MOM_BUSY = false, MOM_REF = null;   // MOM_REF: null not asked yet, false the store has no ref_name column (before 271)   // MOM_DB: null not asked yet, false the store is not there
   function momKey(gid) { return 'hub-moments|' + C.org + '|' + S.me.person_id + '|' + gid; }
   function momRows(gid) { var a = lsGet(momKey(gid)); return Array.isArray(a) ? a : []; }
   function momSave(gid, a) { return lsSet(momKey(gid), a.length ? a : null); }
@@ -4178,6 +4181,16 @@
       });
     } catch (e) {}
   }
+  // The official's name is written with the note when the store can hold it (271).
+  async function momInsert(row, refName) {
+    if (MOM_REF !== false && refName) {
+      var withName = {}; Object.keys(row).forEach(function (k) { withName[k] = row[k]; }); withName.ref_name = refName.slice(0, 200);
+      var r = await sb.from('coach_moments').insert(withName);
+      if (!r.error || !/PGRST204|42703/.test(String(r.error.code || ''))) { if (!r.error) MOM_REF = true; return r; }
+      MOM_REF = false;
+    }
+    return await sb.from('coach_moments').insert(row);
+  }
   // Sends what the phone holds and reads what another device added. The
   // list is read fresh and written whole around every wait, never held
   // across one, so a moment added meanwhile is not overwritten.
@@ -4191,7 +4204,7 @@
         var x = todo[i], r = null;
         try {
           r = x.del ? await sb.from('coach_moments').delete().eq('src_key', x.k)
-            : await sb.from('coach_moments').insert({ org_id: S.me.org_id, person_id: me, game_id: gid, game_date: x.date || g.date, who: x.who, minute: x.min || null, body: x.text, src_key: x.k });
+            : await momInsert({ org_id: S.me.org_id, person_id: me, game_id: gid, game_date: x.date || g.date, who: x.who, minute: x.min || null, body: x.text, src_key: x.k }, x.who !== 'crew' ? String(g[x.who] || '') : '');
         } catch (e) { r = { error: e }; }
         if (!S.me || S.me.person_id !== me) return;
         if (r.error && momMissing(r.error)) { MOM_DB = false; return; }
@@ -4616,7 +4629,9 @@
     NB.who = me;
     if (pv) { NB.moms = []; NB.notes = {}; NB.notesOn = false; return; }      // game notes and private lines are never shown while viewing as someone
     try {
-      var m = await fetchAll(function () { return sb.from('coach_moments').select('game_id,who,minute,body,game_date,src_key').eq('person_id', me).order('game_date', { ascending: false }).order('id'); });
+      var mq = function (cols) { return fetchAll(function () { return sb.from('coach_moments').select(cols).eq('person_id', me).order('game_date', { ascending: false }).order('id'); }); };
+      var m = MOM_REF === false ? { error: { code: '42703' } } : await mq('game_id,who,minute,body,game_date,src_key,ref_name');
+      if (m.error) { var noCol = /42703|PGRST204/.test(String(m.error.code || '')); m = await mq('game_id,who,minute,body,game_date,src_key'); if (!m.error && noCol && MOM_REF == null) MOM_REF = false; } else MOM_REF = true;
       if (!live()) return;
       if (!m.error) {
         var moms = m.data || [], games = {}, need = [];
@@ -4640,6 +4655,7 @@
     var by = {};
     (NB.rows || []).forEach(function (n) { var k = key(n.ref_name); if (!k) return; var g = by[k] || (by[k] = { k: k, name: n.ref_name, n: 0, last: '', first: '' }); g.n++; if (!g.last || String(n.date || '') > g.last) g.last = String(n.date || ''); if (!g.first || String(n.date || '') < g.first) g.first = String(n.date || ''); });
     Object.keys(NB.notes || {}).forEach(function (k) { if (!by[k] && NB.notes[k].body) by[k] = { k: k, name: NB.notes[k].ref_name || k, n: 0, last: '', first: '' }; });
+    (NB.moms || []).forEach(function (x) { if (x.who === 'crew') return; var nm = x.ref_name || (NB.games[String(x.game_id)] || {})[x.who]; var k = key(nm); if (k && !by[k]) by[k] = { k: k, name: nm, n: 0, last: '', first: '' }; });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.last.localeCompare(a.last) || a.name.localeCompare(b.name); });
   }
   function nbGot(n) { var st = n.cleanup_status || 'pending'; return st === 'approved' || st === 'edited' ? (n.final_note || n.cleaned_note || n.public_notes || '') : ''; }
@@ -4655,9 +4671,10 @@
   function nbMomsFor(k) {
     var out = {};
     (NB.moms || []).forEach(function (x) {
-      var g = NB.games[String(x.game_id)]; if (!g) return;
+      var g = NB.games[String(x.game_id)] || (x.ref_name ? {} : null); if (!g) return;      // a note that carries its name shows even when the game can no longer be read
       var on = ['cr', 'ar1', 'ar2', 'fourth'].some(function (p) { return key(g[p]) === k; });
-      if (!(x.who === 'crew' ? on : key(g[x.who]) === k)) return;
+      // The name written with the note decides; a note from before that (or for the whole crew) goes by the game as it stands.
+      if (!(x.who === 'crew' ? on : (x.ref_name ? key(x.ref_name) === k : key(g[x.who]) === k))) return;
       var d = out[String(x.game_id)] || (out[String(x.game_id)] = { g: g, date: String(x.game_date || g.date || ''), rows: [] });
       d.rows.push(x);
     });
@@ -4669,7 +4686,15 @@
     if (q) {
       var hit = (NB.rows || []).filter(function (n) { return [n.ref_name, n.public_notes, n.cleaned_note, n.final_note].some(function (v) { return plain(v).indexOf(q) >= 0; }) || (Array.isArray(n.moments) && n.moments.some(function (m) { return plain(m && m.t).indexOf(q) >= 0; })); });
       var shown = hit.slice(0, 60);
-      return '<div class="pad hint" style="padding-top:10px">' + esc(t(hit.length === 1 ? 'nbFoundOne' : 'nbFound').replace('{n}', hit.length)) + (hit.length > shown.length ? ' ' + esc(t('nbFoundMore').replace('{n}', shown.length)) : '') + '</div>' + shown.map(function (n) { return nbCard(n, true); }).join('');
+      var pnHit = Object.keys(NB.notes || {}).filter(function (k) { var x = NB.notes[k] || {}; return plain(x.body).indexOf(q) >= 0 || plain(x.ref_name || k).indexOf(q) >= 0; });
+      var momHit = (NB.moms || []).filter(function (x) { var g0 = NB.games[String(x.game_id)] || {}; return plain(x.body).indexOf(q) >= 0 || (x.who !== 'crew' && plain(x.ref_name || g0[x.who]).indexOf(q) >= 0); }).slice(0, 40);
+      var refA = function (k, name) { return '<a href="#" class="refname" data-nb-ref="' + esc(k) + '"><b>' + esc(name) + '</b></a>'; };
+      return (pnHit.length ? '<div class="disp h2">' + esc(t('nbNoteTitle')) + '</div>' + pnHit.map(function (k) { var x = NB.notes[k]; return '<div class="card" style="gap:4px">' + refA(k, x.ref_name || k) + '<div style="white-space:pre-wrap">' + esc(x.body || '') + '</div></div>'; }).join('') : '') +
+        (momHit.length ? '<div class="disp h2">' + esc(t('nbMoms')) + '</div>' + momHit.map(function (x) {
+          var g = NB.games[String(x.game_id)] || {}, nm = x.who === 'crew' ? '' : (x.ref_name || g[x.who] || '');
+          return '<div class="card" style="gap:4px"><div>' + (nm ? refA(key(nm), nm) + ' ' : '<b>' + esc(t('momWho.' + x.who)) + '</b> ') + '<span class="hint">' + esc(x.game_date ? dayYear(String(x.game_date)) : '') + (g.home ? ', ' + esc(g.home + ' v ' + (g.away || '')) : '') + '</span></div><div class="mom-line">' + (x.minute > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.minute)) + '</span> ' : '') + esc(x.body || '') + '</div></div>'; }).join('') : '') +
+        (pnHit.length || momHit.length ? '<div class="disp h2">' + esc(t('nbGiven')) + '</div>' : '') +
+        '<div class="pad hint" style="padding-top:10px">' + esc(t(hit.length === 1 ? 'nbFoundOne' : 'nbFound').replace('{n}', hit.length)) + (hit.length > shown.length ? ' ' + esc(t('nbFoundMore').replace('{n}', shown.length)) : '') + '</div>' + shown.map(function (n) { return nbCard(n, true); }).join('');
     }
     var refs = nbRefs();
     if (!refs.length) return '<div class="card"><div class="hint">' + esc(t('noMyNotes')) + '</div></div>';
@@ -4694,7 +4719,7 @@
         (NB.notesOn && !S.me.previewing ? '<div class="card" style="gap:6px;border-color:var(--gold)"><label for="nbNote"><b>' + esc(t('nbNoteTitle')) + '</b></label><div class="hint">' + esc(t('nbNoteHint')) + '</div><textarea id="nbNote" maxlength="4000" style="min-height:80px">' + esc(pn.body || '') + '</textarea><div class="actions" style="padding:0"><button class="btn outline small" id="nbNoteSave">' + esc(t('save')) + '</button></div><div class="msg" id="nbNoteMsg" hidden></div></div>' : '') +
         (mine.length ? '<div class="disp h2">' + esc(t('nbGiven')) + '</div>' + mine.map(function (n) { return nbCard(n, false); }).join('') : '') +
         (moms.length ? '<div class="disp h2">' + esc(t('nbMoms')) + '</div><div class="pad hint" style="padding-top:4px">' + esc(t('nbMomsHint')) + '</div>' + moms.map(function (d) {
-          return '<div class="card" style="gap:4px"><b>' + esc(d.date ? dayYear(d.date) : '') + '</b><span class="hint">' + esc((d.g.home || '') + ' v ' + (d.g.away || '')) + '</span>' + momSort(d.rows.map(function (x) { return { min: x.minute, at: x.src_key, text: x.body, who: x.who }; })).map(function (x) {
+          return '<div class="card" style="gap:4px"><b>' + esc(d.date ? dayYear(d.date) : '') + '</b>' + (d.g.home ? '<span class="hint">' + esc(d.g.home + ' v ' + (d.g.away || '')) + '</span>' : '') + momSort(d.rows.map(function (x) { return { min: x.minute, at: x.src_key, text: x.body, who: x.who }; })).map(function (x) {
             return '<div class="mom-line">' + (x.min > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.min)) + '</span> ' : '') + (x.who === 'crew' ? '<span class="pill">' + esc(t('momWho.crew')) + '</span> ' : '') + esc(x.text || '') + '</div>'; }).join('') + '</div>';
         }).join('') : '');
       NB.shown = k;
