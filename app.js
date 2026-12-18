@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec h: incident reports in the Hub's own database (269). The
+// (18 Dec i: the coach's notebook (270). My notes becomes My notebook:
+// every referee this coach has given feedback to, a search across all of
+// it, one referee's page with the feedback, the game notes kept and a
+// private line of notes; game notes are no longer deleted after 3 days;
+// the coach's game screen links each official to their notebook page.
+// 18 Dec h: incident reports in the Hub's own database (269). The
 // incident page finds the game in the database and files there; the
 // Command Center has an Incidents tab for follow up; a send-off puts
 // the person on a sit out that shows, in red, on the referee's screen
@@ -183,7 +188,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-h';
+  var VERSION = '2026.12.18-i';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4102,6 +4107,7 @@
       oneScreenHtml(g, crew, signed);
     wireOneScreen(g, crew, signed, id, crewKey && g[crewKey] ? crewKey : null);
     priorRefresh(g);
+    nbGameLines(g);
   }
   // What other coaches have released about this crew, read again when the
   // game is opened and after a publish, so nobody needs to reload to see it.
@@ -4149,9 +4155,10 @@
   // ── Game notes (261): the coach's own notebook for a game. A moment is
   // a minute, an official and a line. It is kept on the phone the instant
   // it is added, then in the coach's private store, so it can be read at
-  // home on another device. Nobody else can read it. Moments older than
-  // MOM_DAYS are dropped from the phone here and from the store by 261.
-  var MOM_DAYS = 3, MOM_DB = null, MOM_BUSY = false;   // MOM_DB: null not asked yet, false the store is not there
+  // home on another device. Nobody else can read it.
+  // Game notes are kept in the coach's notebook (270). The phone drops only
+  // its own copy of a note the store already holds, after MOM_LOCAL_DAYS.
+  var MOM_LOCAL_DAYS = 30, MOM_DB = null, MOM_BUSY = false;   // MOM_DB: null not asked yet, false the store is not there
   function momKey(gid) { return 'hub-moments|' + C.org + '|' + S.me.person_id + '|' + gid; }
   function momRows(gid) { var a = lsGet(momKey(gid)); return Array.isArray(a) ? a : []; }
   function momSave(gid, a) { return lsSet(momKey(gid), a.length ? a : null); }
@@ -4159,11 +4166,14 @@
   function momMissing(err) { return /42P01|PGRST205/.test(String((err && err.code) || '')) || /coach_moments/.test(String((err && err.message) || '')) && /schema cache|does not exist|not find/i.test(String(err.message)); }
   function momPurge() {
     try {
-      var cut = shiftDate(todayStr(), -MOM_DAYS), pre = 'hub-moments|', ks = [];
+      var cut = shiftDate(todayStr(), -MOM_LOCAL_DAYS), pre = 'hub-moments|', ks = [];
       for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(pre) === 0) ks.push(k); }
       ks.forEach(function (k) {
         var a = lsGet(k); if (!Array.isArray(a)) { localStorage.removeItem(k); return; }
-        var b = a.filter(function (x) { return x && (!x.date || x.date >= cut); });
+        var b = a.filter(function (x) { return x && (!x.up || x.del || !x.date || x.date >= cut); });   // never one the store does not hold yet
+        var old3 = shiftDate(todayStr(), -3), woke = false;
+        b.forEach(function (x) { if (x.no && !x.up && String(x.date || '') < old3) { delete x.no; woke = true; } });   // refused under the 3 day rule: try again
+        if (woke && b.length === a.length) lsSet(k, b);
         if (b.length !== a.length) lsSet(k, b.length ? b : null);
       });
     } catch (e) {}
@@ -4188,6 +4198,7 @@
         var code = String((r.error && r.error.code) || ''), done = !r.error || code === '23505';
         // Only the store's own rules (a bad value, not allowed) end the retries; anything else is tried again later.
         if (!done && !/^(23514|42501)$/.test(code)) return;
+        if (!done && code === '42501' && String(x.date || '') < shiftDate(todayStr(), -3)) continue;   // the old 3 day rule (261): asked again later, 270 lets it in
         MOM_DB = true;
         var b = momRows(gid);
         if (x.del) { if (done) b = b.filter(function (y) { return y.k !== x.k; }); }
@@ -4209,7 +4220,7 @@
   }
   function momBoxHtml(crew) {
     var ks = (crew.length > 1 ? ['crew'] : []).concat(crew);
-    return '<div class="obx mombox" id="momBox"><div class="obx-head"><div><div class="t">' + esc(t('momTitle')) + '</div><div class="s">' + esc(t('momLead').replace('{n}', MOM_DAYS)) + '</div></div></div>' +
+    return '<div class="obx mombox" id="momBox"><div class="obx-head"><div><div class="t">' + esc(t('momTitle')) + '</div><div class="s">' + esc(t('momLead')) + '</div></div></div>' +
       '<div class="chips obx-chips" id="momWho">' + ks.map(function (k) { return '<button type="button" class="chip-btn small" data-who="' + k + '" aria-pressed="false">' + esc(t('momWho.' + k)) + '</button>'; }).join('') + '</div>' +
       '<div class="mom-add"><input id="momMin" type="number" inputmode="numeric" min="1" max="150" step="1" placeholder="' + esc(t('momMinPh')) + '" aria-label="' + esc(t('boxMinute')) + '">' +
       '<input id="momText" type="text" maxlength="600" enterkeyhint="done" autocomplete="off" placeholder="' + esc(t('momTextPh')) + '" aria-label="' + esc(t('momTextPh')) + '">' +
@@ -4281,7 +4292,7 @@
       return '<div class="obx' + (d.text ? ' has' : '') + '" data-box="' + k + '">' +
         '<div class="obx-head"><div><div class="t">' + esc(isCrew ? t('boxCrew') : name) + '</div><div class="s">' + (isCrew ? esc(t('boxCrewHint')) : esc(t('role.' + k)) + '. ' + seenLine(name)) + '</div></div>' +
         '<div class="obx-tools">' + (Mic.ok() ? '<button class="btn outline small" type="button" data-mic aria-pressed="false">' + esc(t('micTalk')) + '</button>' : '') + (isCrew ? '' : '<a class="btn outline small" href="#ref/' + encodeURIComponent(name) + '">' + esc(t('refCardTitle')) + '</a>') + '</div></div>' +
-        (isCrew ? '' : '<div data-prior="' + esc(name) + '">' + priorNotesHtml(name) + '</div>') +
+        (isCrew ? '' : '<div data-prior="' + esc(name) + '">' + priorNotesHtml(name) + '</div><div data-nb="' + esc(name) + '"></div>') +
         '<div data-momfor="' + k + '"></div>' +
         '<textarea data-f="text" aria-label="' + esc(isCrew ? t('boxCrew') : name) + '" placeholder="' + esc(t(isCrew ? 'boxCrewPh' : 'notePlaceholder')) + '">' + esc(d.text || '') + '</textarea>' +
         '<div class="hint" data-michint hidden></div>' +
@@ -4578,6 +4589,178 @@
     return '<div class="note"><div class="who">' + esc(t('alreadySaid').replace('{n}', ((S.coach.seen || {})[key(name)] || []).length)) + '</div>' + arr.map(function (o) {
       return '<div class="text" style="font-size:15px"><span class="hint">' + esc(dayLong(o.date)) + ', ' + esc(o.observer || '') + (o.rater_role ? ', ' + esc(o.rater_role) : '') + ':</span> ' + minTag(o.match_minute, o.topic) + esc(o.final_note || o.cleaned_note || '') + '</div>';
     }).join('') + '</div>';
+  }
+  // ── The coach's notebook (270, 2026.12.18-i). Every piece of feedback
+  // this coach has given, by referee, with a search; the game notes they
+  // kept; and one private line of notes per referee. A coach's notebook
+  // is their own: the screen only ever asks for the signed-in coach's
+  // notes, and game notes and private lines are closed to everyone else
+  // by the database.
+  var NB = { rows: null, at: 0, who: null, q: '', ref: null, moms: [], games: {}, notes: {}, notesOn: false, fb: {}, fbDone: {}, tok: 0, names: {}, shown: null };
+  // A notebook belongs to one person: everything held is dropped the moment
+  // the signed-in person changes, signs out, or View as begins or ends.
+  function nbReset() {
+    NB.tok++;
+    NB.rows = null; NB.at = 0; NB.who = null; NB.q = ''; NB.ref = null; NB.moms = []; NB.games = {}; NB.notes = {}; NB.notesOn = false; NB.fb = {}; NB.fbDone = {}; NB.names = {}; NB.shown = null;
+    var bx = $('nbBox'); if (bx) bx.innerHTML = '';
+  }
+  async function loadNotebook() {
+    if (!S.me) return;
+    var me = S.me.person_id, pv = !!S.me.previewing, tok = ++NB.tok;
+    var live = function () { return tok === NB.tok && S.me && S.me.person_id === me && !!S.me.previewing === pv; };
+    try { await obsMinProbe(); } catch (e0) {}
+    var r = await fetchAll(function () { return sb.from('observations').select('id,date,ref_name,observer,public_notes,cleaned_note,final_note,cleanup_status,field,game_id,created_at' + OBS_MIN).or(obsMineOr()).order('date', { ascending: false }).order('id', { ascending: false }); });
+    if (!live()) return;
+    // A read that failed part way is not taken for the whole list.
+    if (!r.error) { NB.rows = (r.data || []).filter(mineObs); NB.at = Date.now(); NB.fbDone = {}; NB.fb = {}; } else if (NB.rows == null) NB.rows = [];
+    NB.who = me;
+    if (pv) { NB.moms = []; NB.notes = {}; NB.notesOn = false; return; }      // game notes and private lines are never shown while viewing as someone
+    try {
+      var m = await fetchAll(function () { return sb.from('coach_moments').select('game_id,who,minute,body,game_date,src_key').eq('person_id', me).order('game_date', { ascending: false }).order('id'); });
+      if (!live()) return;
+      if (!m.error) {
+        var moms = m.data || [], games = {}, need = [];
+        Object.keys(NB.games).forEach(function (k) { games[k] = NB.games[k]; });
+        moms.forEach(function (x) { var k = String(x.game_id); if (!games[k] && need.indexOf(x.game_id) < 0) need.push(x.game_id); });
+        for (var i = 0; i < need.length; i += 200) {
+          var gq = await sb.from('games').select('game_id,date,home,away,cr,ar1,ar2,fourth').in('game_id', need.slice(i, i + 200));
+          if (!live()) return;
+          if (!gq.error) (gq.data || []).forEach(function (g) { games[String(g.game_id)] = g; });
+        }
+        NB.moms = moms; NB.games = games;
+      }
+    } catch (e) {}
+    try {
+      var pn = await sb.from('coach_ref_notes').select('ref_key,ref_name,body,updated_at').eq('person_id', me).limit(2000);
+      if (!live()) return;
+      if (!pn.error) { var notes = {}; (pn.data || []).forEach(function (x) { notes[x.ref_key] = x; }); NB.notes = notes; NB.notesOn = true; }
+    } catch (e2) {}
+  }
+  function nbRefs() {
+    var by = {};
+    (NB.rows || []).forEach(function (n) { var k = key(n.ref_name); if (!k) return; var g = by[k] || (by[k] = { k: k, name: n.ref_name, n: 0, last: '', first: '' }); g.n++; if (!g.last || String(n.date || '') > g.last) g.last = String(n.date || ''); if (!g.first || String(n.date || '') < g.first) g.first = String(n.date || ''); });
+    Object.keys(NB.notes || {}).forEach(function (k) { if (!by[k] && NB.notes[k].body) by[k] = { k: k, name: NB.notes[k].ref_name || k, n: 0, last: '', first: '' }; });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.last.localeCompare(a.last) || a.name.localeCompare(b.name); });
+  }
+  function nbGot(n) { var st = n.cleanup_status || 'pending'; return st === 'approved' || st === 'edited' ? (n.final_note || n.cleaned_note || n.public_notes || '') : ''; }
+  function nbCard(n, withName) {
+    var st = n.cleanup_status || 'pending', label = t('status.' + st); if (label === 'status.' + st) label = t('status.pending');
+    var got = nbGot(n), raw = n.public_notes || '';
+    return '<div class="card" style="gap:6px"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap"><div>' + (withName ? '<a href="#" class="refname" data-nb-ref="' + esc(key(n.ref_name)) + '"><b>' + esc(n.ref_name || '') + '</b></a> ' : '') + '<span class="hint">' + esc(n.date ? dayYear(n.date) : '') + (n.field ? ', ' + esc(n.field) : '') + '</span></div><span class="pill">' + esc(label) + '</span></div>' +
+      '<div style="white-space:pre-wrap">' + minTag(n.match_minute, n.topic) + esc(got || raw) + '</div>' +
+      (got && raw && key(got) !== key(raw) ? fold('nbraw' + n.id, t('rawLabel'), '', '<div class="pad" style="padding-top:6px;padding-bottom:8px;white-space:pre-wrap">' + esc(raw) + '</div>', false) : '') +
+      momsHtml(n.moments) + ((NB.fb || {})[String(n.id)] || []).map(cfbLine).join('') + '</div>';
+  }
+  // The game notes kept for one referee: theirs by position, and the crew's on a game they were on.
+  function nbMomsFor(k) {
+    var out = {};
+    (NB.moms || []).forEach(function (x) {
+      var g = NB.games[String(x.game_id)]; if (!g) return;
+      var on = ['cr', 'ar1', 'ar2', 'fourth'].some(function (p) { return key(g[p]) === k; });
+      if (!(x.who === 'crew' ? on : key(g[x.who]) === k)) return;
+      var d = out[String(x.game_id)] || (out[String(x.game_id)] = { g: g, date: String(x.game_date || g.date || ''), rows: [] });
+      d.rows.push(x);
+    });
+    return Object.keys(out).map(function (id) { return out[id]; }).sort(function (a, b) { return b.date.localeCompare(a.date); });
+  }
+  function nbResultsHtml() {
+    var plain = function (v) { var x = key(v); try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) {} return x; };
+    var q = plain(NB.q);
+    if (q) {
+      var hit = (NB.rows || []).filter(function (n) { return [n.ref_name, n.public_notes, n.cleaned_note, n.final_note].some(function (v) { return plain(v).indexOf(q) >= 0; }) || (Array.isArray(n.moments) && n.moments.some(function (m) { return plain(m && m.t).indexOf(q) >= 0; })); });
+      var shown = hit.slice(0, 60);
+      return '<div class="pad hint" style="padding-top:10px">' + esc(t(hit.length === 1 ? 'nbFoundOne' : 'nbFound').replace('{n}', hit.length)) + (hit.length > shown.length ? ' ' + esc(t('nbFoundMore').replace('{n}', shown.length)) : '') + '</div>' + shown.map(function (n) { return nbCard(n, true); }).join('');
+    }
+    var refs = nbRefs();
+    if (!refs.length) return '<div class="card"><div class="hint">' + esc(t('noMyNotes')) + '</div></div>';
+    return '<div class="pad hint" style="padding-top:10px">' + esc(t('nbCount').replace('{r}', refs.length).replace('{n}', (NB.rows || []).length)) + '</div><div class="list">' + refs.map(function (g) {
+      return '<a class="item" href="#" data-nb-ref="' + esc(g.k) + '"><div><b>' + esc(g.name) + '</b><br><span class="hint">' + esc(g.n === 1 ? t('nbRefOne') : t('nbRefMany').replace('{n}', g.n)) + (g.last ? ', ' + esc(t('nbLast').replace('{d}', dayYear(g.last))) : '') + ((NB.notes[g.k] || {}).body ? ' · ' + esc(t('nbHasNote')) : '') + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>';
+    }).join('') + '</div>';
+  }
+  function renderNotebook() {
+    var box = $('nbBox'); if (!box) return;
+    var list = $('myNotesList');
+    if (!S.me || (NB.who != null && NB.who !== S.me.person_id)) { nbReset(); }
+    if (NB.rows == null) { box.innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; NB.shown = null; if (list) list.hidden = !!NB.ref; return; }
+    if (NB.ref) {
+      var k = NB.ref.k, all = nbRefs().filter(function (x) { return x.k === k; })[0];
+      var nm = (all && all.name) || NB.names[k] || NB.ref.name || k;
+      var mine = (NB.rows || []).filter(function (n) { return key(n.ref_name) === k; }), moms = nbMomsFor(k), pn = (NB.notes || {})[k] || {};
+      // Words being typed in the personal note survive any repaint of the same page.
+      var ta0 = $('nbNote'), keep = NB.shown === k && ta0 ? { v: ta0.value, f: document.activeElement === ta0, a: ta0.selectionStart, b: ta0.selectionEnd } : null;
+      if (list) list.hidden = true;
+      box.innerHTML = '<div class="pad" style="padding-top:8px"><button class="btn outline small" id="nbBack">' + esc(t('nbAll')) + '</button></div>' +
+        '<div class="pad" style="padding-top:12px"><div class="disp" style="font-size:32px">' + esc(nm) + '</div><div class="hint">' + esc(mine.length === 1 ? t('nbRefOne') : t('nbRefMany').replace('{n}', mine.length)) + (all && all.first && all.last ? ', ' + esc(t('nbSpan').replace('{a}', dayYear(all.first)).replace('{b}', dayYear(all.last))) : '') + '</div></div>' +
+        (NB.notesOn && !S.me.previewing ? '<div class="card" style="gap:6px;border-color:var(--gold)"><label for="nbNote"><b>' + esc(t('nbNoteTitle')) + '</b></label><div class="hint">' + esc(t('nbNoteHint')) + '</div><textarea id="nbNote" maxlength="4000" style="min-height:80px">' + esc(pn.body || '') + '</textarea><div class="actions" style="padding:0"><button class="btn outline small" id="nbNoteSave">' + esc(t('save')) + '</button></div><div class="msg" id="nbNoteMsg" hidden></div></div>' : '') +
+        (mine.length ? '<div class="disp h2">' + esc(t('nbGiven')) + '</div>' + mine.map(function (n) { return nbCard(n, false); }).join('') : '') +
+        (moms.length ? '<div class="disp h2">' + esc(t('nbMoms')) + '</div><div class="pad hint" style="padding-top:4px">' + esc(t('nbMomsHint')) + '</div>' + moms.map(function (d) {
+          return '<div class="card" style="gap:4px"><b>' + esc(d.date ? dayYear(d.date) : '') + '</b><span class="hint">' + esc((d.g.home || '') + ' v ' + (d.g.away || '')) + '</span>' + momSort(d.rows.map(function (x) { return { min: x.minute, at: x.src_key, text: x.body, who: x.who }; })).map(function (x) {
+            return '<div class="mom-line">' + (x.min > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.min)) + '</span> ' : '') + (x.who === 'crew' ? '<span class="pill">' + esc(t('momWho.crew')) + '</span> ' : '') + esc(x.text || '') + '</div>'; }).join('') + '</div>';
+        }).join('') : '');
+      NB.shown = k;
+      var ta1 = $('nbNote');
+      if (keep && ta1) { ta1.value = keep.v; if (keep.f) { ta1.focus(); try { ta1.setSelectionRange(keep.a, keep.b); } catch (e) {} } }
+      $('nbBack').onclick = function () { location.hash = '#coach/notes'; };
+      var sv = $('nbNoteSave'); if (sv) sv.onclick = async function () {
+        var body = $('nbNote').value.trim(), me = S.me.person_id; sv.disabled = true;
+        var r = null;
+        try { r = body ? await sb.from('coach_ref_notes').upsert({ org_id: S.me.org_id, person_id: me, ref_key: k, ref_name: nm, body: body, updated_at: new Date().toISOString() }, { onConflict: 'person_id,ref_key' }) : await sb.from('coach_ref_notes').delete().eq('person_id', me).eq('ref_key', k); } catch (e) { r = { error: e }; }
+        if (!S.me || S.me.person_id !== me || NB.who !== me) return;
+        if (!r.error) { if (body) NB.notes[k] = { ref_key: k, ref_name: nm, body: body }; else delete NB.notes[k]; }
+        if ($('nbNoteSave')) $('nbNoteSave').disabled = false;
+        if (!$('nbNoteMsg') || !NB.ref || NB.ref.k !== k) return;
+        if (r.error) say('nbNoteMsg', t('nbNoteFail') + ' (' + String(r.error.message || '').slice(0, 120) + ')', 'bad'); else say('nbNoteMsg', t('nbNoteSaved'), 'ok');
+      };
+      // What a director said about these notes, asked for once per referee per load of the notebook.
+      if (!NB.fbDone[k] && mine.length && !S.me.previewing) {
+        NB.fbDone[k] = true;
+        var ids = mine.map(function (n) { return n.id; }).filter(Boolean).slice(0, 400), tok = NB.tok;
+        sb.from('coach_feedback').select('obs_id,by_name,by_title,body,updated_at,seen_at').in('obs_id', ids).order('updated_at', { ascending: false }).then(function (q) {
+          if (q.error || tok !== NB.tok) return;
+          ids.forEach(function (id) { delete NB.fb[String(id)]; });
+          (q.data || []).forEach(function (x) { (NB.fb[String(x.obs_id)] = NB.fb[String(x.obs_id)] || []).push(x); });
+          if ((q.data || []).length && NB.ref && NB.ref.k === k && $('nbBox') && $('s-mynotes').classList.contains('on')) renderNotebook();
+        }, function () {});
+      }
+      return;
+    }
+    NB.shown = null;
+    var none = !(NB.rows || []).length && !Object.keys(NB.notes || {}).length;
+    if (list) list.hidden = !!key(NB.q) || none;
+    if (!$('nbQ')) {
+      box.innerHTML = '<div class="pad" style="padding-top:4px"><label class="sr" for="nbQ">' + esc(t('nbSearch')) + '</label><input id="nbQ" type="search" autocomplete="off" placeholder="' + esc(t('nbSearch')) + '" value="' + esc(NB.q) + '" style="font:inherit;width:100%;padding:12px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></div><div id="nbOut"></div>' +
+        '<div class="disp h2" id="nbLatest">' + esc(t('nbLatest')) + '</div>';
+      $('nbQ').oninput = function () { NB.q = $('nbQ').value; renderNotebook(); };
+    }
+    $('nbLatest').hidden = !!key(NB.q) || none;
+    $('nbOut').innerHTML = nbResultsHtml();
+    $('nbOut').querySelectorAll('[data-nb-ref]').forEach(nbRefClick);
+  }
+  // One referee's page has its own address, so the phone's back button returns to the list.
+  function nbRefClick(a) { a.onclick = function (e) { e.preventDefault(); location.hash = '#coach/notes/' + encodeURIComponent(a.getAttribute('data-nb-ref')); }; }
+  function nbRoute(h) {
+    var k = h.length > 12 ? key(decodeURIComponent(h.slice(12))) : '';
+    if (!S.me || NB.who == null || NB.who !== S.me.person_id) { var hint = NB.names; nbReset(); NB.names = hint || {}; }
+    NB.ref = k ? { k: k, name: NB.names[k] || k } : null;
+    var bx = $('nbBox'); if (bx) bx.innerHTML = '';
+    renderNotebook(); window.scrollTo(0, 0);
+    if (!NB.rows || Date.now() - NB.at > 60000) loadNotebook().then(function () { if ($('s-mynotes') && $('s-mynotes').classList.contains('on')) renderNotebook(); });
+  }
+  // On the coach's game screen: how often this coach has written about each official, opening their page.
+  async function nbGameLines(g) {
+    var names = ['cr', 'ar1', 'ar2', 'fourth'].map(function (k) { return g[k]; }).filter(Boolean);
+    if (!names.length || !navigator.onLine) return;
+    try {
+      var r = await sb.from('observations').select('ref_name,date,observer').or(obsMineOr()).in('ref_name', names).order('date', { ascending: false }).limit(600);
+      if (r.error || !S.coach.game || String(S.coach.game.game_id) !== String(g.game_id)) return;
+      var by = {}; (r.data || []).filter(mineObs).forEach(function (o) { var k = key(o.ref_name), x = by[k] || (by[k] = { n: 0, last: o.date }); x.n++; });
+      var body = $('coachGameBody'); if (!body) return;
+      body.querySelectorAll('[data-nb]').forEach(function (el) {
+        var name = el.getAttribute('data-nb'), x = by[key(name)];
+        el.innerHTML = x ? '<a class="linkbtn" href="#coach/notes/' + esc(encodeURIComponent(key(name))) + '" style="display:inline-block;margin-top:6px">' + esc((x.n === 1 ? t('nbGameOne') : t('nbGameMany').replace('{n}', x.n)).replace('{d}', x.last ? dayShort(x.last) : '')) + '</a>' : '';
+        NB.names[key(name)] = name;
+      });
+    } catch (e) {}
   }
   function renderMyNotes() {
     var cut = shiftDate(todayStr(), -14);
@@ -7630,6 +7813,7 @@
   // stored session is then removed here.
   async function leave() {
     LEAVING = true;
+    try { nbReset(); } catch (eN) {}
     try {
       try { liveStop(); } catch (e0) {}
       S.me = null; S.fam = null;
@@ -7643,6 +7827,7 @@
   }
   function signedOutHere() {
     if (LEAVING || !(S.me || S.fam)) return;
+    try { nbReset(); } catch (eN) {}
     try { liveStop(); } catch (e) {}
     try { localStorage.removeItem('hub-snap'); } catch (e2) {}
     S.me = null; S.fam = null; location.hash = ''; signinFresh(); show('s-signin');
@@ -7982,7 +8167,7 @@
     if (h === 'review') { if (!iCan('review')) { location.hash = '#day'; return; } $('reviewList').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-review'); loadReview().then(renderReview).catch(function (e) { $('reviewList').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'coach') { loadCoach().then(function () { renderCoach(); }); show('s-coach'); }
     else if (h.indexOf('coach/game/') === 0) { var cg = h.slice(11).split('/'); (S.coach.games.length ? Promise.resolve() : loadCoach()).then(function () { renderCoachGame(cg[0], cg[1]); }); show('s-coachgame'); }
-    else if (h === 'coach/notes') { loadCoach().then(function () { renderMyNotes(); }); show('s-mynotes'); }
+    else if (h === 'coach/notes' || h.indexOf('coach/notes/') === 0) { loadCoach().then(function () { renderMyNotes(); }); show('s-mynotes'); nbRoute(h); }
     else if (h.indexOf('game/') === 0) { renderGame(h.slice(5)); show('s-game'); }
     else if (h === 'notes') { renderNotes(); show('s-notes'); }
     else if (h === 'year' || h.indexOf('year/') === 0) { show('s-year'); renderYear(h.slice(5)); }
@@ -8003,6 +8188,7 @@
     // counts keep showing whoever loaded first (found live, viewing as a
     // referee showed the admin's season).
     SEAS = { year: null, data: null, tried: false, months: null, mTried: false, wall: null, wTried: false };
+    nbReset();
     PILLS = { at: 0, d: {} };
     // The year belongs to whoever is signed in or being viewed as.
     PROG = { ok: null, asked: false, y: {} };
