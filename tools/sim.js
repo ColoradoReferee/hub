@@ -129,7 +129,7 @@ const REJ = [];
       // Payments report (2026.12.17-c): totals between two dates and a spreadsheet button.
       { const ps = w.document.getElementById('payRepShow'); if (!ps) errors.push('setup: payments report missing'); else { ps.click(); await new Promise(r => setTimeout(r, 300));
         const out = txt('payRepOut'); if (out.indexOf('1 paid, $125. 1 refunded, $75.') < 0) errors.push('setup: payments report totals wrong: ' + out.slice(0, 80));
-        const pc = w.document.getElementById('payRepCsv'); if (!pc || pc.hidden) errors.push('setup: payments spreadsheet button hidden');
+        const pc = w.document.getElementById('payRepCsv'); if (!pc || pc.style.display === 'none') errors.push('setup: payments spreadsheet button hidden');
         w.document.getElementById('payRepFrom').value = '2027-01-02'; w.document.getElementById('payRepTo').value = '2027-01-01'; ps.click(); await new Promise(r => setTimeout(r, 100));
         if (txt('payRepMsg').indexOf('start first') < 0) errors.push('setup: payments report accepted an end date before the start'); } }
       const open = w.document.querySelector('[data-ses-open]'); if (!open) errors.push('setup: session list missing'); else { open.click(); await new Promise(r => setTimeout(r, 300));
@@ -174,7 +174,7 @@ const REJ = [];
       const ps = w.document.getElementById('payRepShow');
       if (!ps) errors.push('finance: payments report missing'); else { ps.click(); await new Promise(r => setTimeout(r, 300)); if (txt('payRepOut').indexOf('1 paid, $125. 1 refunded, $75.') < 0) errors.push('finance: payment totals wrong'); }
       const hs = w.document.getElementById('finHoursShow');
-      if (!hs) errors.push('finance: staff hours missing'); else { hs.click(); await new Promise(r => setTimeout(r, 300)); if (txt('finHoursOut').indexOf('2 reports, 7.50 hours. 1 not yet approved.') < 0) errors.push('finance: hours totals wrong: ' + txt('finHoursOut').slice(0, 80)); if (w.document.getElementById('finHoursCsv').hidden) errors.push('finance: hours spreadsheet button hidden'); }
+      if (!hs) errors.push('finance: staff hours missing'); else { hs.click(); await new Promise(r => setTimeout(r, 300)); if (txt('finHoursOut').indexOf('2 reports, 7.50 hours. 1 not yet approved.') < 0) errors.push('finance: hours totals wrong: ' + txt('finHoursOut').slice(0, 80)); if (w.document.getElementById('finHoursCsv').style.display === 'none') errors.push('finance: hours spreadsheet button hidden'); }
       if (w.document.querySelectorAll('#payRepShow').length !== 1) errors.push('finance: the payments report is on the page twice');
       for (const h of ['#setup', '#people', '#review', '#center', '#coach', '#state', '#eod']) { w.location.hash = h; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 150)); if (w.location.hash === h) errors.push('finance: could open ' + h); }
       ['feesSave', 'evNew', 'lcFile'].forEach(id => { if (w.document.getElementById(id)) errors.push('finance: sees ' + id); });

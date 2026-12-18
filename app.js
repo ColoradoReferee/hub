@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec g: the pill glide was too faint and too quick to see: the moving
+// (17 Dec h: the two Download spreadsheet buttons showed before there was
+// anything to download (a button ignores the hidden attribute here);
+// 17 Dec g: the pill glide was too faint and too quick to see: the moving
 // highlight is now gold, solid while it slides, and takes 420 ms;
 // 17 Dec f: the payments and hours reports show totals and short
 // breakdowns; every row sits in a fold; the two dates share one line;
@@ -142,7 +144,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-g';
+  var VERSION = '2026.12.17-h';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -2088,7 +2090,7 @@
   function payReportHtml() {
     return '<b style="display:block;padding-top:14px">' + esc(t('payRepTitle')) + '</b><div class="hint">' + esc(t('payRepHint')) + '</div>' +
       '<div class="grid2"><div><label class="hint" for="payRepFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('payRepFrom', todayStr().slice(0, 8) + '01') + '</div><div><label class="hint" for="payRepTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('payRepTo', todayStr()) + '</div></div>' +
-      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
+      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="payRepShow">' + esc(t('payRepShow')) + '</button><button class="btn outline small" type="button" id="payRepCsv" style="display:none">' + esc(t('payRepCsv')) + '</button></div>' +
       '<div class="msg" id="payRepMsg" hidden></div><div id="payRepOut"></div>';
   }
   // ── Finance home (2026.12.17-e) ──────────────────────────────────
@@ -2106,13 +2108,13 @@
     host.innerHTML = '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' +
       '<div class="card" style="gap:6px"><b>' + esc(t('finHoursTitle')) + '</b><div class="hint">' + esc(t('finHoursHint')) + '</div>' +
       '<div class="grid2"><div><label class="hint" for="finFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('finFrom', shiftDate(todayStr(), -13)) + '</div><div><label class="hint" for="finTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('finTo', todayStr()) + '</div></div>' +
-      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="finHoursShow">' + esc(t('finHoursShow')) + '</button><button class="btn outline small" type="button" id="finHoursCsv" hidden>' + esc(t('payRepCsv')) + '</button></div>' +
+      '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="finHoursShow">' + esc(t('finHoursShow')) + '</button><button class="btn outline small" type="button" id="finHoursCsv" style="display:none">' + esc(t('payRepCsv')) + '</button></div>' +
       '<div class="msg" id="finHoursMsg" hidden></div><div id="finHoursOut"></div></div>';
     wireFees(host);
     var hs = $('finHoursShow'), hc = $('finHoursCsv');
     hs.onclick = async function () {
       var from = $('finFrom').value, to = $('finTo').value;
-      $('finHoursMsg').hidden = true; $('finHoursOut').innerHTML = ''; hc.hidden = true; FIN.hours = null;
+      $('finHoursMsg').hidden = true; $('finHoursOut').innerHTML = ''; hc.style.display = 'none'; FIN.hours = null;
       if (!from || !to || from > to) { say('finHoursMsg', t('payRepBad'), 'bad'); return; }
       hs.disabled = true;
       var r = await sb.rpc('finance_hours', { p_from: from, p_to: to });
@@ -2127,7 +2129,7 @@
       $('finHoursOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('finHoursTotals').replace('{n}', rows.length).replace('{h}', hours.toFixed(2)).replace('{u}', open)) + '</div>' +
         repFold('finpayer', t('finByPayer'), byPayer.length, byPayer.join('')) + repFold('finperson', t('finByPerson'), byPerson.length, byPerson.join('')) +
         repFold('finall', t('finHoursEvery'), rows.length, rows.map(function (x) { return '<div class="rowline"><div><b>' + esc(x.staff_name || '') + '</b> <span class="hint">' + esc(roleLabel(x.role)) + '</span><br><span class="hint">' + esc(dayShort(String(x.date))) + ', ' + esc(x.payer || x.venue || '') + '</span></div><span class="pill' + (x.approved_at ? ' ok' : '') + '">' + esc(Number(x.hours || 0).toFixed(2)) + '</span></div>'; }).join(''));
-      hc.hidden = false;
+      hc.style.display = '';
     };
     hc.onclick = function () {
       if (!FIN.hours) return;
@@ -2157,7 +2159,7 @@
     var payForEn = function (p) { return p.kind !== 'evaluation' ? 'Session' : ({ maintenance: 'Evaluation: maintenance', upgrade_regional: 'Evaluation: upgrade to Regional', upgrade_national: 'Evaluation: upgrade to National' }[p.purpose] || 'Evaluation'); };
     if (ps) ps.onclick = async function () {
       var from = $('payRepFrom').value, to = $('payRepTo').value;
-      $('payRepMsg').hidden = true; $('payRepOut').innerHTML = ''; pc.hidden = true; rep = null;
+      $('payRepMsg').hidden = true; $('payRepOut').innerHTML = ''; pc.style.display = 'none'; rep = null;
       if (!from || !to || from > to) { say('payRepMsg', t('payRepBad'), 'bad'); return; }
       ps.disabled = true;
       // The dates are days on this device's clock; the database keeps UTC.
@@ -2175,7 +2177,7 @@
       var forRows = Object.keys(byFor).sort().filter(function (k) { return byFor[k].n; }).map(function (k) { return repLine(k, t('payRepCount').replace('{n}', byFor[k].n), money(byFor[k].c)); }).join('');
       $('payRepOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('payRepTotals').replace('{n}', cnt('paid')).replace('{a}', money(sum('paid'))).replace('{m}', cnt('refunded')).replace('{b}', money(sum('refunded')))) + '</div>' + forRows +
         repFold('payall', t('payRepEvery'), rows.length, rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join(''));
-      pc.hidden = false;
+      pc.style.display = '';
     };
     if (pc) pc.onclick = function () {
       if (!rep) return;
