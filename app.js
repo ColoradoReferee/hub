@@ -1,6 +1,12 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec f: from the walkthrough. The Hub notices a newer release when
+// (18 Dec g: refunds (266). A referee who paid for a session and is no
+// longer on it can ask for a refund; a holder of Setup approves or
+// declines, or sends a payment for refund from the payments report;
+// Finance sees what is approved and refunds it in Stripe. Setup opens
+// with one Finance fold (refunds, payments, staff hours) and Your day
+// has a Finance entry for staff.
+// 18 Dec f: from the walkthrough. The Hub notices a newer release when
 // it comes back to the front (a home-screen Hub never reloaded itself);
 // an invitation-only session posts no bulletin and its bulletin shows
 // only to the people on its list; a session can be edited; a session's
@@ -172,7 +178,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-f';
+  var VERSION = '2026.12.18-g';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1912,8 +1918,16 @@
       sb.rpc('session_counts'),
       sb.from('session_signups').select('status,sessions!inner(kind,date,standard)').eq('person_id', S.me.person_id).eq('status', 'passed').eq('sessions.kind', 'fitness').gte('sessions.date', today.slice(0, 4) + '-01-01'),
       sb.from('licenses').select('license,season,expiration_date').eq('person_id', S.me.person_id).order('season', { ascending: false }),
-      runsSessions() ? sesQuery(function (sel) { return sb.from('sessions').select(sel).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }); }) : Promise.resolve({ data: [] })
+      runsSessions() ? sesQuery(function (sel) { return sb.from('sessions').select(sel).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }); }) : Promise.resolve({ data: [] }),
+      sb.from('payments').select('id,kind,session_id,amount_cents,status,created_at').eq('person_id', S.me.person_id).eq('kind', 'session').in('status', ['paid', 'refunded']).order('created_at', { ascending: false }).limit(50)
     ]);
+    REFS.myPays = (r[6] && r[6].data) || [];
+    // Titles of paid sessions that are no longer in the list, for their refund lines.
+    REFS.titles = {};
+    var inList = {}; SES.list.forEach(function (x) { inList[String(x.id)] = 1; });
+    var gone = REFS.myPays.map(function (p) { return p.session_id; }).filter(function (id, i, a) { return id && !inList[String(id)] && a.indexOf(id) === i; });
+    if (gone.length) { try { var tq = await sb.from('sessions').select('id,title').in('id', gone); (tq.data || []).forEach(function (x) { REFS.titles[String(x.id)] = x.title; }); } catch (e) {} }
+    if (REFS.myPays.length || ((iCan('setup') || iCan('payments')) && !financeOnly())) await loadRefunds();
     SES.list = r[0].data || []; SES.mine = r[1].data || []; SES.past = r[5].data || [];
     SES.lics = (r[4] && r[4].data) || [];
     SES.season = SES.lics[0] ? Number(SES.lics[0].season) : null;
@@ -2032,7 +2046,8 @@
       '<button class="btn primary small" data-ses-checkin="' + x.id + '">' + esc(t('sesCheckin')) + '</button></div>';
   }
   function signupCardHtml() {
-    var list = SES.list.filter(function (x) { return x.open_to !== 'invite' || mySignup(x.id); });
+    var list = SES.list.filter(function (x) { return x.open_to !== 'invite' || mySignup(x.id) || myPayFor(x.id); });
+    if (!list.length && refundOrphansHtml(list)) return reregisterHtml() + fold('signup', t('sesTitle'), '', '<div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;padding-bottom:12px">' + fitBadgeHtml(SES.badge) + refundOrphansHtml(list) + '<div class="msg" id="sesMsg" hidden></div></div>', false);
     if (!list.length) return reregisterHtml() + (SES.badge ? '<div class="card" style="gap:8px;border-color:var(--gold)">' + fitBadgeHtml(SES.badge) + '</div>' : '');
     // Compact like the premium fold: one line, closed until the referee taps it,
     // the whole sign-up flow inside. The passed badge rides along in the body.
@@ -2040,12 +2055,13 @@
       var me = mySignup(x.id), n = SES.counts[String(x.id)] || 0, full = x.capacity && n >= x.capacity && !me, fit = x.kind === 'fitness';
       var payLbl = x.fee_cents > 0 ? t('sesPayJoin').replace('{amt}', money(x.fee_cents)) : t('sesSignUp');
       var state = me ? (me.status === 'passed' ? (fit ? t('sesPassed') : t('sesAttended')) : me.status === 'failed' ? t('sesFailed') : me.status === 'premium' ? t('fitPremium') : me.status === 'no_show' ? t('sesNoShow') : me.status === 'waitlist' ? t('sesWaitlisted') : t('sesIn')) : (full ? t('sesFull') : (x.capacity ? t('sesSpots').replace('{n}', x.capacity - n) : ''));
-      var join = !me && !full ? (fit ? '<div class="no-print" style="margin-top:8px"><a class="chip-btn small" style="display:inline-block;text-decoration:none" href="' + FIT_WAIVER_URL + '" target="_blank" rel="noopener">' + esc(t('fitWaiverOpen')) + '</a><label style="display:flex;gap:10px;align-items:flex-start;min-height:44px;margin-top:6px"><input type="checkbox" data-waiver="' + x.id + '" style="width:22px;height:22px;flex:none;margin-top:2px"> <span class="hint">' + esc(t('fitWaiverConfirm')) + '</span></label><button class="btn primary small" data-ses-in="' + x.id + '" disabled>' + esc(payLbl) + '</button></div>' : '<div style="margin-top:8px"><button class="btn primary small" data-ses-in="' + x.id + '">' + esc(payLbl) + '</button></div>') : '';
+      var held = myPayFor(x.id), heldPaid = !!(held && held.status === 'paid');
+      var join = !me && !full && !heldPaid ? (fit ? '<div class="no-print" style="margin-top:8px"><a class="chip-btn small" style="display:inline-block;text-decoration:none" href="' + FIT_WAIVER_URL + '" target="_blank" rel="noopener">' + esc(t('fitWaiverOpen')) + '</a><label style="display:flex;gap:10px;align-items:flex-start;min-height:44px;margin-top:6px"><input type="checkbox" data-waiver="' + x.id + '" style="width:22px;height:22px;flex:none;margin-top:2px"> <span class="hint">' + esc(t('fitWaiverConfirm')) + '</span></label><button class="btn primary small" data-ses-in="' + x.id + '" disabled>' + esc(payLbl) + '</button></div>' : '<div style="margin-top:8px"><button class="btn primary small" data-ses-in="' + x.id + '">' + esc(payLbl) + '</button></div>') : '';
       return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><div style="flex:1"><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b><br><span class="hint">' + sessionLine(x) + (state ? '. ' + esc(state) : '') + '</span>' + (x.notes ? '<br><span class="hint">' + esc(x.notes) + '</span>' : '') +
         (x.video_url && (me || runsSessions()) ? '<br><a class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none" href="' + esc(x.video_url) + '" target="_blank" rel="noopener">' + esc(t('sesVideoOpen')) + '</a>' : '') +
-        (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + sesCheckinHtml(x, me) + '</div>' +
+        (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + sesCheckinHtml(x, me) + refundLineHtml(x, me) + '</div>' +
         (me && ['signed', 'waitlist'].indexOf(me.status) >= 0 ? '<button class="btn outline small" data-ses-out="' + me.id + '"' + (x.fee_cents > 0 ? ' data-paid="1"' : '') + '>' + esc(t('sesWithdraw')) + '</button>' : '') + '</div>';
-    }).join('') + '<div class="msg" id="sesMsg" hidden></div></div>';
+    }).join('') + refundOrphansHtml(list) + '<div class="msg" id="sesMsg" hidden></div></div>';
     return reregisterHtml() + fold('signup', t('sesTitle'), list.length, inner, false);
   }
   function wireSignup(root) {
@@ -2082,8 +2098,17 @@
       if (r.error) { b.disabled = false; say('sesMsg', /wrong code/i.test(r.error.message || '') ? t('sesCheckinBad') : /not open/i.test(r.error.message || '') ? t('sesCheckinClosed') : r.error.message, 'bad'); return; }
       await loadSessions_(); renderDay();
     }; });
+    var redraw = function () { FOLD.signup = true; var sl = $('sessionsLine'); if (sl) { sl.innerHTML = signupCardHtml(); wireSignup(sl); } };
+    root.querySelectorAll('[data-ref-ask]').forEach(function (b) { b.onclick = function () { REFS.ask = parseInt(b.getAttribute('data-ref-ask'), 10); redraw(); var ta = $('refReason'); if (ta) ta.focus(); }; });
+    root.querySelectorAll('[data-ref-cancel]').forEach(function (b) { b.onclick = function () { REFS.ask = null; redraw(); }; });
+    root.querySelectorAll('[data-ref-send]').forEach(function (b) { b.onclick = async function () {
+      b.disabled = true;
+      var r = null; try { r = await sb.rpc('refund_request', { p_payment: parseInt(b.getAttribute('data-ref-send'), 10), p_reason: ($('refReason') || {}).value || '' }); } catch (e) { r = { error: e }; }
+      if (r.error || !(r.data && r.data.ok)) { b.disabled = false; say('sesMsg', refErrWords(r), 'bad'); return; }
+      REFS.ask = null; await loadRefunds(); redraw();
+    }; });
     root.querySelectorAll('[data-ses-out]').forEach(function (b) { b.onclick = async function () {
-      if (!window.confirm(t(b.getAttribute('data-paid') ? 'sesWithdrawPaid' : 'sesWithdrawConfirm'))) return;
+      if (!window.confirm(t(b.getAttribute('data-paid') ? (REFS.on ? 'sesWithdrawPaidAsk' : 'sesWithdrawPaid') : 'sesWithdrawConfirm'))) return;
       b.disabled = true;
       var r = await sb.from('session_signups').delete().eq('id', parseInt(b.getAttribute('data-ses-out'), 10));
       if (r.error) { b.disabled = false; say('sesMsg', r.error.message, 'bad'); return; }
@@ -2159,8 +2184,7 @@
     var rows = evp.map(function (p) { return '<div class="grid2" style="align-items:center"><label class="hint" for="fee_' + p + '">' + esc(t('evalPurpose.' + p)) + '</label>' + inp('fee_' + p, val(p)) + '</div>'; }).join('');
     var nSet = (SU.fees || []).filter(function (f) { return f.active && f.amount_cents > 0; }).length;
     return fold('fees', t('feesTitle'), nSet || '', '<div class="hint">' + esc(t('feesHint')) + '</div>' + rows +
-      '<div class="actions" style="padding:8px 0 0"><button class="btn primary small" id="feesSave">' + esc(t('feesSave')) + '</button></div><div class="msg" id="feesMsg" hidden></div>' +
-      payRecentHtml() + payReportHtml(), false);
+      '<div class="actions" style="padding:8px 0 0"><button class="btn primary small" id="feesSave">' + esc(t('feesSave')) + '</button></div><div class="msg" id="feesMsg" hidden></div>', false);
   }
   // Payments report (2026.12.17-c): paid and refunded between two dates, with a spreadsheet.
   // Shown inside Fees to people with 'setup', and on its own to people who hold
@@ -2186,16 +2210,15 @@
   function repFold(k, title, n, inner) { FOLD[k] = false; return fold(k, title, n, inner, false).replace('<details class="fold"', '<details class="fold repfold"'); }
   function financeOnly() { var u = (S.me && S.me.unlocks) || []; return u.indexOf('payments') >= 0 && u.every(function (k) { return k === 'hub' || k === 'library' || k === 'payments'; }); }
   var FIN = { loaded: false, loading: false, hours: null };
-  function renderFinance() {
-    var host = $('finHome');
-    if (!host) { host = document.createElement('div'); host.id = 'finHome'; $('dayHero').insertAdjacentElement('afterend', host); }
-    host.innerHTML = '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' +
-      '<div class="card" style="gap:6px"><b>' + esc(t('finHoursTitle')) + '</b><div class="hint">' + esc(t('finHoursHint')) + '</div>' +
+  function hoursHtml() {
+    return '<b style="display:block;padding-top:14px">' + esc(t('finHoursTitle')) + '</b><div class="hint">' + esc(t('finHoursHint')) + '</div>' +
       '<div class="grid2"><div><label class="hint" for="finFrom">' + esc(t('payRepFrom')) + '</label>' + PAY_INP('finFrom', shiftDate(todayStr(), -13)) + '</div><div><label class="hint" for="finTo">' + esc(t('payRepTo')) + '</label>' + PAY_INP('finTo', todayStr()) + '</div></div>' +
       '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" type="button" id="finHoursShow">' + esc(t('finHoursShow')) + '</button><button class="btn outline small" type="button" id="finHoursCsv" style="display:none">' + esc(t('payRepCsv')) + '</button></div>' +
-      '<div class="msg" id="finHoursMsg" hidden></div><div id="finHoursOut"></div></div>';
-    wireFees(host);
+      '<div class="msg" id="finHoursMsg" hidden></div><div id="finHoursOut"></div>';
+  }
+  function wireHours() {
     var hs = $('finHoursShow'), hc = $('finHoursCsv');
+    if (!hs || !hc) return;
     hs.onclick = async function () {
       var from = $('finFrom').value, to = $('finTo').value;
       $('finHoursMsg').hidden = true; $('finHoursOut').innerHTML = ''; hc.style.display = 'none'; FIN.hours = null;
@@ -2227,6 +2250,127 @@
       document.body.appendChild(aEl); aEl.click();
       setTimeout(function () { URL.revokeObjectURL(aEl.href); aEl.remove(); }, 1000);
     };
+  }
+  // ── Refunds (266, 2026.12.18-g). A referee asks for a refund of a
+  // payment of their own; a holder of Setup approves or declines, or
+  // sends a payment for refund without a request; Finance sees what is
+  // approved and refunds it in Stripe, and the payment turns to refunded
+  // by itself. The Hub never moves money.
+  var REFS = { rows: [], pay: {}, myPays: [], on: false, ask: null, at: 0, loading: false };
+  async function loadRefunds() {
+    try {
+      var r = await sb.from('refund_requests').select('id,payment_id,person_id,name,what,amount_cents,reason,status,requested_by,requested_at,decided_by,decided_at,decide_note').order('requested_at', { ascending: false }).limit(200);
+      if (r.error) { REFS.on = false; REFS.rows = []; return; }
+      REFS.on = true; REFS.rows = r.data || []; REFS.pay = {}; REFS.at = Date.now();
+      var ids = REFS.rows.map(function (x) { return x.payment_id; });
+      if (ids.length) { var pq = await sb.from('payments').select('id,status,stripe_payment_intent').in('id', ids); (pq.data || []).forEach(function (x) { REFS.pay[String(x.id)] = x; }); }
+    } catch (e) { REFS.on = false; REFS.rows = []; }
+  }
+  function refundsFresh() {
+    if (REFS.loading || Date.now() - REFS.at < 60000) return;
+    REFS.loading = true; REFS.at = Date.now();
+    loadRefunds().then(function () { REFS.loading = false; refPaint(); }, function () { REFS.loading = false; });
+  }
+  function refPayStatus(r) { return (REFS.pay[String(r.payment_id)] || {}).status || 'paid'; }
+  function refWaiting() { return REFS.rows.filter(function (r) { return r.status === 'requested' && refPayStatus(r) === 'paid'; }); }
+  function refundsHtml() {
+    if (!REFS.on) return '<div id="refBox"></div>';
+    var can = iCan('setup') && !S.me.previewing;
+    var wait = refWaiting(), appr = REFS.rows.filter(function (r) { return r.status === 'approved' && refPayStatus(r) === 'paid'; });
+    var done = REFS.rows.filter(function (r) { return r.status === 'approved' && refPayStatus(r) === 'refunded'; }).slice(0, 5);
+    var when = function (ts) { return ts ? dayShort(todayStr(new Date(ts))) : ''; };
+    var head = function (r) { return '<b>' + esc(r.name || '') + '</b> <span class="pill">' + money(r.amount_cents || 0) + '</span><br><span class="hint">' + esc(r.what || '') + ', ' + esc(when(r.requested_at)) + '</span>'; };
+    var row = function (inner) { return '<div class="rowline" style="align-items:flex-start"><div style="flex:1;min-width:0">' + inner + '</div></div>'; };
+    return '<div id="refBox"><b style="display:block">' + esc(t('refTitle')) + '</b><div class="hint">' + esc(t(can ? 'refOpsHint' : 'refFinHint')) + '</div>' +
+      (wait.length ? '<div style="font-weight:700;padding-top:10px">' + esc(t('refWaitTitle')) + ' (' + wait.length + ')</div>' + wait.map(function (r) {
+        return row(head(r) + (r.reason ? '<br><span class="hint">' + esc(t('refReasonWas')) + ' ' + esc(r.reason) + '</span>' : '') +
+          (can ? '<div class="actions no-print" style="padding:8px 0 0"><button class="btn primary small" data-ref-ok="' + r.payment_id + '">' + esc(t('refOk')) + '</button><button class="btn outline small" data-ref-no="' + r.payment_id + '">' + esc(t('refNo')) + '</button></div>' : '<br><span class="hint">' + esc(t('refWaitOps')) + '</span>'));
+      }).join('') : '') +
+      (appr.length ? '<div style="font-weight:700;padding-top:10px">' + esc(t('refApprTitle')) + ' (' + appr.length + ')</div>' + appr.map(function (r) {
+        var pi = (REFS.pay[String(r.payment_id)] || {}).stripe_payment_intent;
+        return row(head(r) + '<br><span class="hint">' + esc(t('refApprBy').replace('{who}', r.decided_by || '').replace('{when}', when(r.decided_at))) + '</span>' +
+          (pi ? '<br><span class="hint">' + esc(t('refStripe')) + ' <span style="user-select:all;-webkit-user-select:all;overflow-wrap:anywhere">' + esc(pi) + '</span></span>' : ''));
+      }).join('') : '') +
+      (done.length ? '<div style="font-weight:700;padding-top:10px">' + esc(t('refDoneTitle')) + '</div>' + done.map(function (r) { return row(head(r)); }).join('') : '') +
+      (!wait.length && !appr.length && !done.length ? '<div class="hint" style="padding-top:6px">' + esc(t('refNone')) + '</div>' : '') +
+      '<div class="msg" id="refMsg" hidden></div></div>';
+  }
+  function refPaint() { var bx = $('refBox'); if (!bx) return; bx.outerHTML = refundsHtml(); wireRefunds(document); refBadge(); }
+  function refErrWords(r) { var j = (r && r.data) || {}; if (j.err === 'own_payment') return t('refErrOwn'); if (j.err === 'already') return t('refErrAlready'); return t('refErr') + (r && r.error ? ' (' + String(r.error.message || '').slice(0, 120) + ')' : j.err ? ' (' + j.err + ')' : ''); }
+  function wireRefunds(root) {
+    root.querySelectorAll('[data-ref-ok],[data-ref-no]').forEach(function (b) { b.onclick = async function () {
+      var ok = b.hasAttribute('data-ref-ok'), id = parseInt(b.getAttribute(ok ? 'data-ref-ok' : 'data-ref-no'), 10);
+      if (!window.confirm(t(ok ? 'refOkConfirm' : 'refNoConfirm'))) return;
+      b.disabled = true;
+      var r = null; try { r = await sb.rpc('refund_decide', { p_payment: id, p_approve: ok, p_note: null }); } catch (e) { r = { error: e }; }
+      if (r.error || !(r.data && r.data.ok)) { b.disabled = false; say('refMsg', refErrWords(r), 'bad'); return; }
+      await loadRefunds(); refPaint();
+    }; });
+  }
+  // On a paid payment in the report: send it for refund with no request (a no-show, a cancelled test).
+  function refPayBtn(p) {
+    if (!REFS.on || !iCan('setup') || S.me.previewing || p.status !== 'paid') return '';
+    var rr = REFS.rows.filter(function (r) { return r.payment_id === p.id; })[0];
+    if (rr && rr.status !== 'declined') return '<br><span class="hint">' + esc(t(rr.status === 'approved' ? 'refSent' : 'refAskedStaff')) + '</span>';
+    return '<br><button class="chip-btn small no-print" type="button" data-ref-pay="' + p.id + '" style="margin-top:6px">' + esc(t('refStart')) + '</button>';
+  }
+  function wireRefPay(root) {
+    root.querySelectorAll('[data-ref-pay]').forEach(function (b) { b.onclick = async function () {
+      if (!window.confirm(t('refStartConfirm'))) return;
+      b.disabled = true;
+      var r = null; try { r = await sb.rpc('refund_decide', { p_payment: parseInt(b.getAttribute('data-ref-pay'), 10), p_approve: true, p_note: null }); } catch (e) { r = { error: e }; }
+      if (r.error || !(r.data && r.data.ok)) { b.disabled = false; say('payRepMsg', refErrWords(r), 'bad'); return; }
+      var sp = document.createElement('span'); sp.className = 'hint'; sp.textContent = t('refSent'); b.replaceWith(sp);
+      await loadRefunds(); refPaint();
+    }; });
+  }
+  // The referee's side, under a session they paid for and are no longer on.
+  function myPayFor(sid) { var mine = (REFS.myPays || []).filter(function (p) { return String(p.session_id) === String(sid); }); return mine.filter(function (p) { return p.status === 'paid'; })[0] || mine[0]; }
+  function refundLineHtml(x, me) {
+    var pay = myPayFor(x.id); if (!pay || !REFS.on) return '';
+    var rr = REFS.rows.filter(function (r) { return r.payment_id === pay.id; })[0], amt = money(pay.amount_cents || 0);
+    var line = function (k) { return '<div class="hint" style="margin-top:8px">' + esc(t(k).replace('{amt}', amt)) + '</div>'; };
+    if (pay.status === 'refunded') return line('refMineDone');
+    if (rr && rr.status === 'requested') return line('refMineAsked');
+    if (rr && rr.status === 'approved') return line('refMineApproved');
+    if (me && me.status !== 'no_show') return '';     // still on the list, or the session was attended
+    if (S.me.previewing) return line('refMinePaid');
+    if (REFS.ask === pay.id) return '<div class="no-print" style="margin-top:8px"><label class="hint" for="refReason">' + esc(t('refWhy')) + '</label><textarea id="refReason" maxlength="500" style="min-height:60px"></textarea><div class="actions" style="padding:6px 0 0"><button class="btn primary small" data-ref-send="' + pay.id + '">' + esc(t('refSend')) + '</button><button class="btn outline small" data-ref-cancel="1">' + esc(t('neverMind')) + '</button></div></div>';
+    var declined = rr && rr.status === 'declined';
+    return line(declined ? 'refMineDeclined' : 'refMinePaid') + '<div class="no-print" style="margin-top:6px"><button class="btn outline small" data-ref-ask="' + pay.id + '">' + esc(t(declined ? 'refAskAgain' : 'refAsk')) + '</button></div>';
+  }
+  function refundOrphansHtml(list) {
+    if (!REFS.on) return '';
+    var shown = {}; (list || []).forEach(function (x) { shown[String(x.id)] = 1; });
+    var seen = {}, cut = Date.now() - 90 * 86400000;
+    return (REFS.myPays || []).filter(function (p) {
+      var k = String(p.session_id); if (!p.session_id || shown[k] || seen[k] || new Date(p.created_at).getTime() < cut) return false;
+      seen[k] = 1; return true;
+    }).map(function (p0) {
+      var x = { id: p0.session_id }, me = mySignup(x.id), pay = myPayFor(x.id);
+      if (me && ['signed', 'waitlist'].indexOf(me.status) >= 0) me = null;      // the session is over or cancelled: being on its list no longer holds the refund back
+      var body = refundLineHtml(x, me); if (!body) return '';
+      var rr = REFS.rows.filter(function (r) { return r.payment_id === pay.id; })[0], ttl = (REFS.titles || {})[String(x.id)] || (rr && rr.what) || t('paySession');
+      return '<div><b>' + esc(ttl) + '</b>' + body + '</div>';
+    }).join('');
+  }
+  function refBadge() {
+    var el = $('finEntry'); if (!el) return;
+    var n = refWaiting().length, pl = el.querySelector('.pill');
+    if (pl) pl.remove();
+    if (n) el.querySelector('.t').insertAdjacentHTML('afterend', ' <span class="pill bad">' + n + '</span>');
+  }
+  function financeFoldHtml() {
+    var n = refWaiting().length;
+    return fold('finance', t('finFoldTitle'), n || '', '<div class="pad" style="padding-top:8px;padding-bottom:12px">' + refundsHtml() + payRecentHtml() + payReportHtml() + (iCan('payments') ? hoursHtml() : '') + '</div>', n > 0);
+  }
+  function renderFinance() {
+    var host = $('finHome');
+    if (!host) { host = document.createElement('div'); host.id = 'finHome'; $('dayHero').insertAdjacentElement('afterend', host); }
+    host.innerHTML = '<div class="card" style="gap:6px">' + refundsHtml() + payRecentHtml() + payReportHtml() + '</div>' +
+      '<div class="card" style="gap:6px">' + hoursHtml() + '</div>';
+    wireFees(host); wireHours(); wireRefunds(host);
+    refundsFresh();
     // The recent list is read again on a fresh draw, at most once a minute.
     if (!FIN.loading && (!FIN.loaded || Date.now() - (FIN.at || 0) > 60000)) {
       FIN.loading = true; FIN.at = Date.now();
@@ -2260,7 +2404,8 @@
       var byFor = {}; rows.forEach(function (p) { var k = payFor(p), g = byFor[k] || (byFor[k] = { n: 0, c: 0 }); if (p.status === 'paid') { g.n++; g.c += (p.amount_cents || 0); } });
       var forRows = Object.keys(byFor).sort().filter(function (k) { return byFor[k].n; }).map(function (k) { return repLine(k, t('payRepCount').replace('{n}', byFor[k].n), money(byFor[k].c)); }).join('');
       $('payRepOut').innerHTML = '<div style="font-weight:700;padding:8px 0 2px">' + esc(t('payRepTotals').replace('{n}', cnt('paid')).replace('{a}', money(sum('paid'))).replace('{m}', cnt('refunded')).replace('{b}', money(sum('refunded')))) + '</div>' + forRows +
-        repFold('payall', t('payRepEvery'), rows.length, rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span></div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join(''));
+        repFold('payall', t('payRepEvery'), rows.length, rows.map(function (p) { return '<div class="rowline"><div><b>' + esc(p.name || '') + '</b><br><span class="hint">' + esc(payFor(p)) + ', ' + esc(dayShort(todayStr(new Date(p.created_at)))) + '</span>' + refPayBtn(p) + '</div><span class="pill' + (p.status === 'paid' ? ' ok' : ' bad') + '">' + money(p.amount_cents || 0) + ' · ' + esc(t('payStatus.' + p.status)) + '</span></div>'; }).join(''));
+      wireRefPay($('payRepOut'));
       pc.style.display = '';
     };
     if (pc) pc.onclick = function () {
@@ -3465,7 +3610,9 @@
     }
     $('evalsEntry').innerHTML = iCan('evaluations') ? '<a class="rowbtn" href="#coach" style="margin-top:8px"><span><span class="t">' + esc(t('myEvalsTitle')) + '</span>' + (S.myEvalsOpenN ? ' <span class="pillbadge">' + (S.myEvalsOpenN > 99 ? '99+' : S.myEvalsOpenN) + '</span>' : '') + '<br><span class="s">' + esc(t('evalsEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('eodEntry').innerHTML = canEod() ? '<a class="rowbtn" href="#eod" style="margin-top:8px"><span><span class="t">' + esc(t('eodEntry')) + '</span>' + pillBadge('pay') + '<br><span class="s">' + esc(t('eodEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
-    $('setupEntry').innerHTML = canSetup() ? '<a class="rowbtn" href="#setup" style="margin-top:8px"><span><span class="t">' + esc(t('setupEntry')) + '</span><br><span class="s">' + esc(t('setupEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    $('setupEntry').innerHTML = (canSetup() ? '<a class="rowbtn" href="#setup" style="margin-top:8px"><span><span class="t">' + esc(t('setupEntry')) + '</span><br><span class="s">' + esc(t('setupEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '') +
+      ((iCan('setup') || iCan('payments')) && !financeOnly() ? '<a class="rowbtn" href="#setup" id="finEntry" style="margin-top:8px"><span><span class="t">' + esc(t('finEntry')) + '</span><br><span class="s">' + esc(t('finEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '');
+    var fe = $('finEntry'); if (fe) { fe.onclick = function () { FOLD.finance = true; }; refBadge(); }
     $('schedEntry').innerHTML = canSched() ? '<a class="rowbtn" href="#sched" style="margin-top:8px"><span><span class="t">' + esc(t('schedEntry')) + '</span><br><span class="s">' + esc(t('schedEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('emergEntry').innerHTML = canEmerg() ? '<a class="rowbtn" href="#emerg" style="margin-top:8px"><span><span class="t">' + esc(t('emergEntry')) + '</span><br><span class="s">' + esc(t('emergEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('peopleEntry').innerHTML = iCan('people') ? '<a class="rowbtn" href="#people" style="margin-top:8px"><span><span class="t">' + esc(t('peopleEntry')) + '</span>' + pillBadge('names') + '<br><span class="s">' + esc(t('peopleEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
@@ -5177,6 +5324,10 @@
     }).join('') + '</div>', false);
   }
   function renderOps() {
+    var t0 = Date.now();
+    try { return renderOps_(); } finally { var ms = Date.now() - t0; if (ms > 400 && !renderOps.told) { renderOps.told = true; logErr('slow board paint ' + ms + ' ms', 'tab ' + OPS.tab + ', games ' + (OPS.games || []).length + ', alerts ' + (OPS.alerts || []).length + ', focus ' + !!OPS.focus + ', nodes ' + (($('opsBody') || {}).getElementsByTagName ? $('opsBody').getElementsByTagName('*').length : 0)); } }
+  }
+  function renderOps_() {
     // Thumbnails need the venue layouts; fetch once, then repaint.
     if (!MAPS.all) ensureMaps().then(function () { if (location.hash.indexOf('#ops') === 0) renderOps(); });
     var tabs = iCan('people') ? ['board', 'staff', 'protection', 'retain', 'premium', 'bulletins', 'matrix', 'feedback'] : ['board', 'staff', 'protection', 'retain', 'bulletins', 'matrix', 'feedback'];
@@ -5808,6 +5959,7 @@
     VEN.rows = null; await loadVenues_();
     try { var su = await Promise.all([sb.from('sync_units').select('key,site_id,from_date,to_date,synced_at,games,pruned,ms,error').order('from_date'), sb.from('assignr_sites').select('site_id,name,active')]); SU.sync = su[0].data || []; SU.sites2 = su[1].data || []; } catch (e) { SU.sync = []; SU.sites2 = []; }
     try { var fz = await Promise.all([sb.from('fees').select('id,kind,purpose,amount_cents,active'), sb.from('payments').select('id,name,kind,purpose,amount_cents,status,created_at').order('created_at', { ascending: false }).limit(30)]); SU.fees = fz[0].data || []; SU.pays = fz[1].data || []; } catch (e) { SU.fees = []; SU.pays = []; }
+    await loadRefunds();
     var from = shiftDate(todayStr(), -60), to = shiftDate(todayStr(), 60);
     var g = await fetchAll(function () { return sb.from('games').select('venue,site_id,competition').gte('date', from).lte('date', to).order('venue'); });
     var vs = {}, ss = {}, ls = {};
@@ -5848,10 +6000,11 @@
       var tdy = todayStr(), evDone = SU.events.filter(function (e) { return (e.end_date || e.start_date || '') < tdy; }), evOff = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && !e.active; }), evLive = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && e.active; }).sort(function (a, b) { return String(a.start_date || '').localeCompare(String(b.start_date || '')); });
       var evPick = '<div class="pad" style="padding-top:10px"><select id="evJump" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('evJump')) + '</option>' + [[t('evCurrent'), evLive], [t('evOffTitle'), evOff], [t('evCompleted'), evDone]].map(function (grp) { return grp[1].length ? '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.id) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></div>';
       var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues'), suPay = !suFull && iCan('payments');
-      $('setupBody').innerHTML = (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suPay ? '<div class="card" style="gap:6px">' + payRecentHtml() + payReportHtml() + '</div>' : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
+      $('setupBody').innerHTML = (suFull || suPay ? financeFoldHtml() : '') + (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
         (evOff.length ? fold('evoff', t('evOffTitle'), evOff.length, '<div class="list">' + evOff.map(evItem).join('') + '</div>', false) : '') +
         (evDone.length ? fold('evdone', t('evCompleted'), evDone.length, '<div class="list">' + evDone.map(evItem).join('') + '</div>', false) : '')) + (suVen ? venuesSetupHtml() : '') + (suFull ? importSetupHtml() + syncSetupHtml() : '');
       if (suEv) wireSessionsSetup($('setupBody')); if (suVen) wireVenuesSetup($('setupBody')); if (suFull) { wireFees($('setupBody')); wireImport($('setupBody')); } else if (suPay) wireFees($('setupBody'));
+      if (suFull || suPay) { wireHours(); wireRefunds($('setupBody')); }
       if (!suEv) return;
       $('evNew').onclick = function () { SU.ev = blankEvent(); SU.check = null; renderSetup(); };
       $('evJump').onchange = function () { var src = SU.events.filter(function (x) { return x.id === $('evJump').value; })[0]; if (!src) return; SU.ev = JSON.parse(JSON.stringify(src)); SU.ev.venues = SU.ev.venues || []; SU.ev.tools = SU.ev.tools || []; SU.ev.alert_emails = SU.ev.alert_emails || []; SU.check = null; renderSetup(); };
