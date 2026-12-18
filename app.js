@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec d: a referee coach publishes their own saved notes from the
+// (18 Dec e: feedback to the coach. In Review, anyone who holds Review
+// can write a comment to the coach under a note (265); the coach sees
+// it on that note under My notes, with a card on Coaching while it is
+// new. The referee never sees it.
+// 18 Dec d: a referee coach publishes their own saved notes from the
 // game screen (262, the coach_release unlock) and the AI draft is for
 // that unlock too; mentors keep the Review path.
 // 18 Dec c: when a draft cannot be written, the reason the draft
@@ -160,7 +164,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-d';
+  var VERSION = '2026.12.18-e';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -659,6 +663,12 @@
       var m = parseInt(x && x.m, 10);
       return '<div class="mom-line">' + (m > 0 ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', m)) + '</span> ' : '') + esc(String((x && x.t) || '')) + '</div>';
     }).join('') + '</div>';
+  }
+  // A director's feedback to a coach about one note (265).
+  function mineObs(n) { var k = function (v) { return String(v || '').trim().toLowerCase().replace(/\s+/g, ' '); }, o = k(n.observer); return !!o && S.me && ((S.me.nameKeys || []).indexOf(o) >= 0 || o === k(S.me.first_name + ' ' + S.me.last_name)); }
+  function cfbLine(x) {
+    return '<div class="hint cfb" style="border:1px solid var(--gold);border-radius:8px;padding:8px"><b>' + esc(t('cfbFrom').replace('{who}', x.by_title || x.by_name || '')) + '</b>' + (x.by_title && x.by_name ? ' <span class="hint">' + esc(x.by_name) + '</span>' : '') +
+      '<div style="white-space:pre-wrap;font-size:15px;color:var(--ink)">' + esc(x.body || '') + '</div>' + (x.updated_at ? '<span class="hint">' + esc(dayLong(String(x.updated_at).slice(0, 10))) + '</span>' : '') + '</div>';
   }
   async function loadMe() {
     ME_ERR = '';
@@ -3695,6 +3705,18 @@
         if (!fq.error) { S.coach.issueCol = true; (fq.data || []).forEach(function (x) { S.coach.notes.forEach(function (n2) { if (n2.id === x.id) n2.coach_issue = x.coach_issue; }); }); }
       }
     } catch (eF) {}
+    // A director's feedback on the coach's own notes (265), equally tolerant.
+    S.coach.fbOn = false;
+    try {
+      var cIds = S.coach.notes.map(function (x) { return x.id; }).filter(Boolean);
+      S.coach.notes.forEach(function (n2) { n2.fb = []; });
+      for (var ci = 0; ci < cIds.length; ci += 200) {
+        var cq = await sb.from('coach_feedback').select('obs_id,by_name,by_title,body,updated_at,seen_at').in('obs_id', cIds.slice(ci, ci + 200)).order('updated_at', { ascending: false });
+        if (cq.error) break;
+        S.coach.fbOn = true;
+        (cq.data || []).forEach(function (x) { S.coach.notes.forEach(function (n2) { if (n2.id === x.obs_id && mineObs(n2)) n2.fb.push(x); }); });
+      }
+    } catch (eC) {}
     var mine = S.coach.notes.map(function (x) { return x.id; }).filter(Boolean);
     var names = {};
     S.coach.games.forEach(function (g) { ['cr', 'ar1', 'ar2', 'fourth'].forEach(function (k) { if (g[k]) names[g[k]] = 1; }); });
@@ -3811,6 +3833,8 @@
     var dayList = [todayStr()].concat((S.coach.days || []).filter(function (d) { return d > todayStr(); }).slice(0, 6));
     if (dayList.indexOf(coachDay()) < 0) dayList.push(coachDay());
     var dayPicker = dayList.length > 1 ? '<div class="pad" style="padding-top:14px"><div class="hint" style="font-weight:700;padding-bottom:8px">' + esc(t('coachDay')) + '</div><div class="chips">' + dayList.map(function (d) { return '<button class="chip-btn' + (d === coachDay() ? ' on' : '') + '" data-cday="' + d + '">' + esc(d === todayStr() ? t('todayWord') : dayShort(d)) + '</button>'; }).join('') + '</div></div>' : '';
+    var fbNew = S.coach.notes.filter(function (n) { return (n.fb || []).some(function (x) { return !x.seen_at; }); }).length, cf = $('coachFb');
+    if (cf) cf.innerHTML = fbNew ? '<div class="pad" style="padding-top:14px"><a class="rowbtn" href="#coach/notes" style="margin:0;width:100%;border-color:var(--gold)"><span><span class="t">' + esc(t(fbNew === 1 ? 'cfbNewOne' : 'cfbNewN').replace('{n}', fbNew)) + '</span><br><span class="s">' + esc(t('cfbNewHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></div>' : '';
     $('venuePick').innerHTML = expected + dayPicker + (venues.length ? '<div class="pad" style="padding-top:14px"><div class="hint" style="font-weight:700;padding-bottom:8px">' + esc(t('venue')) + '</div>' + venuePicker + '</div>' : '<div class="card"><div class="hint">' + esc(t('noVenuesToday')) + '</div></div>');
     var vsel = $('venueSel'); if (vsel) vsel.onchange = function () { S.coach.venue = vsel.value; renderCoach(); };
     $('venuePick').querySelectorAll('[data-wb]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-wb'); S.coach.wb = S.coach.wb || {}; S.coach.wb.tile = S.coach.wb.tile === k ? null : k; renderCoach(); }; });
@@ -4336,9 +4360,23 @@
       if (ok && readAt) label = t('readBy') + ' ' + dayLong(readAt.slice(0, 10));
       return '<div class="card" style="gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div><b>' + refLink(n.ref_name || '') + '</b> <span class="hint">' + esc(dayLong(n.date)) + (n.field ? ', ' + esc(n.field) : '') + (n.area ? ', ' + esc(t('areas.' + n.area)) : '') + '</span></div><span class="pill' + (ok ? ' ok' : '') + '">' + esc(label) + '</span></div>' +
         '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.match_minute, n.topic) + esc(n.public_notes || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleaned_note ? esc(n.cleaned_note) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (ok ? minTag(n.match_minute, n.topic) + esc(n.final_note || n.cleaned_note || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + momsHtml(n.moments) + (n.coach_tip ? '<div class="hint" style="margin-top:6px"><b>' + esc(t('tipLabel')) + '</b> ' + esc(n.coach_tip) + '</div>' : '') +
+        (n.fb || []).map(cfbLine).join('') +
         (n.coach_issue ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px">' + esc(t('flagNoteSet').replace('{w}', n.coach_issue)) + '</div>' : (n.id ? '<div><button class="linkbtn" data-flagnote="' + n.id + '">' + esc(t('flagNoteBtn')) + '</button></div>' : '')) + '</div>';
     };
-    var recent = S.coach.notes.filter(function (n) { return !n.date || n.date >= cut; }), older = S.coach.notes.filter(function (n) { return n.date && n.date < cut; });
+    // Notes with feedback from a director come first, newest feedback on top.
+    var fbAt = function (n) { return (n.fb && n.fb[0] && String(n.fb[0].updated_at || '')) || ''; };
+    var all = S.coach.notes.slice().sort(function (a, b) { return fbAt(b).localeCompare(fbAt(a)); });
+    var recent = all.filter(function (n) { return fbAt(n) || !n.date || n.date >= cut; }), older = all.filter(function (n) { return !fbAt(n) && n.date && n.date < cut; });
+    // Shown to the coach is seen by the coach: recorded once, never while viewing as someone else.
+    var unseen = S.coach.notes.filter(function (n) { return (n.fb || []).some(function (x) { return !x.seen_at; }); }).map(function (n) { return n.id; });
+    if (unseen.length && !S.me.previewing && !S.coach.fbSeenBusy && $('s-mynotes') && $('s-mynotes').classList.contains('on')) {
+      // Marked here only once the database has it, so a failed call is tried again next time.
+      S.coach.fbSeenBusy = true;
+      sb.rpc('coach_feedback_seen', { p_obs: unseen }).then(function (r) {
+        S.coach.fbSeenBusy = false;
+        if (r && !r.error) S.coach.notes.forEach(function (n) { if (unseen.indexOf(n.id) >= 0) (n.fb || []).forEach(function (x) { if (!x.seen_at) x.seen_at = new Date().toISOString(); }); });
+      }, function () { S.coach.fbSeenBusy = false; });
+    }
     $('myNotesList').innerHTML = S.coach.notes.length ? recent.map(myCard).join('') + (older.length ? fold('mynotes-older', t('olderNotes'), older.length, older.map(myCard).join(''), !recent.length) : '') : '<div class="card"><div class="hint">' + esc(t('noMyNotes')) + '</div></div>';
     $('myNotesList').querySelectorAll('[data-flagnote]').forEach(function (b) {
       b.onclick = async function () {
@@ -4397,6 +4435,17 @@
         (fq2.data || []).forEach(function (x) { REV.notes.forEach(function (n) { if (n.rowNum === x.id) { n.coachIssue = x.coach_issue || ''; n.coachIssueBy = x.coach_issue_by || ''; n.coachIssueAt = x.coach_issue_at || ''; } }); });
       }
     } catch (eF2) {}
+    // Feedback to the coach about a note (265), tolerant before the migration runs.
+    REV.fbOn = false; REV.fb = {};
+    try {
+      var fbIds = REV.notes.map(function (n) { return n.rowNum; }).filter(Boolean);
+      for (var fi = 0; fi < fbIds.length; fi += 200) {
+        var fb2 = await sb.from('coach_feedback').select('obs_id,by_person_id,by_name,by_title,body,updated_at,seen_at').in('obs_id', fbIds.slice(fi, fi + 200)).order('updated_at', { ascending: false });
+        if (fb2.error) break;
+        REV.fbOn = true;
+        (fb2.data || []).forEach(function (x) { (REV.fb[x.obs_id] = REV.fb[x.obs_id] || []).push(x); });
+      }
+    } catch (eF3) {}
   }
   function revStatus(n) {
     var s = String(n.cleanupStatus || 'pending').toLowerCase();
@@ -4444,6 +4493,14 @@
             '<button class="linkbtn" style="color:var(--red)" data-reject="' + n.rowNum + '">' + esc(t('rejectNote')) + '</button>' +
           '</div>' : '')) +
         (n.coachIssue ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px"><b>' + esc(t('revCoachFlag').replace('{by}', n.coachIssueBy || n.observer)) + '</b> ' + esc(n.coachIssue) + (n.coachIssueAt ? ' <span class="hint">(' + esc(String(n.coachIssueAt).slice(0, 10)) + ')</span>' : '') + '</div>' : '') +
+        (REV.fbOn ? (function () {
+          var arr = REV.fb[n.rowNum] || [], mine = arr.filter(function (x) { return String(x.by_person_id) === String(S.me.person_id); })[0];
+          return arr.map(function (x) { return cfbLine(x) + (x.seen_at ? '<div class="hint">' + esc(t('cfbSeen')) + '</div>' : ''); }).join('') +
+            (REV.fbOpen === n.rowNum
+              ? '<label class="hint" for="cfbText">' + esc(t('cfbLabel').replace('{coach}', n.observer || '')) + '</label><textarea id="cfbText" maxlength="2000" style="min-height:90px">' + esc(REV.fbDraft != null ? REV.fbDraft : (mine ? mine.body : '')) + '</textarea><div class="hint">' + esc(t('cfbHint')) + '</div>' +
+                '<div class="actions" style="padding:0"><button class="btn primary small" data-cfb-save="' + n.rowNum + '">' + esc(t('cfbSave')) + '</button><button class="btn outline small" data-cfb-cancel>' + esc(t('cancel')) + '</button></div>'
+              : (S.me.previewing ? '' : '<div><button class="linkbtn" data-cfb-open="' + n.rowNum + '">' + esc(t(mine ? 'cfbChange' : 'cfbAdd')) + '</button></div>'));
+        })() : '') +
         '<div class="msg bad" id="revmsg-' + n.rowNum + '" hidden></div>' +
         (st === 'rejected' ? ((n.dismissReason || n.dismissBy) ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px"><b>' + esc(t('dismissedAs').replace('{by}', n.dismissBy || '')) + '</b> ' + esc(n.dismissReason || '') + (n.dismissAt ? ' <span class="hint">(' + esc(String(n.dismissAt).slice(0, 10)) + ')</span>' : '') + '</div>' : '') + '<div class="actions" style="padding:0"><button class="btn outline small" data-restore="' + n.rowNum + '">' + esc(t('restoreNote')) + '</button></div>' : '') +
         '</div>';
@@ -4457,6 +4514,20 @@
     $('reviewList').querySelectorAll('[data-cancel-edit]').forEach(function (b) { b.onclick = function () { REV.editing = null; REV.draft = ''; renderReview(); }; });
     $('reviewList').querySelectorAll('[data-release-edit]').forEach(function (b) { b.onclick = function () { var n = byRow(b.getAttribute('data-release-edit')); n._text = $('revEdit').value.trim(); if (!n._text) return; runOn([n], 'edit', b); }; });
     $('reviewList').querySelectorAll('[data-reject]').forEach(function (b) { b.onclick = function () { runOn([byRow(b.getAttribute('data-reject'))], 'reject', b); }; });
+    // Feedback to the coach: open the box, save (empty text removes it), cancel.
+    $('reviewList').querySelectorAll('[data-cfb-open]').forEach(function (b) { b.onclick = function () { REV.fbOpen = parseInt(b.getAttribute('data-cfb-open'), 10); REV.fbDraft = null; renderReview(); var ta = $('cfbText'); if (ta) ta.focus(); }; });
+    // What is being typed survives a redraw of the list (a filter, another note's action).
+    var cft = $('cfbText'); if (cft) cft.oninput = function () { REV.fbDraft = cft.value; };
+    $('reviewList').querySelectorAll('[data-cfb-cancel]').forEach(function (b) { b.onclick = function () { REV.fbOpen = null; REV.fbDraft = null; renderReview(); }; });
+    $('reviewList').querySelectorAll('[data-cfb-save]').forEach(function (b) { b.onclick = async function () {
+      var row = parseInt(b.getAttribute('data-cfb-save'), 10), ta = $('cfbText'), body = ta ? ta.value.trim().slice(0, 2000) : '', m = $('revmsg-' + row);
+      b.disabled = true; if (m) m.hidden = true;
+      var r = null; try { r = await sb.rpc('coach_feedback_save', { p_obs: row, p_body: body }); } catch (e) { r = { error: e }; }
+      if (r.error) { b.disabled = false; if (m) { m.hidden = false; m.textContent = t('cfbFail') + ' (' + String(r.error.message || '').slice(0, 160) + ')'; } return; }
+      var arr = (REV.fb[row] || []).filter(function (x) { return String(x.by_person_id) !== String(S.me.person_id); });
+      if (body) arr.unshift({ obs_id: row, by_person_id: S.me.person_id, by_name: (r.data && r.data.by_name) || (S.me.first_name + ' ' + S.me.last_name), by_title: (r.data && r.data.by_title) || '', body: body, updated_at: new Date().toISOString(), seen_at: null });
+      REV.fb[row] = arr; REV.fbOpen = null; REV.fbDraft = null; renderReview();
+    }; });
   }
   function byRow(r) { return REV.notes.filter(function (n) { return String(n.rowNum) === String(r); })[0]; }
   // Email each referee their approved notes (one email per referee per day; the
