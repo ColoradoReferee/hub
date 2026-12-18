@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-17
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec f: the payments and hours reports show totals and short
+// (17 Dec g: the pill glide was too faint and too quick to see: the moving
+// highlight is now gold, solid while it slides, and takes 420 ms;
+// 17 Dec f: the payments and hours reports show totals and short
 // breakdowns; every row sits in a fold; the two dates share one line;
 // 17 Dec e: a home of its own for the Finance title: payments and staff
 // hours (259), and none of the referee's day or tabs;
@@ -140,7 +142,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-f';
+  var VERSION = '2026.12.17-g';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6951,18 +6953,19 @@
       var look = function () { try {
         var r = find(), now = r && Array.prototype.filter.call(r.children, function (c) { return c.classList && c.classList.contains('on'); });
         var to = now && now.length === 1 ? now[0].getBoundingClientRect() : null;
-        if (!to || !to.width || (Math.abs(to.left - from.left) < 2 && Math.abs(to.top - from.top) < 2)) { if (++tries < 40) requestAnimationFrame(look); return; }
+        if (!to || !to.width || (Math.abs(to.left - from.left) < 2 && Math.abs(to.top - from.top) < 2)) { if (++tries < 180) requestAnimationFrame(look); return; }
         var cs = getComputedStyle(now[0]), g = document.createElement('div');
         g.className = 'glide-ghost';
-        g.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px;border-radius:' + cs.borderRadius + ';background:' + (cs.backgroundColor === 'rgba(0, 0, 0, 0)' ? cs.color : cs.backgroundColor) + ';';
+        g.style.cssText = 'left:' + from.left + 'px;top:' + from.top + 'px;width:' + from.width + 'px;height:' + from.height + 'px;border-radius:' + cs.borderRadius + ';background:var(--gold);';
         document.body.appendChild(g);
         var a = g.animate([
-          { transform: 'translate(0,0) scale(1,1)', opacity: 0.45 },
-          { transform: 'translate(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px) scale(' + (to.width / from.width) + ',' + (to.height / from.height) + ')', opacity: 0 }
-        ], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+          { transform: 'translate(0,0) scale(1,1)', opacity: 0.9, offset: 0 },
+          { transform: 'translate(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px) scale(' + (to.width / from.width) + ',' + (to.height / from.height) + ')', opacity: 0.9, offset: 0.75 },
+          { transform: 'translate(' + (to.left - from.left) + 'px,' + (to.top - from.top) + 'px) scale(' + (to.width / from.width) + ',' + (to.height / from.height) + ')', opacity: 0, offset: 1 }
+        ], { duration: 420, easing: 'cubic-bezier(.4,0,.2,1)' });
         g.style.transformOrigin = '0 0';
         var gone = function () { try { g.remove(); } catch (e) {} };
-        a.onfinish = gone; a.oncancel = gone; setTimeout(gone, 600);
+        a.onfinish = gone; a.oncancel = gone; setTimeout(gone, 800);
       } catch (e) {} };
       requestAnimationFrame(look);
     } catch (e) {}
