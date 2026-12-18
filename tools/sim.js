@@ -65,6 +65,7 @@ function qb(table) {
   ['select', 'eq', 'neq', 'gte', 'lte', 'gt', 'lt', 'in', 'not', 'or', 'ilike', 'order', 'limit', 'range', 'is', 'contains', 'upsert', 'insert', 'update', 'delete'].forEach(m => { q[m] = () => q; });
   q.single = () => { q._single = true; return q; }; q.maybeSingle = q.single;
   q.insert = (row) => { (globalThis.__ins = globalThis.__ins || []).push({ table, row }); return q; };   // what was written, for the checks
+  q.update = (row) => { (globalThis.__upd = globalThis.__upd || []).push({ table, row }); return q; };   // what was changed, for the checks
   q.then = (a, b) => ret().then(a, b);
   return q;
 }

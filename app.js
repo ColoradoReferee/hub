@@ -1,6 +1,14 @@
 // app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec e: feedback to the coach. In Review, anyone who holds Review
+// (18 Dec f: from the walkthrough. The Hub notices a newer release when
+// it comes back to the front (a home-screen Hub never reloaded itself);
+// an invitation-only session posts no bulletin and its bulletin shows
+// only to the people on its list; a session can be edited; a session's
+// bulletin shows in the reader's language; Command Center lists the
+// scores sent for the day; a coach sees what other coaches released
+// about a crew without reloading; the busiest month and "to" follow the
+// language.
+// 18 Dec e: feedback to the coach. In Review, anyone who holds Review
 // can write a comment to the coach under a note (265); the coach sees
 // it on that note under My notes, with a card on Coaching while it is
 // new. The referee never sees it.
@@ -164,7 +172,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-e';
+  var VERSION = '2026.12.18-f';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1643,7 +1651,7 @@
     }
     var m = WRAP.me, stat = function (n, l) { return '<div class="stat"><b>' + esc(n == null ? '0' : String(n)) + '</b><i>' + esc(l) + '</i></div>'; };
     var mine = '<div class="stats">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
-      '<div class="stats">' + stat(m.notes, t('wrapNotes')) + stat(m.place ? '#' + m.place : '', t('wrapPlace')) + stat(m.busiest_month || '', t('wrapBusiest')) + '</div>' +
+      '<div class="stats">' + stat(m.notes, t('wrapNotes')) + stat(m.place ? '#' + m.place : '', t('wrapPlace')) + stat(monthLocal(m.busiest_month), t('wrapBusiest')) + '</div>' +
       (m.fitness_date ? '<div class="pad" style="padding-top:6px">' + fitBadgeHtml({ date: m.fitness_date, standard: m.fitness_standard }) + '</div>' : '') +
       (m.first_game ? '<div class="pad hint" style="padding-top:6px">' + esc(t('refFirst')) + ' ' + esc(dayLong(m.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(m.last_game)) + '.</div>' : '<div class="pad hint">' + esc(t('wrapNoGames')) + '</div>') +
       (YEAR[y] && Number(YEAR[y].games) > 0 ? '<div class="pad" style="padding-top:10px"><a class="btn primary" href="#year/' + y + '">' + esc(t('yearOpen').replace('{y}', y)) + '</a></div>' : '');
@@ -1914,7 +1922,27 @@
   }
   function fitBadgeHtml(f) { return f ? '<span class="pill ok fitbadge">' + esc(t('fitBadge').replace('{std}', t('fitStd.' + stdKey(f))).replace('{date}', dayLong(f.date))) + '</span>' : ''; }
   function mySignup(sid) { return SES.mine.filter(function (x) { return String(x.session_id) === String(sid); })[0]; }
-  function sessionLine(x) { return esc(dayLong(x.date)) + (x.start_time ? ', ' + esc(hhmm(x.start_time)) + (x.end_time ? ' to ' + esc(hhmm(x.end_time)) : '') : '') + (x.venue ? ', ' + esc(x.venue) : ''); }
+  function sessionLine(x) { return esc(dayLong(x.date)) + (x.start_time ? ', ' + esc(hhmm(x.start_time)) + (x.end_time ? ' ' + esc(t('timeTo')) + ' ' + esc(hhmm(x.end_time)) : '') : '') + (x.venue ? ', ' + esc(x.venue) : ''); }
+  // The bulletin that announces a session is written from the session, so
+  // each phone can show it in its own language and an edited session
+  // never leaves an old date on Your day.
+  function sesBulText(x, lang) {
+    var keep = S.lang; S.lang = lang || keep;
+    try {
+      return { title: t('sesKind.' + x.kind) + ': ' + x.title,
+        body: t('sesBulletinBody').replace('{when}', sessionLine(x).replace(/&#39;/g, "'").replace(/&amp;/g, '&')) + (x.kind === 'fitness' ? ' ' + stdLine(x) + '. ' + t('fitWaiverBulletin') : '') };
+    } finally { S.lang = keep; }
+  }
+  function sesBulAuto(body) {
+    var b = String(body || '');
+    return ['en', 'es'].some(function (l) { var lead = String((L[l] || {}).sesBulletinBody || '').split('{when}')[0]; return !!lead && b.indexOf(lead) === 0; });
+  }
+  function monthLocal(name) {
+    var i = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'].indexOf(String(name || '').toLowerCase());
+    if (i < 0) return name || '';
+    var m = new Date(2024, i, 15).toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'long' });
+    return m.charAt(0).toUpperCase() + m.slice(1);
+  }
   function sessionById(id) { return SES.list.concat(SES.past).filter(function (y) { return y.id === id; })[0]; }
 
   // ── Verdicts. The test is two parts (three for assistant referees); every part must pass.
@@ -2305,7 +2333,7 @@
       if (!x) { SES.open = null; return sessionsSetupHtml(); }
       var roster = SES.roster || [], n = roster.filter(function (r) { return r.status !== 'withdrawn' && r.status !== 'waitlist'; }).length;
       var res = function (r, k, label) { return '<button class="chip-btn small' + (r.status === k ? ' on' : '') + '" data-ses-res="' + r.id + '" data-res="' + k + '">' + esc(label) + '</button>'; };
-      return '<div class="pad no-print" style="padding-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline small" id="sesBack">' + esc(t('back')) + '</button><button class="btn outline small" id="sesPrint">' + esc(t('print')) + '</button><button class="btn outline small" id="sesClose" style="margin-left:auto">' + esc(x.active ? t('sesCancel') : t('sesReopen')) + '</button><button class="btn outline small" id="sesDelete">' + esc(t('sesDelete')) + '</button></div>' +
+      return '<div class="pad no-print" style="padding-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn outline small" id="sesBack">' + esc(t('back')) + '</button><button class="btn outline small" id="sesPrint">' + esc(t('print')) + '</button><button class="btn outline small" id="sesEdit">' + esc(t('sesEdit')) + '</button><button class="btn outline small" id="sesClose" style="margin-left:auto">' + esc(x.active ? t('sesCancel') : t('sesReopen')) + '</button><button class="btn outline small" id="sesDelete">' + esc(t('sesDelete')) + '</button></div>' +
         '<div class="pad" style="padding-top:12px"><div class="disp" style="font-size:30px">' + esc(x.title) + '</div><div class="hint">' + esc(t('sesKind.' + x.kind)) + '. ' + sessionLine(x) + (x.address ? '. ' + esc(x.address) : '') + '</div><div class="hint">' + n + (x.capacity ? ' / ' + x.capacity : '') + ' ' + esc(t('sesSignedUp')) + '</div></div>' +
         '<div class="card no-print" style="gap:8px"><label class="hint" for="sesVideoUrl">' + esc(t('sesVideoField')) + '</label><input id="sesVideoUrl" type="url" value="' + esc(x.video_url || '') + '" placeholder="https://" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><div class="hint">' + esc(t('sesVideoHint')) + '</div><button class="btn outline small" id="sesVideoSave">' + esc(t('save')) + '</button><div class="msg" id="sesVideoMsg" hidden></div></div>' +
         sesToolsHtml(x, roster) +
@@ -2315,8 +2343,8 @@
     var f = SES.form;
     var inp = function (id, v, type, extra) { return '<input id="' + id + '" type="' + (type || 'text') + '" value="' + esc(v == null ? '' : v) + '" ' + (extra || '') + ' style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">'; };
     var form = !f ? '<div class="pad" style="padding-top:12px"><button class="btn primary" id="sesNew" style="width:100%">' + esc(t('sesNew')) + '</button></div>' :
-      '<div class="card" style="gap:8px"><b>' + esc(t('sesNew')) + '</b><div class="chips">' + ['fitness', 'class', 'clinic'].map(function (k) { return '<button class="chip-btn small' + (f.kind === k ? ' on' : '') + '" data-ses-kind="' + k + '">' + esc(t('sesKind.' + k)) + '</button>'; }).join('') + '</div>' +
-      (f.kind === 'fitness' ? '<label class="hint">' + esc(t('fitStandard')) + '</label><div class="chips">' + Object.keys(FIT).map(function (k) { return '<button class="chip-btn small' + (f.standard === k ? ' on' : '') + '" data-ses-std="' + k + '">' + esc(t('fitStd.' + k)) + '</button>'; }).join('') + '</div><div class="hint">' + esc(stdLine({ standard: f.standard })) + '</div>' : '') +
+      '<div class="card" style="gap:8px"><b>' + esc(t(f.id ? 'sesEditTitle' : 'sesNew')) + '</b>' + (f.id ? '<div class="hint">' + esc(t('sesKind.' + f.kind)) + '. ' + esc(t('sesEditHint')) + '</div>' : '<div class="chips">' + ['fitness', 'class', 'clinic'].map(function (k) { return '<button class="chip-btn small' + (f.kind === k ? ' on' : '') + '" data-ses-kind="' + k + '">' + esc(t('sesKind.' + k)) + '</button>'; }).join('') + '</div>') +
+      (f.kind === 'fitness' && !f.id ? '<label class="hint">' + esc(t('fitStandard')) + '</label><div class="chips">' + Object.keys(FIT).map(function (k) { return '<button class="chip-btn small' + (f.standard === k ? ' on' : '') + '" data-ses-std="' + k + '">' + esc(t('fitStd.' + k)) + '</button>'; }).join('') + '</div><div class="hint">' + esc(stdLine({ standard: f.standard })) + '</div>' : '') +
       '<label class="hint" for="sesTitle">' + esc(t('sesFieldTitle')) + '</label>' + inp('sesTitle', f.title) +
       '<div class="grid2"><div><label class="hint" for="sesDate">' + esc(t('eodDate')) + '</label>' + inp('sesDate', f.date, 'date') + '</div><div><label class="hint" for="sesCap">' + esc(t('sesCapacity')) + '</label>' + inp('sesCap', f.capacity, 'number', 'min="1"') + '</div></div>' +
       '<div class="grid2"><div><label class="hint" for="sesStart">' + esc(t('sesStart')) + '</label>' + inp('sesStart', f.start_time, 'time') + '</div><div><label class="hint" for="sesEnd">' + esc(t('sesEnd')) + '</label>' + inp('sesEnd', f.end_time, 'time') + '</div></div>' +
@@ -2324,10 +2352,10 @@
       '<label class="hint" for="sesAddr">' + esc(t('sesAddress')) + '</label>' + inp('sesAddr', f.address) +
       '<label class="hint" for="sesFee">' + esc(t('sesFee')) + '</label>' + inp('sesFee', f.fee, 'number', 'min="0" step="1" inputmode="decimal"') +
       '<label class="hint" for="sesOpen">' + esc(t('sesOpenTo')) + '</label><select id="sesOpen" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' + ['all', 'regional', 'code', 'invite'].map(function (k) { return '<option value="' + k + '"' + (f.open_to === k ? ' selected' : '') + '>' + esc(t('sesOpen.' + k)) + '</option>'; }).join('') + '</select>' +
-      '<label class="hint" for="sesCode">' + esc(t('sesCodeField')) + '</label>' + inp('sesCode', f.join_code) + '<div class="hint">' + esc(t('sesCodeHint')) + '</div>' +
+      '<label class="hint" for="sesCode">' + esc(t('sesCodeField')) + '</label>' + inp('sesCode', f.join_code) + '<div class="hint">' + esc(t('sesCodeHint')) + (f.id ? ' ' + esc(t('sesCodeKeep')) : '') + '</div>' +
       '<label class="hint" for="sesNotes">' + esc(t('sesNotes')) + '</label><textarea id="sesNotes" style="min-height:70px">' + esc(f.notes || '') + '</textarea>' +
-      '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesBul"' + (f.bulletin ? ' checked' : '') + ' style="width:22px;height:22px"> ' + esc(t('sesBulletin')) + '</label>' +
-      '<div class="actions" style="padding:0"><button class="btn primary" id="sesSave">' + esc(t('sesSave')) + '</button><button class="btn outline" id="sesCancelForm">' + esc(t('neverMind')) + '</button></div><div class="msg" id="sesFormMsg" hidden></div></div>';
+      (f.id ? '' : '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesBul"' + (f.bulletin ? ' checked' : '') + ' style="width:22px;height:22px"> ' + esc(t('sesBulletin')) + '</label><div class="hint">' + esc(t('sesInviteNoBul')) + '</div>') +
+      '<div class="actions" style="padding:0"><button class="btn primary" id="sesSave">' + esc(t(f.id ? 'save' : 'sesSave')) + '</button><button class="btn outline" id="sesCancelForm">' + esc(t('neverMind')) + '</button></div><div class="msg" id="sesFormMsg" hidden></div></div>';
     var item = function (x) { var n = SES.counts[String(x.id)] || 0; return '<a class="item" href="#" data-ses-open="' + x.id + '"><div><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b>' + (x.active ? '' : ' <span class="pill">' + esc(t('evOff')) + '</span>') + '<br><span class="hint">' + sessionLine(x) + '. ' + n + (x.capacity ? ' / ' + x.capacity : '') + ' ' + esc(t('sesSignedUp')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; };
     return '<div class="disp h2">' + esc(t('sesSetupTitle')) + '</div>' + form + (SES.list.length ? '<div class="list">' + SES.list.map(item).join('') + '</div>' : '<div class="pad hint">' + esc(t('sesNone')) + '</div>') +
       (SES.past.length ? fold('sespast', t('sesPast'), SES.past.length, '<div class="list">' + SES.past.map(item).join('') + '</div>', false) : '') +
@@ -2426,13 +2454,33 @@
     root.querySelectorAll('[data-ses-kind]').forEach(function (b) { b.onclick = function () { SES.form.kind = b.getAttribute('data-ses-kind'); SES.form.title = $('sesTitle').value; renderSetup(); }; });
     root.querySelectorAll('[data-ses-std]').forEach(function (b) { b.onclick = function () { SES.form.standard = b.getAttribute('data-ses-std'); SES.form.title = $('sesTitle').value; renderSetup(); }; });
     var sv = $('sesSave'); if (sv) sv.onclick = async function () {
-      var f = SES.form; f.title = $('sesTitle').value.trim(); f.date = $('sesDate').value; f.capacity = $('sesCap').value ? parseInt($('sesCap').value, 10) : null; f.start_time = $('sesStart').value || null; f.end_time = $('sesEnd').value || null; f.venue = $('sesVenue').value.trim(); f.address = $('sesAddr').value.trim(); f.open_to = $('sesOpen').value; f.join_code = $('sesCode').value.trim(); f.notes = $('sesNotes').value.trim(); f.bulletin = $('sesBul').checked; f.fee = $('sesFee').value;
+      var f = SES.form; f.title = $('sesTitle').value.trim(); f.date = $('sesDate').value; f.capacity = $('sesCap').value ? parseInt($('sesCap').value, 10) : null; f.start_time = $('sesStart').value || null; f.end_time = $('sesEnd').value || null; f.venue = $('sesVenue').value.trim(); f.address = $('sesAddr').value.trim(); f.open_to = $('sesOpen').value; f.join_code = $('sesCode').value.trim(); f.notes = $('sesNotes').value.trim(); f.bulletin = !!($('sesBul') && $('sesBul').checked); f.fee = $('sesFee').value;
       if (!f.title || !f.date) { say('sesFormMsg', t('sesNeedTitleDate'), 'bad'); return; }
       sv.disabled = true;
+      if (f.id) {
+        // Changing a session that exists: the sign-ups stay with it.
+        var was = sessionById(f.id);
+        var upd = { title: f.title, date: f.date, start_time: f.start_time, end_time: f.end_time, venue: f.venue, address: f.address, capacity: f.capacity, open_to: f.open_to, notes: f.notes, fee_cents: f.fee && parseFloat(f.fee) > 0 ? Math.round(parseFloat(f.fee) * 100) : null };
+        if (f.open_to !== 'code') upd.join_code = null; else if (f.join_code) upd.join_code = f.join_code;
+        var ru = await sb.from('sessions').update(upd).eq('id', f.id).select('id');
+        if (ru.error || !(ru.data || []).length) { sv.disabled = false; say('sesFormMsg', (ru.error && ru.error.message) || t('sesEditFailed'), 'bad'); return; }
+        // Its bulletin, when it has one, follows the new title and date.
+        // Bulletins are written only through their own functions, so the old
+        // one is cleared and a new one posted. Only this session's own
+        // bulletin (same title, ending on its old date, words the Hub wrote).
+        if (was) { try {
+          var olds = [sesBulText(was, 'en').title, sesBulText(was, 'es').title];
+          var ob = await sb.from('announcements').select('id,body,end_date').in('title', olds).eq('active', true).eq('end_date', was.date);
+          var mineB = ((ob && ob.data) || []).filter(function (b) { return sesBulAuto(b.body); });
+          for (var bi = 0; bi < mineB.length; bi++) await sb.rpc('clear_bulletin', { p_id: mineB[bi].id });
+          if (mineB.length && f.open_to !== 'invite') { var nw = sesBulText(f); await sb.rpc('post_bulletin', { p_title: nw.title, p_body: nw.body, p_start: todayStr(), p_end: f.date, p_severity: 'info' }); }
+        } catch (e) {} }
+        SES.form = null; await loadSessions_(); await openSession(f.id); return;
+      }
       var r = await sb.from('sessions').insert({ org_id: S.me.org_id, kind: f.kind, title: f.title, date: f.date, start_time: f.start_time, end_time: f.end_time, venue: f.venue, address: f.address, capacity: f.capacity, open_to: f.open_to, join_code: f.open_to === 'code' && f.join_code ? f.join_code : null, notes: f.notes, standard: f.kind === 'fitness' ? f.standard : null, fee_cents: f.fee && parseFloat(f.fee) > 0 ? Math.round(parseFloat(f.fee) * 100) : null, created_by: S.me.first_name + ' ' + S.me.last_name });
       if (r.error) { sv.disabled = false; say('sesFormMsg', r.error.message, 'bad'); return; }
       // A bulletin so referees hear about it on Your day without anyone sending an email.
-      if (f.bulletin) { try { await sb.rpc('post_bulletin', { p_title: t('sesKind.' + f.kind) + ': ' + f.title, p_body: t('sesBulletinBody').replace('{when}', sessionLine(f).replace(/&#39;/g, "'").replace(/&amp;/g, '&')) + (f.kind === 'fitness' ? ' ' + stdLine(f) + '. ' + t('fitWaiverBulletin') : ''), p_start: todayStr(), p_end: f.date, p_severity: 'info' }); } catch (e) {} }
+      if (f.bulletin && f.open_to !== 'invite') { try { var nb2 = sesBulText(f); await sb.rpc('post_bulletin', { p_title: nb2.title, p_body: nb2.body, p_start: todayStr(), p_end: f.date, p_severity: 'info' }); } catch (e) {} }
       SES.form = null; await loadSessions_();
       var made = SES.list.concat(SES.past).filter(function (y) { return y.title === f.title && y.date === f.date; }).sort(function (a, b) { return b.id - a.id; })[0];
       if (made) await openSession(made.id); else renderSetup();
@@ -2495,7 +2543,12 @@
     var pr = $('sesPrint'); if (pr) pr.onclick = function () { window.print(); };
     var ex = $('sesExport'); if (ex) ex.onclick = function () { ex.disabled = true; exportFitnessSubmission().then(function () { ex.disabled = false; }); };
     var cl = $('sesClose'); if (cl) cl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesCancelConfirm'))) return; await sb.from('sessions').update({ active: !x.active }).eq('id', x.id); SES.open = null; await loadSessions_(); renderSetup(); };
-    var dl = $('sesDelete'); if (dl) dl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesDeleteConfirm').replace('{title}', x.title))) return; var r = await sb.from('sessions').delete().eq('id', x.id); if (r.error) { say('fitMsg', r.error.message, 'bad'); return; } SES.open = null; await loadSessions_(); renderSetup(); };
+    var sed = $('sesEdit'); if (sed) sed.onclick = function () {
+      var x = sessionById(SES.open); if (!x) return;
+      SES.form = { id: x.id, kind: x.kind, standard: x.standard, bulletin: false, title: x.title || '', date: x.date, capacity: x.capacity || '', start_time: hhmm(x.start_time), end_time: hhmm(x.end_time), venue: x.venue || '', address: x.address || '', open_to: x.open_to || 'all', notes: x.notes || '', fee: x.fee_cents ? String(x.fee_cents / 100) : '', join_code: '' };
+      SES.open = null; renderSetup(); var st0 = $('sesTitle'); if (st0) st0.scrollIntoView({ block: 'center' });
+    };
+    var dl = $('sesDelete'); if (dl) dl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesDeleteConfirm').replace('{title}', x.title))) return; var r = await sb.from('sessions').delete().eq('id', x.id); if (r.error) { say('fitMsg', r.error.message, 'bad'); return; } try { var db0 = await sb.from('announcements').select('id,body').in('title', [sesBulText(x, 'en').title, sesBulText(x, 'es').title]).eq('active', true).eq('end_date', x.date); ((db0 && db0.data) || []).filter(function (b) { return sesBulAuto(b.body); }).forEach(function (b) { sb.rpc('clear_bulletin', { p_id: b.id }); }); } catch (e) {} SES.open = null; await loadSessions_(); renderSetup(); };
     root.querySelectorAll('[data-ses-res]').forEach(function (b) { b.onclick = async function () {
       var id = parseInt(b.getAttribute('data-ses-res'), 10), st = b.getAttribute('data-res');
       var r = await sb.from('session_signups').update({ status: st, updated_at: new Date().toISOString() }).eq('id', id);
@@ -3348,9 +3401,15 @@
     renderWrap();
     if (ER.prog === undefined) { ER.prog = null; sb.rpc('eval_progress').then(function (pr) { ER.prog = pr.data || null; var el = $('evalProg'); if (el) el.innerHTML = progressHtml(ER.prog); }); }
     $('evalLine').innerHTML = coachEvalHtml + '<div id="evalProg">' + progressHtml(ER.prog) + '</div>' + (myEval ? '<div class="card" style="border-color:var(--gold);gap:4px"><b>' + esc(t('evalReqTitle')) + '</b><div>' + esc(dayLong(myEval.game_date)) + ', ' + esc(myEval.venue || '') + '. ' + esc(t('evalPurpose.' + myEval.purpose)) + '. ' + esc(t('evalStatus.' + myEval.status)) + '</div></div>' : '');
-    $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin plain"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.slice(0, 2).map(function (b) {
+    $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin plain"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.map(function (b) {
       // A bulletin that announces a class or test carries its own Sign up.
-      var ses = (SES.list || []).filter(function (x) { return b.title && b.title.slice(-(x.title || '').length - 2) === ': ' + x.title; })[0];
+      var cand = (SES.list || []).filter(function (x) { return b.title && b.title.slice(-(x.title || '').length - 2) === ': ' + x.title; });
+      var ses = cand.filter(function (x) { return x.date === b.end_date; })[0] || (cand.length === 1 ? cand[0] : null);
+      return { b: b, ses: ses || cand[0], own: !!ses };
+    // An invitation-only session is announced only to the people on its list.
+    }).filter(function (p) { return !(p.ses && p.ses.open_to === 'invite' && !mySignup(p.ses.id)); }).slice(0, 2).map(function (p) {
+      var b = p.b, ses = p.ses;
+      if (ses && p.own && sesBulAuto(b.body)) { var bt = sesBulText(ses); b = { title: bt.title, body: bt.body, severity: b.severity }; }
       var act = !ses ? '' : mySignup(ses.id) ? '<span class="pill ok">' + esc(t('bulSigned')) + '</span>' : '<button class="btn outline small" data-bul-ses="' + ses.id + '">' + esc(t('sesSignUp')) + '</button>';
       return '<div class="bulletin' + (b.severity && b.severity !== 'info' ? ' hot' : '') + '"><div class="bul-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 10v4h3l7 4V6l-7 4H4z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path><path d="M18 9a4 4 0 010 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg><span>' + esc(t('bulTag')) + '</span><span class="bul-from">' + esc(t('fromState')) + '</span></div>' +
         (b.title ? '<div class="bul-title">' + esc(b.title) + '</div>' : '') + '<div class="text">' + esc(b.body || '') + '</div>' + (act ? '<div class="bul-act">' + act + '</div>' : '') + '</div>';
@@ -3890,6 +3949,22 @@
       ((S.coach.evals || []).some(function (r) { return String(r.game_id) === String(g.game_id); }) ? '<div class="pad" style="padding-top:12px"><a class="rowbtn" style="margin:0;width:100%;border-color:var(--red)" href="evaluator.html?gameId=' + esc(g.game_id) + '"><span><span class="t">' + esc(t('evaluatorOpen')) + '</span><br><span class="s">' + esc(t('evaluatorHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></div>' : '') +
       oneScreenHtml(g, crew, signed);
     wireOneScreen(g, crew, signed, id, crewKey && g[crewKey] ? crewKey : null);
+    priorRefresh(g);
+  }
+  // What other coaches have released about this crew, read again when the
+  // game is opened and after a publish, so nobody needs to reload to see it.
+  async function priorRefresh(g) {
+    var names = ['cr', 'ar1', 'ar2', 'fourth'].map(function (k) { return g[k]; }).filter(Boolean);
+    if (!names.length || !navigator.onLine) return;
+    try {
+      var r = await sb.from('observations').select('ref_name,date,observer,rater_role,final_note,cleaned_note,area' + OBS_MIN).in('ref_name', names).in('cleanup_status', ['approved', 'edited']).order('date', { ascending: false }).limit(200);
+      if (r.error || !S.coach.game || String(S.coach.game.game_id) !== String(g.game_id)) return;
+      S.coach.seen = S.coach.seen || {};
+      names.forEach(function (n) { S.coach.seen[key(n)] = []; });
+      (r.data || []).forEach(function (o) { var k = key(o.ref_name); (S.coach.seen[k] = S.coach.seen[k] || []).push(o); });
+      var body = $('coachGameBody'); if (!body) return;
+      body.querySelectorAll('[data-prior]').forEach(function (el) { el.innerHTML = priorNotesHtml(el.getAttribute('data-prior')); });
+    } catch (e) {}
   }
   // ── One screen per game: a box for the crew and one per official, one
   // Save. Drafts stay on the phone as the coach types; a note that cannot
@@ -4054,7 +4129,7 @@
       return '<div class="obx' + (d.text ? ' has' : '') + '" data-box="' + k + '">' +
         '<div class="obx-head"><div><div class="t">' + esc(isCrew ? t('boxCrew') : name) + '</div><div class="s">' + (isCrew ? esc(t('boxCrewHint')) : esc(t('role.' + k)) + '. ' + seenLine(name)) + '</div></div>' +
         '<div class="obx-tools">' + (Mic.ok() ? '<button class="btn outline small" type="button" data-mic aria-pressed="false">' + esc(t('micTalk')) + '</button>' : '') + (isCrew ? '' : '<a class="btn outline small" href="#ref/' + encodeURIComponent(name) + '">' + esc(t('refCardTitle')) + '</a>') + '</div></div>' +
-        (isCrew ? '' : priorNotesHtml(name)) +
+        (isCrew ? '' : '<div data-prior="' + esc(name) + '">' + priorNotesHtml(name) + '</div>') +
         '<div data-momfor="' + k + '"></div>' +
         '<textarea data-f="text" aria-label="' + esc(isCrew ? t('boxCrew') : name) + '" placeholder="' + esc(t(isCrew ? 'boxCrewPh' : 'notePlaceholder')) + '">' + esc(d.text || '') + '</textarea>' +
         '<div class="hint" data-michint hidden></div>' +
@@ -4150,6 +4225,7 @@
         var k = Number(r.data && r.data.released) || 0;
         if (k) mine0.forEach(function (x) { x.cleanup_status = 'approved'; x.final_note = x.public_notes; });
         pubDone += k; pubPaint(k ? '' : t('pubNone'), 'nudge');
+        if (k) priorRefresh(g);
       };
     };
     var momLine = function (x, withWho) { return (x.min ? '<span class="pill">' + esc(t('noteMinuteTag').replace('{m}', x.min)) + '</span> ' : '') + (withWho ? '<b>' + esc(t('momWho.' + x.who)) + '</b> ' : '') + esc(x.text); };
@@ -4949,8 +5025,10 @@
       sb.from('alerts').select('id,kind,game_id,ref_name,position,game_date,venue,field,kickoff,age_group,detail,status,seen_by').gte('game_date', todayStr()).order('game_date').order('kickoff').limit(300),
       sb.from('late_notices').select('id,game_id,ref_name,venue,field,eta_min,created_at,ack_by,ack_at').eq('date', OPS.date),
       iCan('command_center') ? sb.rpc('unreported_games', { p_days: 7 }) : Promise.resolve({ data: null }),
-      (iCan('command_center') || iCan('scheduling')) ? sb.rpc('assignr_pending') : Promise.resolve({ data: null })
+      (iCan('command_center') || iCan('scheduling')) ? sb.rpc('assignr_pending') : Promise.resolve({ data: null }),
+      sb.from('scores').select('game_id,home_score,away_score,status,entered_by,created_at').eq('date', OPS.date).limit(1000)
     ]);
+    OPS.scores = {}; ((r[9] && r[9].data) || []).forEach(function (x) { OPS.scores[String(x.game_id)] = x; });
     OPS.unreported = r[7] && r[7].data || null;
     OPS.e5 = r[8] && r[8].data || null;
     if (r[0].error) { OPS.error = r[0].error.message || String(r[0].error); return; }   // keep what we have, say why
@@ -5085,6 +5163,19 @@
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (x, y) { return (y.tier - x.tier) || String(x.name || '').localeCompare(String(y.name || '')); });
   }
+  // Scores the crews have sent for the day on the board: where a score
+  // goes after a referee presses Send, and which finished games have none.
+  function scoresCardHtml() {
+    var now = Date.now(), sc = OPS.scores || {};
+    var gs = (OPS.games || []).filter(function (g) { return !isHQ(g) && !isCoachSlot(g) && new Date(g.kickoff).getTime() < now; });
+    if (!gs.length) return '';
+    var have = gs.filter(function (g) { var x = sc[String(g.game_id)]; return x && x.home_score != null; }).length;
+    return fold('opsscores', t('opsScoresTitle'), have + ' / ' + gs.length, '<div class="pad" style="padding-top:8px;padding-bottom:10px"><div class="hint" style="padding-bottom:8px">' + esc(t('opsScoresHint')) + '</div>' + gs.map(function (g) {
+      var x = sc[String(g.game_id)], ok = x && x.home_score != null;
+      return '<div class="rowline"><div><b>' + clock(g.kickoff) + ', ' + esc(g.venue || '') + (g.field ? ' ' + esc(fieldShort(g.field)) : '') + '</b><br><span class="hint">' + esc(g.home || '') + ' v ' + esc(g.away || '') + (ok && x.entered_by ? '. ' + esc(x.entered_by) : '') + '</span></div>' +
+        (ok ? '<b class="disp" style="font-size:24px;white-space:nowrap">' + esc(x.home_score) + ' : ' + esc(x.away_score) + '</b>' : '<span class="pill" style="white-space:nowrap">' + esc(t('opsScoreNone')) + '</span>') + '</div>';
+    }).join('') + '</div>', false);
+  }
   function renderOps() {
     // Thumbnails need the venue layouts; fetch once, then repaint.
     if (!MAPS.all) ensureMaps().then(function () { if (location.hash.indexOf('#ops') === 0) renderOps(); });
@@ -5163,7 +5254,7 @@
             return '<div class="item" style="flex-direction:column;align-items:stretch;gap:2px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px"><div class="when"><div class="disp">' + esc(clock(g.kickoff)) + '</div><div class="sub">' + esc(g.field || '') + ', ' + esc(g.age_group || '') + (g.game_num ? ', ' + esc(g.game_num) : '') + '</div></div>' + (iCan('scheduling') && !edit ? '<button class="linkbtn" data-switch="' + esc(g.game_id) + '">' + esc(t('change')) + '</button>' : '') + '</div><div class="crewline">' + crew + '</div>' + (warn.length ? '<div class="hint" style="color:#8A6A00;font-weight:700">' + esc(t('alertOnGame').replace('{n}', warn.length)) + '</div>' : '') + form + '</div>';
           }).join('') + '</div>';
       }
-          body += unCard + e5Card;
+          body += scoresCardHtml() + unCard + e5Card;
     } else if (OPS.tab === 'staff') {
       var venuesToday = {}; OPS.games.forEach(function (g) { if (g.venue) venuesToday[g.venue] = 1; });
       body = '<div class="pad lead" style="padding-top:12px">' + esc(t('staffLead2')) + '</div>' +
@@ -7743,6 +7834,52 @@
     });
     window.addEventListener('hashchange', liveSync);
     window.addEventListener('focus', refreshIfStale);
+  }
+  // A Hub saved to the home screen is never reloaded by the phone: it comes
+  // back from memory exactly as it was left, so it kept the old release
+  // until someone force-closed it. When the Hub comes back to the front it
+  // asks the site which release is current. Away five minutes or more and
+  // nothing typed or running: it reloads. Otherwise a line above the tabs
+  // offers it.
+  var REL = { at: 0, busy: false, next: '', hid: 0 };
+  document.addEventListener('visibilitychange', function () { if (document.hidden) REL.hid = Date.now(); else releaseCheck(); });
+  window.addEventListener('focus', releaseCheck);
+  window.addEventListener('pageshow', releaseCheck);
+  function relNewer(a, b) {
+    var pa = String(a).split('-'), pb = String(b).split('-');
+    if (pa[0] !== pb[0]) return pa[0] > pb[0];
+    var sa = pa[1] || '', sb2 = pb[1] || '';
+    return sa.length !== sb2.length ? sa.length > sb2.length : sa > sb2;
+  }
+  // Words typed into any box on screen and not yet saved, or a fitness
+  // test being paced: a reload would lose them.
+  function relBusy() {
+    if (typing() || LOADING || (window.Pacer && Pacer.state && Pacer.state.on)) return true;
+    var els = document.querySelectorAll('textarea, input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="tel"], input[type="date"], input[type="time"], input:not([type])');
+    for (var i = 0; i < els.length; i++) { var e = els[i]; if (e.offsetParent !== null && e.value !== e.defaultValue) return true; }
+    return false;
+  }
+  function releaseCheck() {
+    if (REL.busy || document.hidden || !navigator.onLine) return;
+    if (REL.next) { releaseOffer(); return; }
+    if (Date.now() - REL.at < 5 * 60000) return;
+    REL.busy = true; REL.at = Date.now();
+    fetch('index.html?hubrc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+      REL.busy = false;
+      var m = /app\.js\?v=(\d{4}\.\d{2}\.\d{2}-[a-z]+)/.exec(h || '');
+      if (!m || !relNewer(m[1], VERSION)) return;   // same release, or a copy older than this one
+      REL.next = m[1]; releaseOffer();
+    }).catch(function () { REL.busy = false; });
+  }
+  function releaseOffer() {
+    var tried = ''; try { tried = sessionStorage.getItem('hub-rel-tried') || ''; } catch (e) {}
+    var away = REL.hid && Date.now() - REL.hid >= 5 * 60000;
+    if (away && !relBusy() && tried !== REL.next) { try { sessionStorage.setItem('hub-rel-tried', REL.next); } catch (e) {} location.reload(); return; }
+    if ($('relBar')) return;
+    var bar = document.createElement('div'); bar.id = 'relBar'; bar.className = 'relbar';
+    bar.innerHTML = '<span>' + esc(t('relReady')) + '</span><button class="btn primary small" id="relGo">' + esc(t('relUpdate')) + '</button>';
+    document.body.appendChild(bar);
+    $('relGo').onclick = function () { try { sessionStorage.setItem('hub-rel-tried', REL.next); } catch (e) {} location.reload(); };
   }
 
   // ── Boot ─────────────────────────────────────────────────────────

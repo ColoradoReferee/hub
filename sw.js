@@ -1,4 +1,5 @@
-// sw.js · Colorado Referees Hub service worker · 2026-12-16
+// sw.js · Colorado Referees Hub service worker · 2026-12-18
+// (18 Dec: the release check, index.html?hubrc=, is left to the network.)
 // (16 Dec: shows the "new feedback is waiting" notification and opens the
 // Hub on Notes when it is tapped. The push carries no content: the words
 // are here and say nothing about the note. English, unless the person
@@ -52,6 +53,8 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') { return; }
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) { return; }
+  // The Hub asking which release is current: always the network, never kept.
+  if (url.searchParams.has('hubrc')) { return; }
 
   if (req.mode === 'navigate') {
     e.respondWith(

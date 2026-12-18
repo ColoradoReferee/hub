@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-17
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-18
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -941,6 +941,18 @@ window.LANG = {
     sesOpenTo: 'Who may sign up',
     sesNotes: 'What to bring, what to expect',
     sesSave: 'Create',
+    sesEdit: 'Edit',
+    sesCodeKeep: 'Leave it blank to keep the code it has now.',
+    sesEditTitle: 'Edit this session',
+    sesEditHint: 'Everyone already signed up stays signed up.',
+    sesEditFailed: 'The change could not be saved.',
+    sesInviteNoBul: 'Invitation only: no bulletin is posted. Open the session and use Add a list to put the invited people on it.',
+    timeTo: 'to',
+    opsScoresTitle: 'Scores sent, this day',
+    opsScoresHint: 'Games that have kicked off. A score shows here as soon as the crew sends it.',
+    opsScoreNone: 'No score yet',
+    relReady: 'A new version of the Hub is ready.',
+    relUpdate: 'Update now',
     sesNeedTitleDate: 'A title and a date, please.',
     sesSignedUp: 'signed up',
     sesNone: 'Nothing scheduled. Create one and referees see it on Your day.',
@@ -2686,6 +2698,18 @@ window.LANG = {
     sesOpenTo: 'Quién puede inscribirse',
     sesNotes: 'Qué traer, qué esperar',
     sesSave: 'Crear',
+    sesEdit: 'Editar',
+    sesCodeKeep: 'Déjalo en blanco para conservar el código actual.',
+    sesEditTitle: 'Editar esta sesión',
+    sesEditHint: 'Quienes ya se inscribieron siguen inscritos.',
+    sesEditFailed: 'No se pudo guardar el cambio.',
+    sesInviteNoBul: 'Solo por invitación: no se publica boletín. Abre la sesión y usa Agregar una lista para poner a las personas invitadas.',
+    timeTo: 'a',
+    opsScoresTitle: 'Marcadores enviados, este día',
+    opsScoresHint: 'Partidos que ya empezaron. El marcador aparece aquí en cuanto el equipo arbitral lo envía.',
+    opsScoreNone: 'Sin marcador',
+    relReady: 'Hay una nueva versión del Hub.',
+    relUpdate: 'Actualizar',
     sesNeedTitleDate: 'Título y fecha, por favor.',
     sesSignedUp: 'inscritos',
     sesNone: 'Nada programado. Crea una y los árbitros la ven en Tu día.',
