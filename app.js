@@ -1,6 +1,8 @@
-// app.js · Colorado Referees Hub · 2026-12-17
+// app.js · Colorado Referees Hub · 2026-12-18
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (17 Dec i: the week by week registration chart drew counts on a percent
+// (18 Dec a: the guardian approval on a referee's contact card read
+// "Invalid Date"; it now shows the day the approval was recorded;
+// 17 Dec i: the week by week registration chart drew counts on a percent
 // scale with every date written out; it now fits its numbers, places points
 // by date and writes only a few dates. Switching the year in Your year shows
 // the loader and keeps each year once read;
@@ -148,7 +150,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.17-i';
+  var VERSION = '2026.12.18-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -6184,7 +6186,7 @@
     var h = '<div class="no-print" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px">';
     if (ct.minor) {
       h += ct.guardian_ok
-        ? '<span class="pill ok" style="align-self:flex-start">' + esc(t('opsGuardianOk')) + (ct.guardian_at ? ', ' + esc(dayLong(ct.guardian_at)) : '') + '</span>'
+        ? '<span class="pill ok" style="align-self:flex-start">' + esc(t('opsGuardianOk')) + (ct.guardian_at && !isNaN(new Date(String(ct.guardian_at).length === 10 ? ct.guardian_at + 'T12:00:00' : ct.guardian_at)) ? ', ' + esc((function (d) { return isNaN(d) ? '' : d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); })(new Date(String(ct.guardian_at).length === 10 ? ct.guardian_at + 'T12:00:00' : ct.guardian_at))) : '') + '</span>'
         : '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('opsNeedGuardian')) + '</div>' +
           (iCan('people') ? '<button class="btn outline small" id="opsConsent">' + esc(t('opsConsentBtn')) + '</button>' : '');
     }
