@@ -1,6 +1,9 @@
-// app.js · Colorado Referees Hub · 2026-12-18
+// app.js · Colorado Referees Hub · 2026-12-19
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (18 Dec j: the notebook's search also looks in game notes and personal
+// (19 Dec a: Assignor reference, canceled games: weekend weather or field
+// closure is 2 hours' notice, not 3, and the 6:30 am line is gone, as
+// Referee Operations asked. The Library's referee section says the same.
+// 18 Dec j: the notebook's search also looks in game notes and personal
 // notes, and a game note keeps the name of the official it was written
 // about (271), so a later crew change does not move it.
 // 18 Dec i: the coach's notebook (270). My notes becomes My notebook:
@@ -191,7 +194,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.18-j';
+  var VERSION = '2026.12.19-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
