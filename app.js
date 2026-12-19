@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-19
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (19 Dec a: Assignor reference, canceled games: weekend weather or field
+// (19 Dec b: Assignor reference, weekly calendar: the weekend weather
+// cutoff is 2 hours before the first game of the day for that program,
+// no fixed clock time, as Referee Operations asked.
+// 19 Dec a: Assignor reference, canceled games: weekend weather or field
 // closure is 2 hours' notice, not 3, and the 6:30 am line is gone, as
 // Referee Operations asked. The Library's referee section says the same.
 // 18 Dec j: the notebook's search also looks in game notes and personal
@@ -194,7 +197,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.19-a';
+  var VERSION = '2026.12.19-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
