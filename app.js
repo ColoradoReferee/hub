@@ -1,6 +1,8 @@
 // app.js · Colorado Referees Hub · 2026-12-22
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (22 Dec b: people who run a class have an Instructor side on Your day, one
+// (22 Dec c: the Instructor side says when to press PASSED in the Learning
+// Center; the Assignr account follows about 3 days later.
+// 22 Dec b: people who run a class have an Instructor side on Your day, one
 // switch away from the referee side (class.js, 275). The class teacher
 // signs in to the class and nothing else.
 // 22 Dec a: Program Snapshot asks five questions and answers each with one
@@ -216,7 +218,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.22-b';
+  var VERSION = '2026.12.22-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page

@@ -137,6 +137,7 @@ const REJ = [];
           if (!/Day 11 of 45/.test(tx()) || !/duration, start and restart/.test(tx())) fail('today is wrong: ' + tx().slice(0, 120));
           const nums = [...c().querySelectorAll('.cls-stats b')].map(b => b.textContent).join(); if (nums !== '2,2,1,1') fail('counts are ' + nums + ', not 2,2,1,1');
           if (!/You are needed next: Tue, Feb 2/.test(tx())) fail('the next needed day is wrong');
+          if (!/Press PASSED/.test(tx())) fail('the PASSED reminder is missing');
           if (c().querySelector('i')) fail('a name was drawn as code');
           globalThis.__cls = [];
           c().querySelector('[data-st="0:2"]').click(); await wait(20); c().querySelector('[data-num="4"]').click(); c().querySelector('[data-save]').click(); await wait(80);
@@ -155,6 +156,7 @@ const REJ = [];
           if ($w('homeSwitch')) fail('the teacher sees a switch');
           if (c.querySelector('[data-st],[data-add],[data-check],[data-off],textarea')) fail('the teacher can change something');
           if (!/Needs a nudge/.test(c.textContent) || !c.querySelector('[data-csv]') || !/Last checked against the Learning Center: Fri, Jan 15/.test(c.textContent)) fail('the teacher view is incomplete');
+          if (/PASSED/.test(c.textContent)) fail('the teacher is told to press PASSED');
           if (!w.document.body.classList.contains('class-only')) fail('the tabs still show for the teacher');
         }
       } else if ($w('homeSwitch') || $w('classHome')) fail('shown to ' + who);

@@ -1,5 +1,6 @@
 // class.js · Colorado Referees Hub · the class: Instructor side and teacher view
-// v2026.12.22-b · 2026-12-22 · first release
+// v2026.12.22-c · 2026-12-22 · says when to press PASSED in the Learning Center
+// (b: first release)
 // Drawn on Your day by app.js for the people who run a class. The database
 // (275) decides who that is and what they may change; this only draws it.
 (function () {
@@ -57,7 +58,7 @@
       need: 'You are needed next', needYou: 'You are needed today', guest: 'A guest visits', room: 'Lead Instructor in the room', roomG: 'Guest in the room', roomLG: 'Lead Instructor and a guest in the room',
       should: 'Modules done by the end of today: {m} of {t}', pace: 'On pace', behind: 'Behind', none: 'No report yet', cert: 'Certified', gBehind: 'Needs a nudge', gPace: 'On pace', gCert: 'Certified', of: '{a} of {b}', said: 'reported {d}',
       demo: 'Practice class. These students are made up. They leave when the first real student is added.', empty: 'No students yet.', emptyT: 'No students yet. The Lead Instructor adds the class list.',
-      check: 'Friday check', checkHint: 'Open the Learning Center beside this page. Tap any student whose number is wrong and fix it. Then press the button.', checkBtn: 'Everyone matches the Learning Center', checked: 'Last checked against the Learning Center: {d}', never: 'Not yet checked against the Learning Center.',
+      check: 'Friday check', checkHint: 'Open the Learning Center beside this page. Tap any student whose number is wrong and fix it. Then press the button.', pass: 'Modules and field session done? Press PASSED for that student in the Learning Center. The Assignr account follows about 3 days later.', checkBtn: 'Everyone matches the Learning Center', checked: 'Last checked against the Learning Center: {d}', never: 'Not yet checked against the Learning Center.',
       set: 'Modules finished in the Learning Center', certBox: 'Certified: the license shows in the Learning Center', save: 'Save', left: 'Left the class', leftSure: 'Tap again: {n} leaves the class', close: 'Close',
       add: 'Add students', addHint: 'One name on each line, first name then last name. Paste the whole list if you have it.', addBtn: 'Add to the class', added: '{n} added.', had: '{n} already on the list.', bad: 'Needs a first and a last name: {x}',
       plan: 'The 45 days', off: 'No class', offSure: 'Tap again: no class {d}', back: 'Put this day back', offs: 'Days with no class', short: '{n} of the 45 lessons do not fit before {d}. The plan says to skip a break day first.', spare: '{n} spare', planHint: 'Snow day or a day off? Mark it here and the lessons after it move.',
@@ -68,7 +69,7 @@
       need: 'Te necesitan el', needYou: 'Te necesitan hoy', guest: 'Viene un invitado', room: 'Instructor principal en el salón', roomG: 'Invitado en el salón', roomLG: 'Instructor principal e invitado en el salón',
       should: 'Módulos terminados al final de hoy: {m} de {t}', pace: 'Al día', behind: 'Atrasados', none: 'Sin reporte', cert: 'Certificados', gBehind: 'Necesitan un empujón', gPace: 'Al día', gCert: 'Certificados', of: '{a} de {b}', said: 'lo reportó el {d}',
       demo: 'Clase de práctica. Estos estudiantes son inventados. Salen cuando se agrega el primer estudiante real.', empty: 'Todavía no hay estudiantes.', emptyT: 'Todavía no hay estudiantes. El instructor principal agrega la lista.',
-      check: 'Revisión del viernes', checkHint: 'Abre el Learning Center junto a esta página. Toca a cada estudiante con un número equivocado y corrígelo. Luego presiona el botón.', checkBtn: 'Todos coinciden con el Learning Center', checked: 'Última revisión con el Learning Center: {d}', never: 'Todavía no se ha revisado con el Learning Center.',
+      check: 'Revisión del viernes', checkHint: 'Abre el Learning Center junto a esta página. Toca a cada estudiante con un número equivocado y corrígelo. Luego presiona el botón.', pass: '¿Terminó los módulos y la sesión en el campo? Presiona PASSED para ese estudiante en el Learning Center. La cuenta de Assignr llega unos 3 días después.', checkBtn: 'Todos coinciden con el Learning Center', checked: 'Última revisión con el Learning Center: {d}', never: 'Todavía no se ha revisado con el Learning Center.',
       set: 'Módulos terminados en el Learning Center', certBox: 'Certificado: la licencia aparece en el Learning Center', save: 'Guardar', left: 'Dejó la clase', leftSure: 'Toca otra vez: {n} deja la clase', close: 'Cerrar',
       add: 'Agregar estudiantes', addHint: 'Un nombre en cada línea, primero el nombre y luego el apellido. Pega la lista completa si la tienes.', addBtn: 'Agregar a la clase', added: '{n} agregados.', had: '{n} ya estaban en la lista.', bad: 'Falta el nombre o el apellido: {x}',
       plan: 'Los 45 días', off: 'No hay clase', offSure: 'Toca otra vez: sin clase el {d}', back: 'Devolver este día', offs: 'Días sin clase', short: '{n} de las 45 lecciones no caben antes del {d}. El plan dice que primero se quita un día de pausa.', spare: '{n} de sobra', planHint: '¿Nieve o día libre? Márcalo aquí y las lecciones siguientes se mueven.',
@@ -125,6 +126,7 @@
       if (w.on) h += '<p class="cls-k">' + esc(t('today') + ', ' + t('day', { d: w.day, n: 45 })) + '</p><p class="cls-big">' + esc(title(w.day)) + '</p>' + (room(w.day) ? '<p class="cls-room">' + esc(c.role === 'instructor' && /L/.test(PLAN[w.day - 1][2]) ? t('needYou') : room(w.day)) + '</p>' : '') + (w.day < 21 && pace(w.day, c.target, c.cert_day) ? '<p class="hint">' + esc(t('should', { m: pace(w.day, c.target, c.cert_day), t: c.target })) + '</p>' : '');
       else if (w.nextDate) h += '<p class="cls-k">' + esc(w.over ? t('noToday') + '. ' + t('next') + ': ' + date(w.nextDate) : t('starts', { d: date(w.nextDate) })) + '</p><p class="cls-big">' + esc(t('day', { d: w.nextDay, n: 45 }) + ': ' + title(w.nextDay)) + '</p>' + (room(w.nextDay) ? '<p class="cls-room">' + esc(room(w.nextDay)) + '</p>' : '');
       else h += '<p class="cls-big">' + esc(days.length < 45 ? t('over', { n: 45 - days.length }) : t('done')) + '</p>';
+      if (c.role === 'instructor' && w.on && (w.day === 27 || w.day === 32)) h += '<p class="cls-need">' + esc(t('pass')) + '</p>';   // the two field sessions
       if (c.role === 'instructor') { for (var d = w.on ? w.day + 1 : w.nextDay; d <= n; d++) if (/L/.test(PLAN[d - 1][2])) { h += '<p class="cls-need"><b>' + esc(t('need') + (L === 'es' ? ' ' : ': ') + date(days[d - 1])) + '</b><br>' + esc(title(d)) + '</p>'; break; } }
       h += '</section>';
       // The students
@@ -151,7 +153,7 @@
       if (all.length) h += '<button type="button" class="btn outline cls-wide" data-csv="' + ci + '">' + esc(t('csv')) + '</button>';
       h += '</section>';
       if (lead) {
-        if (all.length) h += '<section class="card cls"><h3>' + esc(t('check')) + '</h3><p class="hint">' + esc(t('checkHint')) + '</p><button type="button" class="btn primary cls-wide" data-check="' + ci + '">' + esc(t('checkBtn')) + '</button><p class="hint">' + esc(c.checked_on ? t('checked', { d: date(c.checked_on) }) : t('never')) + '</p></section>';
+        if (all.length) h += '<section class="card cls"><h3>' + esc(t('check')) + '</h3><p class="hint">' + esc(t('checkHint')) + '</p><p class="hint"><b>' + esc(t('pass')) + '</b></p><button type="button" class="btn primary cls-wide" data-check="' + ci + '">' + esc(t('checkBtn')) + '</button><p class="hint">' + esc(c.checked_on ? t('checked', { d: date(c.checked_on) }) : t('never')) + '</p></section>';
         h += '<details class="card cls" data-addbox="' + ci + '"' + (ST.add || !all.length ? ' open' : '') + '><summary>' + esc(t('add')) + '</summary><label class="hint" for="clsNames' + ci + '">' + esc(t('addHint')) + '</label><textarea id="clsNames' + ci + '" rows="6" autocomplete="off" spellcheck="false">' + esc(ST.text) + '</textarea><button type="button" class="btn primary cls-wide" data-add="' + ci + '">' + esc(t('addBtn')) + '</button></details>';
       }
       // The plan

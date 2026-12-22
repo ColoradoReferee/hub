@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/jareferee-mark.png">
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="app.css?v=2026.12.22-b">
+<link rel="stylesheet" href="app.css?v=2026.12.22-c">
 <style>
   .pub .top { padding: 10px 20px 0; display: flex; justify-content: space-between; align-items: center; }
   .pub .top img { width: 36px; height: 40px; object-fit: contain; }
@@ -90,7 +90,7 @@
 </div>
 <div id="busy" style="display:none" aria-live="polite"><span class="ball">&#9917;</span></div>
 <script src="config.js"></script>
-<script src="class.js?v=2026.12.22-b"></script>
+<script src="class.js?v=2026.12.22-c"></script>
 <script>
 (function () {
   var C = window.HUB, q = new URLSearchParams(location.search);
@@ -112,7 +112,7 @@
   $('clsLead').textContent = t('lead');
   try { var th = localStorage.getItem('hub-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
   if (C && C.marks) $('mark').src = C.marks.program || C.marks.ja;
-  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.22-b'; });
+  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.22-c'; });
 
   async function rpc(name, args) {
     var r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + name, {
