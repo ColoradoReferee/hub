@@ -1788,7 +1788,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 // ═══════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════
-var EVAL_VERSION = '2026.12.06-b';
+var EVAL_VERSION = '2026.12.21-a';
 document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v' + EVAL_VERSION; });
 var MD = {};
 var OT = { active:false, half:0, len:10, otStarted:false };
@@ -4892,7 +4892,7 @@ checkResumeOnLoad();
 
 
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js?v=2.45.4"></script>
 <script src="config.js"></script>
 <script>
 // ── Hub wiring: sign-in, title gate, prefill, save ─────────────────────

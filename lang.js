@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-19
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-21
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -39,7 +39,16 @@ window.LANG = {
     micNoSpeech: 'Heard nothing. Hold the phone closer and tap Talk again.',
     micError: 'The microphone stopped. Tap Talk again, or use the keyboard microphone.',
     checkedInAt: 'Staff can see you are here.',
-    checkinFailed: 'Could not check in. Your tap is saved; tap again when you have signal, or check in at Referee HQ.',
+    checkinFailed: 'No signal, so you are not checked in yet. Tap again when you have a signal, or check in at Referee HQ.',
+    offSaved: 'No signal, or a very slow one. This is your day as saved {when}. It updates by itself.',
+    offNone: 'The Hub could not load your day. It keeps trying by itself.',
+    offNo: 'That screen needs a signal.',
+    offSavedErr: 'The Hub could not read your day just now. This is the copy saved {when}. It keeps trying by itself.',
+    offHot: 'Need help now? Text the hotline:',
+    checkinRefused: 'Could not check in. Tap again, or check in at Referee HQ.',
+    offGo: 'Try now',
+    offTrying: 'Trying',
+    helpSlow: 'Still sending. You can also text the hotline now:',
     staffCheckinFailed: 'Could not check in that name.',
     checkinWhere: 'Check in at Referee HQ when you arrive.',
     details: 'Details',
@@ -1877,7 +1886,16 @@ window.LANG = {
     micNoSpeech: 'No se escuchó nada. Acerca el teléfono y toca Hablar otra vez.',
     micError: 'El micrófono se detuvo. Toca Hablar otra vez o usa el micrófono del teclado.',
     checkedInAt: 'El personal ya sabe que llegaste.',
-    checkinFailed: 'No se pudo registrar. Guardamos tu toque; inténtalo cuando tengas señal, o regístrate en la carpa de árbitros.',
+    checkinFailed: 'Sin señal: todavía no estás registrado. Toca otra vez cuando tengas señal, o regístrate en la carpa de árbitros.',
+    offSaved: 'Sin señal, o muy lenta. Este es tu día como se guardó: {when}. Se actualiza solo.',
+    offNone: 'El Hub no pudo cargar tu día. Lo sigue intentando solo.',
+    offNo: 'Esa pantalla necesita señal.',
+    offSavedErr: 'El Hub no pudo leer tu día en este momento. Esta es la copia guardada: {when}. Lo sigue intentando solo.',
+    offHot: '¿Necesitas ayuda ya? Escribe a la línea de árbitros:',
+    checkinRefused: 'No se pudo registrar. Toca otra vez, o regístrate en la carpa de árbitros.',
+    offGo: 'Intentar ahora',
+    offTrying: 'Intentando',
+    helpSlow: 'Enviando todavía. También puedes escribir ya a la línea de árbitros:',
     staffCheckinFailed: 'No se pudo registrar ese nombre.',
     checkinWhere: 'Regístrate en la carpa de árbitros al llegar.',
     details: 'Detalles',

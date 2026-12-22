@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- incident.html v2026.12.18-a · 2026-12-18 · Incident report. The game comes from the Hub's database and the report is filed there (269); the old backend is the fallback. Labels follow the Hub's language; the report text stays in English. The done screen is back (it had fallen inside the form it hides). -->
+<!-- incident.html v2026.12.21-a · 2026-12-21 · Incident report. The game comes from the Hub's database and the report is filed there (269); the old backend is the fallback. Labels follow the Hub's language; the report text stays in English. The done screen is back (it had fallen inside the form it hides). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -296,7 +296,7 @@ body[data-mode="short"] #form .full-only { display: none; }
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js?v=2.45.4"></script>
 <script src="config.js"></script>
 <script>
 /* ── branding from config.js ─────────────────────────────
@@ -791,7 +791,7 @@ try{ jarBrand('Incident report');
    cached one from three deploys ago. Printed in the console and shown in
    the footer. If this does not match what was last shipped, the page is
    stale -- hard refresh before reporting a bug. */
-var PAGE_VERSION='2026.12.18-a';
+var PAGE_VERSION='2026.12.21-a';
 try{
   console.log('page '+PAGE_VERSION);
   var _v=document.createElement('div');
@@ -802,7 +802,7 @@ try{
   document.body.appendChild(_v);
 }catch(e){}
 </script>
-<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.18-a</span></div>
+<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.21-a</span></div>
 </div>
 </body>
 </html>

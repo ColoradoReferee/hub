@@ -90,7 +90,7 @@
 </div>
 <div id="busy" style="display:none" aria-live="polite"><span class="ball">&#9917;</span></div>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js?v=2.45.4"></script>
 <script>
 (function () {
   var C = window.HUB, q = new URLSearchParams(location.search);
@@ -112,7 +112,7 @@
   $('clsLead').textContent = t('lead');
   try { var th = localStorage.getItem('hub-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
   if (C && C.marks) $('mark').src = C.marks.program || C.marks.ja;
-  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.16-d'; });
+  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.21-a'; });
 
   async function rpc(name, args) {
     var r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + name, {

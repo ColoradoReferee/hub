@@ -557,7 +557,11 @@ details.fold > .fold-body > .list { padding-top: 8px; }
 /* A newer release is ready (2026.12.18-f) */
 .relbar { position: fixed; left: 10px; right: 10px; margin: 0 auto; width: fit-content; max-width: 520px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 310; display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--surface); color: var(--ink); border: 1.5px solid var(--gold); border-radius: 12px; padding: 10px 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .relbar .btn { flex: none; white-space: nowrap; }
-@media print { .relbar { display: none; } }
+@media print { .relbar, .offbar { display: none; } }
+/* No signal: the line above every screen while the saved day is shown. */
+.offbar { position: sticky; top: 0; z-index: 30; display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #FFC400; color: #1B1F2A; padding: 10px 20px; font-size: 15px; line-height: 1.35; }
+.offbar[hidden] { display: none; }
+.offbar .btn { flex: none; white-space: nowrap; background: #1B1F2A; color: #fff; border: 0; }
 
 /* Screen tips: each screen explains itself; Hide keeps them away until the next release. */
 .sbx-guide { margin: 10px 20px 0; }

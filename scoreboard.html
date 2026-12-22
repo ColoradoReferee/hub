@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- scoreboard.html v2026.10.30-c · 2026-10-28 · Colorado Referees public scoreboard
+<!-- scoreboard.html v2026.12.21-a · 2026-12-21 · Colorado Referees public scoreboard
      Reads the database directly (scoreboard_day, anonymous key). No backend, no
      sign-in, no names: times, teams, scores. Refreshes itself every minute. -->
 <html lang="en">
@@ -64,11 +64,11 @@
 </div>
 <div class="foot">
   <span id="footAuto"></span><br>
-  Colorado Referees · Built with JAReferee · v2026.10.30-c
+  Colorado Referees · Built with JAReferee · v2026.12.21-a
 </div>
 
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js?v=2.45.4"></script>
 <script>
 (function () {
   'use strict';

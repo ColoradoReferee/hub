@@ -1,6 +1,12 @@
-// app.js · Colorado Referees Hub · 2026-12-19
+// app.js · Colorado Referees Hub · 2026-12-21
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (19 Dec b: Assignor reference, weekly calendar: the weekend weather
+// (21 Dec a: no signal. The Hub keeps the saved day on screen, says when it
+// was saved and connects again by itself, instead of dropping it and
+// showing the sign-in screen. The saved copy also holds the games of the
+// next seven days and the coach's games for the day. A refresh that fails
+// no longer empties the screen or the saved copy. The database library is
+// served from this site (vendor/), not from an outside one.
+// 19 Dec b: Assignor reference, weekly calendar: the weekend weather
 // cutoff is 2 hours before the first game of the day for that program,
 // no fixed clock time, as Referee Operations asked.
 // 19 Dec a: Assignor reference, canceled games: weekend weather or field
@@ -197,7 +203,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.19-b';
+  var VERSION = '2026.12.21-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -588,7 +594,7 @@
   async function loadCenter() { return load(loadCenter_()); }
   async function loadSetup() { return load(loadSetup_()); }
   async function loadReview() { return load(loadReview_()); }
-  async function loadCoach() { return load(loadCoach_()); }
+  async function loadCoach() { if (OFF.on && !OFF.err && S.coach.loaded) return; return load(loadCoach_()); }
   async function loadSchedule() { return load(loadSchedule_()); }
   // E6: bulletins flagged for the sign-in page show to everyone before they
   // sign in. Fetched once per session with the anonymous key.
@@ -639,6 +645,86 @@
     });
   }
 
+  // ── No signal ────────────────────────────────────────────────────
+  // The day as last saved stays on screen with a line saying so, and the
+  // Hub tries again every 20 seconds and when the phone says it is back.
+  // day: this load has a day to show. at: when that day was read.
+  // err: the database answered, with a fault of its own: not a signal problem.
+  var OFF = { on: false, day: false, at: 0, timer: 0, busy: false, no: false, err: false };
+  function within(p, ms) {
+    var clockId;
+    return Promise.race([p, new Promise(function (ok) { clockId = setTimeout(function () { ok({ data: null, error: { message: 'timeout' } }); }, ms); })])
+      .then(function (r) { clearTimeout(clockId); return r; }, function (e) { clearTimeout(clockId); return { data: null, error: e || { message: 'error' } }; });
+  }
+  // A sign-in kept on this phone. With no signal the library cannot renew
+  // an expired one and answers "no session", though nobody signed out.
+  function storedToken() { try { return Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k); }); } catch (e) { return false; } }
+  // Whose sign-in is on this phone. The saved copies carry it, so a copy is
+  // never shown to anyone but the person it was saved for.
+  function storedUid() {
+    try {
+      var k = Object.keys(localStorage).filter(function (x) { return /^sb-.+-auth-token$/.test(x); })[0];
+      return k ? String((JSON.parse(localStorage.getItem(k)).user || {}).id || '') : '';
+    } catch (e) { return ''; }
+  }
+  function samePerson(x, y) { return !!x && !!y && x.person_id === y.person_id && !!x.previewing === !!y.previewing; }
+  // Everything read for one person goes when another takes over the screen.
+  function resetPerson() {
+    S.games = []; S.checkins = {}; S.checkinsAll = {}; S.notes = []; S.bulletins = []; S.scores = {}; S.staffMsgs = []; S.coachedVenues = []; S.late = []; S.lateOpen = []; S.evalWaiting = [];
+    S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.myEvalsOpenN = 0; S.game = null;
+    S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
+    AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
+  }
+  function offWhen() {
+    if (!OFF.at) return '';
+    var d = new Date(OFF.at), c = clock(d.toISOString());
+    return todayStr(d) === todayStr() ? c : dayShort(todayStr(d)) + ', ' + c;
+  }
+  function offBar() {
+    var b = $('offBar'); if (!b) return;
+    b.hidden = !OFF.on;
+    if (!OFF.on) { b.innerHTML = ''; return; }
+    b.innerHTML = '<span>' + (OFF.no ? '<b>' + esc(t('offNo')) + '</b> ' : '') + esc(OFF.day && OFF.at ? t(OFF.err ? 'offSavedErr' : 'offSaved').replace('{when}', offWhen()) : t('offNone')) +
+      (OFF.day ? '' : ' ' + esc(t('offHot')) + ' <a href="sms:' + C.hotline + '" style="color:inherit">' + esc(C.hotlineShown) + '</a>') + '</span>' +
+      '<button class="btn small" type="button" id="offGo"' + (OFF.busy ? ' disabled' : '') + '>' + esc(t(OFF.busy ? 'offTrying' : 'offGo')) + '</button>';
+    $('offGo').onclick = function () { offTry(); };
+  }
+  // True when there is a day to show.
+  function offOn(err) {
+    if (!OFF.day && snapOld()) OFF.day = true;
+    OFF.err = !!(err && err.message !== 'timeout' && !netFail(err));
+    coachOld();
+    OFF.on = true; offBar();
+    if (!OFF.timer) OFF.timer = setInterval(offTry, 20000);
+    return OFF.day;
+  }
+  function offOff() { OFF.on = false; OFF.no = false; OFF.err = false; clearInterval(OFF.timer); OFF.timer = 0; offBar(); }
+  // The screens that stand on what is saved. Everything else would show an
+  // empty list and look like an answer.
+  function offCan(h) { return OFF.err || /^(day$|notes$|help$|game\/|family$)/.test(h) || (/^coach($|\/game\/)/.test(h) && !!S.coach.loaded); }
+  function offShow() {
+    if (offCan(location.hash.replace(/^#/, '') || 'day')) route(); else { renderDay(); show('s-day'); }
+  }
+  async function offTry() {
+    if (!OFF.on || OFF.busy || STARTING || document.hidden) return;
+    OFF.busy = true; offBar();
+    var who = await within(sb.rpc('whoami'), 12000);
+    OFF.busy = false;
+    if (!OFF.on) return;
+    // Words being typed wait for the next try.
+    if (who.error || relBusy()) { offBar(); return; }
+    if (!STARTED || !samePerson(who.data, S.me)) { start(); return; }
+    flushOutbox(); momWake();
+    await loadDay();
+    if (OFF.on) return;
+    var h = location.hash;
+    if (h === '' || h === '#day') renderDay();
+    else if (h === '#coach') loadCoach().then(renderCoach);
+    liveSync();
+  }
+  window.addEventListener('online', function () { offTry(); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) offTry(); });
+
   // ── Data ─────────────────────────────────────────────────────────
   // The database answers at most 1,000 rows per request. A Saturday has
   // more games than that. Page until a short page comes back.
@@ -656,7 +742,7 @@
   // tried three times, a few seconds apart, with a fresh token: the server
   // can refuse a token for a moment ("JWT issued at future") and a short
   // wait clears it. ME_ERR carries the reason to the sign-in screen.
-  var ME_ERR = '';
+  var ME_ERR = '', ME_WHY = null;
   // The minute of the game on a note (242). Until the column exists the
   // box is not shown and no read asks for it.
   var OBS_MIN = '', OBS_MIN_DONE = false, OBS_TOPIC = false, OBS_TOPIC_DONE = false;
@@ -705,15 +791,16 @@
   }
   async function loadMe() {
     ME_ERR = '';
-    var who = await sb.rpc('whoami');
+    var who = await within(sb.rpc('whoami'), 12000);
     if (who.error) {
-      var has = false; try { var s0 = await sb.auth.getSession(); has = !!(s0.data && s0.data.session); } catch (e) {}
-      for (var tries = 0; has && who.error && tries < 2; tries++) {
+      var has = storedToken();
+      if (!has) { try { var s0 = await sb.auth.getSession(); has = !!(s0.data && s0.data.session); } catch (e) {} }
+      for (var tries = 0; has && who.error && tries < 2 && navigator.onLine; tries++) {
         await new Promise(function (ok) { setTimeout(ok, 2500); });
-        try { await sb.auth.refreshSession(); } catch (e) {}
-        who = await sb.rpc('whoami');
+        await within(sb.auth.refreshSession(), 12000);
+        who = await within(sb.rpc('whoami'), 12000);
       }
-      if (who.error) { if (has) ME_ERR = String(who.error.message || 'error'); return null; }
+      if (who.error) { if (has) { ME_ERR = String(who.error.message || 'error'); ME_WHY = who.error; } return null; }
     }
     if (!who.data) return null;
     await obsMinProbe();
@@ -732,9 +819,9 @@
     return parts.join(',');
   }
   async function loadDay_() {
-    var today = todayStr(), keys = S.me.nameKeys || [];
+    var today = todayStr(), keys = S.me.nameKeys || [], me0 = S.me;
     var wide = iCan('command_center') || iCan('scheduling');
-    var r = await Promise.all([
+    var r = await within(Promise.all([
       fetchAll(function () { return sb.from('games').select('game_id,date,game_num,kickoff,field,age_group,gender,competition,home,away,cr,ar1,ar2,fourth,venue,status,home_club,away_club,score_url')
         .eq('date', today).not('status', 'in', '(C,X,canceled_no_pay)').or(mineOr()).order('kickoff'); }),
       sb.from('events').select('id,name,game_prefix,venues,blurb,tools,rules_url'),
@@ -753,14 +840,18 @@
       sb.rpc('asg_my'),
       sb.rpc('premium_mine'),
       iCan('evaluations') ? sb.from('evaluations').select('id', { count: 'exact', head: true }).eq('coach_person_id', S.me.person_id).or('report_status.is.null,report_status.in.(draft,returned)') : Promise.resolve({ count: 0 })
-    ]);
+    ]), 45000);
+    if (!samePerson(me0, S.me)) return;   // signed out, or someone else, while this was on its way
+    // The games could not be read: what is on screen, and the saved copy, stay.
+    if (!Array.isArray(r) || r[0].error) { offOn(Array.isArray(r) ? r[0].error : r.error); return; }
+    var part = !!(r[2].error || r[3].error || r[5].error) || r.some(function (x) { return x && x.error && netFail(x.error); });
     S.myEvalsOpenN = (r[14] && r[14].count) || 0;
     S.co90 = r[11] && r[11].data || null;
     S.asg = r[12] && r[12].data || null;
     S.prem = r[13] && r[13].data || null;
     S.games = (r[0].data || []).filter(function (x) { return ['cr', 'ar1', 'ar2', 'fourth'].some(function (k) { return keys.indexOf(key(x[k])) >= 0; }); });
     S.events = r[1].data || [];
-    S.checkins = {}; S.checkinsAll = {};
+    if (!r[2].error) { S.checkins = {}; S.checkinsAll = {}; }
     (r[2].data || []).forEach(function (c) {
       if (!c.game_id) return;
       if (keys.indexOf(key(c.ref_name)) >= 0) S.checkins[String(c.game_id)] = c.created_at;
@@ -771,7 +862,7 @@
     // newest one may be someone else's. The games list already filters by
     // name keys; notes now do too, so the Day box and My notes only ever
     // show the person being viewed.
-    S.notes = (r[3].data || []).filter(function (n) { return keys.indexOf(key(n.ref_name)) >= 0; });
+    if (!r[3].error) S.notes = (r[3].data || []).filter(function (n) { return keys.indexOf(key(n.ref_name)) >= 0; });
     // Unread released feedback. The Hub is the channel, so the Hub says
     // when something new is waiting: a badge on the Notes tab and a gold
     // strip on Your day. Read tolerantly; the screen is whole without it.
@@ -787,7 +878,7 @@
       }
     } catch (eU) {}
     S.bulletins = r[4].data || [];
-    S.scores = {}; (r[5].data || []).forEach(function (x) { S.scores[String(x.game_id)] = x; });
+    if (!r[5].error) S.scores = {}; (r[5].data || []).forEach(function (x) { S.scores[String(x.game_id)] = x; });
     S.staffMsgs = r[7].data || [];
     S.coachedVenues = (r[8].data || []).map(function (x) { return typeof x === 'string' ? x : x.coached_venues; });
     S.late = (r[9].data || []).filter(function (l) { return keys.indexOf(key(l.ref_name)) >= 0; });
@@ -795,7 +886,22 @@
     S.lateOpen = iCan('command_center') ? (r[9].data || []).filter(function (l) { return !l.ack_at; }) : [];
     // For the Director of Referee Development: requests nobody has assigned a coach to yet.
     S.evalWaiting = iCan('review') ? (ER.mine || []).filter(function (q) { return q.status === 'requested'; }) : [];
-    snapSave();
+    OFF.day = true; OFF.at = Date.now(); offOff();
+    if (!part) { snapSave(); aheadLoad(); }
+  }
+  // My games for the next seven days, kept with the saved day: a phone
+  // opened on Friday night still has Saturday when the field has no signal.
+  var AHEAD = { at: 0, rows: null, who: 0 };
+  async function aheadLoad() {
+    if (!S.me || S.me.previewing || (AHEAD.who === S.me.person_id && Date.now() - AHEAD.at < 10 * 60000)) return;
+    var me = S.me, keys = me.nameKeys || [], today = todayStr();
+    try {
+      var r = await sb.from('games').select('game_id,date,game_num,kickoff,field,age_group,gender,competition,home,away,cr,ar1,ar2,fourth,venue,status,home_club,away_club,score_url')
+        .gt('date', today).lte('date', shiftDate(today, 7)).not('status', 'in', '(C,X,canceled_no_pay)').or(mineOr()).order('date').order('kickoff').limit(80);
+      if (r.error || S.me !== me) return;
+      AHEAD = { at: Date.now(), who: me.person_id, rows: (r.data || []).filter(function (x) { return ['cr', 'ar1', 'ar2', 'fourth'].some(function (k) { return keys.indexOf(key(x[k])) >= 0; }); }) };
+      snapSave();
+    } catch (e) {}
   }
   // The app opens on what it knew, then refreshes behind. The snapshot is
   // only ever painted on Your day, only for the same person on the same
@@ -804,7 +910,7 @@
   function snapSave() {
     if (!S.me || S.me.previewing) return;
     try {
-      var snap = { date: todayStr(), me: S.me, games: S.games, events: S.events, checkins: S.checkins, notes: S.notes, bulletins: S.bulletins, scores: S.scores, co90: S.co90, asg: S.asg, prem: S.prem, coachedVenues: S.coachedVenues, late: S.late, staffMsgs: [], lateOpen: [], evalWaiting: [] };
+      var snap = { uid: storedUid(), date: todayStr(), at: OFF.at || Date.now(), ahead: AHEAD.who === S.me.person_id ? AHEAD.rows : null, cols: { min: OBS_MIN, topic: OBS_TOPIC, mom: OBS_MOM }, me: S.me, games: S.games, events: S.events, checkins: S.checkins, notes: S.notes, bulletins: S.bulletins, scores: S.scores, co90: S.co90, asg: S.asg, prem: S.prem, coachedVenues: S.coachedVenues, late: S.late, staffMsgs: [], lateOpen: [], evalWaiting: [] };
       var j = JSON.stringify(snap);
       if (j.length < 400000) localStorage.setItem('hub-snap', j);
     } catch (e) {}
@@ -814,13 +920,58 @@
       if (location.hash && location.hash !== '#day') return false;
       var j = localStorage.getItem('hub-snap'); if (!j) return false;
       var snap = JSON.parse(j);
-      if (!snap || snap.date !== todayStr() || !snap.me || snap.me.previewing) return false;
+      if (!snap || snap.uid !== storedUid() || snap.date !== todayStr() || !snap.me || snap.me.previewing) return false;
       S.me = snap.me;
       ['games', 'events', 'checkins', 'notes', 'bulletins', 'scores', 'co90', 'asg', 'prem', 'coachedVenues', 'late', 'staffMsgs', 'lateOpen', 'evalWaiting'].forEach(function (k) { S[k] = snap[k]; });
       if (S.me.language === 'es' && S.lang !== 'es') { S.lang = 'es'; applyWords(); }
       show('s-day'); renderDay();
+      OFF.at = snap.at || 0;
       return true;
     } catch (e) { return false; }
+  }
+  // The saved copy for a phone with no signal: up to seven days old. On a
+  // later date only what still holds is used: the games saved ahead for
+  // today, my notes, and bulletins that have not ended.
+  function snapOld() {
+    try {
+      if (S.me && S.me.previewing) return false;
+      var snap = JSON.parse(localStorage.getItem('hub-snap') || 'null'), today = todayStr();
+      if (!snap || snap.uid !== storedUid() || !snap.me || snap.me.previewing) return false;
+      if (S.me && S.me.person_id !== snap.me.person_id) return false;
+      var same = snap.date === today;
+      if (!same && (!snap.ahead || !snap.at || snap.date > today || shiftDate(snap.date, 7) < today)) return false;
+      S.me = S.me || snap.me;
+      ['games', 'events', 'checkins', 'notes', 'bulletins', 'scores', 'co90', 'asg', 'prem', 'coachedVenues', 'late', 'staffMsgs', 'lateOpen', 'evalWaiting'].forEach(function (k) { S[k] = snap[k]; });
+      if (!same) {
+        S.games = snap.ahead.filter(function (g) { return g.date === today; });
+        S.checkins = {}; S.scores = {}; S.late = []; S.coachedVenues = []; S.asg = null;
+        S.bulletins = (snap.bulletins || []).filter(function (b) { return b.start_date <= today && b.end_date >= today; });
+      }
+      OFF.at = snap.at || 0;
+      if (S.me.language === 'es' && S.lang !== 'es') { S.lang = 'es'; applyWords(); }
+      return true;
+    } catch (e) { return false; }
+  }
+  // What a coach needs to write with no signal: the day's games, and which
+  // parts of a note the database takes.
+  function coachOld() {
+    try {
+      if (!S.me || S.me.previewing) return;
+      var snap = JSON.parse(localStorage.getItem('hub-snap') || 'null') || {}, c = JSON.parse(localStorage.getItem('hub-snap-coach') || 'null');
+      if (c && c.uid !== storedUid()) c = null;
+      if (snap.cols && !OBS_MIN_DONE) { OBS_MIN = snap.cols.min || ''; OBS_TOPIC = !!snap.cols.topic; OBS_MOM = !!snap.cols.mom; }
+      if (c && !S.coach.loaded && c.day === todayStr() && c.who === S.me.person_id) { Object.keys(c.coach).forEach(function (k) { S.coach[k] = c.coach[k]; }); S.coach.loaded = c.day; }
+    } catch (e) {}
+  }
+  // The coach's games for today, for the same reason. Other coaches'
+  // feedback is not kept on the phone.
+  function coachSave() {
+    if (!S.me || S.me.previewing || S.coach.loaded !== todayStr()) return;
+    try {
+      var keep = {}; ['games', 'mine', 'evals', 'assignr', 'halves', 'days', 'avail', 'venue', 'sentNotesN', 'sentEvalsN'].forEach(function (k) { if (S.coach[k] !== undefined) keep[k] = S.coach[k]; });
+      var j = JSON.stringify({ uid: storedUid(), day: todayStr(), who: S.me.person_id, coach: keep });
+      if (j.length < 1200000) localStorage.setItem('hub-snap-coach', j); else localStorage.removeItem('hub-snap-coach');
+    } catch (e) {}
   }
   function myLate(g) { return (S.late || []).filter(function (l) { return String(l.game_id) === String(g.game_id) || (l.venue === g.venue && !l.game_id); })[0]; }
 
@@ -3699,7 +3850,7 @@
       var hr = await sb.rpc('hub_checkin', { p_game: g.game_id });
       if (hr.error || !hr.data) {
         b.disabled = false; b.textContent = t('checkIn');
-        var hm = root.querySelector('#ci-msg-' + g.game_id); if (hm) { hm.hidden = false; hm.textContent = hr.error ? hr.error.message : t('checkinFailed'); }
+        var hm = root.querySelector('#ci-msg-' + g.game_id); if (hm) { hm.hidden = false; hm.textContent = !hr.error ? t('checkinRefused') : netFail(hr.error) ? t('checkinFailed') : hr.error.message; }
         return;
       }
       var hnow = new Date().toISOString();
@@ -3882,8 +4033,8 @@
     return fold('avail', t('whenFree'), n, '<div class="avcal"><div class="avweek head">' + dows.map(function (x) { return '<div class="avdow">' + x + '</div>'; }).join('') + '</div>' + cells + '</div><div class="hint">' + esc(t('availCalHint').replace('{n}', n)) + '</div><div class="msg" id="avMsg" hidden></div>', n === 0);
   }
   async function loadCoach_() {
-    var today = todayStr(), day = coachDay(), keys = S.me.nameKeys || [], until = shiftDate(today, 10), until4 = shiftDate(today, 27);
-    var r = await Promise.all([
+    var today = todayStr(), day = coachDay(), keys = S.me.nameKeys || [], until = shiftDate(today, 10), until4 = shiftDate(today, 27), me0 = S.me;
+    var r = await within(Promise.all([
       fetchAll(function () { return sb.from('games').select('game_id,date,game_num,kickoff,field,age_group,gender,competition,home,away,cr,ar1,ar2,fourth,venue,status')
         .eq('date', day).not('status', 'in', '(C,X,canceled_no_pay)').order('venue').order('kickoff'); }),
       sb.from('coach_assignments').select('venue,block,fields,note').eq('date', day),
@@ -3898,7 +4049,11 @@
       // heavy season is not clipped by the 100-note window above.
       sb.from('observations').select('id', { count: 'exact', head: true }).or(obsMineOr()).in('cleanup_status', ['approved', 'edited']).gte('date', todayStr().slice(0, 4) + '-01-01'),
       sb.from('evaluations').select('id', { count: 'exact', head: true }).eq('coach_person_id', S.me.person_id).in('report_status', ['submitted', 'approved'])
-    ]);
+    ]), 45000);
+    if (!samePerson(me0, S.me)) return;
+    // The games could not be read: the ones already here stay, if they are for this day.
+    if (!Array.isArray(r) || r[0].error) { offOn(Array.isArray(r) ? r[0].error : r.error); if (S.coach.loaded !== day) { S.coach.games = []; S.coach.loaded = ''; } return; }
+    S.coach.loaded = day;
     S.coach.sentNotesN = r[7].count || 0;
     S.coach.sentEvalsN = r[8].count || 0;
     S.coach.games = r[0].data || [];
@@ -3952,6 +4107,7 @@
     ]);
     S.coach.reads = {}; (r2[0].data || []).forEach(function (x) { S.coach.reads[String(x.observation_id)] = x.read_at; });
     S.coach.seen = {}; (r2[1].data || []).forEach(function (o) { var k = key(o.ref_name); (S.coach.seen[k] = S.coach.seen[k] || []).push(o); });
+    coachSave();
   }
   function obsMineOr() {
     var ks = (S.me.nameKeys || []).map(function (k) { return k.replace(/[,()]/g, ' ').trim(); }).filter(Boolean);
@@ -4564,7 +4720,7 @@
       };
       var jobs = (crewText ? [{ box: 'crew', rows: crew.map(function (k) { return mk(k, t('wholeCrewPrefix') + crewText, { att: D.crew.att }, true); }) }] : [])
         .concat(own.map(function (k) { return { box: k, rows: [mk(k, D[k].text.trim(), D[k], false)] }; }));
-      var sentN = 0, queuedN = 0, failed = [], offline = false;
+      var sentN = 0, queuedN = 0, failed = [], offline = (OFF.on && !OFF.err) || !navigator.onLine;
       for (var i = 0; i < jobs.length; i++) {
         var j = jobs[i], ok = true;
         for (var q = 0; q < j.rows.length; q++) {
@@ -7689,6 +7845,8 @@
     $('cancelHelp').onclick = function () { S.reason = null; renderHelp(); $('helpConfirm').innerHTML = ''; };
     $('sendHelp').onclick = async function () {
       var b = $('sendHelp'); b.disabled = true; b.textContent = t('sendingHelp');
+      // A weak signal can hold the send for a long time: the hotline is offered meanwhile.
+      setTimeout(function () { var m0 = $('helpMsg'); if (b.isConnected && b.disabled && m0) { m0.hidden = false; m0.className = 'msg'; m0.innerHTML = esc(t('helpSlow')) + ' <a href="sms:' + C.hotline + '">' + esc(C.hotlineShown) + '</a>'; } }, navigator.onLine ? 5000 : 0);
       var ev = g ? eventFor(g) : S.events[0];
       try {
         // Database first (131): the row lands on the board live and the
@@ -7844,7 +8002,8 @@
   // stored session is then removed here.
   async function leave() {
     LEAVING = true;
-    try { nbReset(); } catch (eN) {}
+    try { RUN++; } catch (eR) {}
+    try { nbReset(); offOff(); resetPerson(); } catch (eN) {}
     try {
       try { liveStop(); } catch (e0) {}
       S.me = null; S.fam = null;
@@ -7852,15 +8011,16 @@
       if (r && r.error) {
         try { Object.keys(localStorage).forEach(function (k) { if (/^sb-.+-auth-token/.test(k)) localStorage.removeItem(k); }); } catch (e2) {}
       }
-      try { localStorage.removeItem('hub-snap'); } catch (e3) {}
+      try { localStorage.removeItem('hub-snap'); localStorage.removeItem('hub-snap-coach'); } catch (e3) {}
       location.hash = ''; signinFresh(); show('s-signin');
     } finally { LEAVING = false; }
   }
   function signedOutHere() {
     if (LEAVING || !(S.me || S.fam)) return;
-    try { nbReset(); } catch (eN) {}
+    try { RUN++; } catch (eR) {}
+    try { nbReset(); offOff(); resetPerson(); } catch (eN) {}
     try { liveStop(); } catch (e) {}
-    try { localStorage.removeItem('hub-snap'); } catch (e2) {}
+    try { localStorage.removeItem('hub-snap'); localStorage.removeItem('hub-snap-coach'); } catch (e2) {}
     S.me = null; S.fam = null; location.hash = ''; signinFresh(); show('s-signin');
     say('msgEmail', t('signedOutElse'), 'bad');
   }
@@ -8099,8 +8259,9 @@
   var LAST_ACTIVE = Date.now();
   function refreshIfStale() {
     if (!S.me || LOADING || typing() || document.hidden) return;
-    if (Date.now() - LAST_ACTIVE < 5 * 60000) return;
+    if (OFF.on || Date.now() - LAST_ACTIVE < 5 * 60000) return;
     LAST_ACTIVE = Date.now();
+    if (!navigator.onLine) { offOn(); return; }
     var h = location.hash;
     if (h === '#ops') loadOps().then(renderOps);
     else if (h === '#center') loadCenter().then(renderCenter);
@@ -8178,6 +8339,10 @@
       return;
     }
     var h = location.hash.replace(/^#/, '') || 'day';
+    if (OFF.on) {
+      if (!offCan(h)) { OFF.no = true; offBar(); offTry(); location.hash = '#day'; return; }
+      if (h !== 'day') { OFF.no = false; offBar(); }
+    }
     if (h.indexOf('coach') === 0 && !iCan('coaching')) { location.hash = '#day'; return; }
     if (h.indexOf('coachcard/') === 0) { if (!iCan('review')) { location.hash = '#day'; return; } show('s-ref'); renderCoachCard(decodeURIComponent(h.slice(10))); return; }
     if (h.indexOf('ref/') === 0) { if (!canSeeRef()) { location.hash = '#day'; return; } show('s-ref'); renderRef(decodeURIComponent(h.slice(4))); return; }
@@ -8212,8 +8377,16 @@
   window.addEventListener('hashchange', function (e) { var old = (e.oldURL || '').split('#')[1]; if (old != null && old.indexOf('ref/') !== 0 && old.indexOf('coachcard/') !== 0) REF.from = '#' + old; });
   window.addEventListener('hashchange', route);
 
-  async function start() {
+  // RUN: only the newest start() goes on; signing out stops the one under way.
+  var STARTED = false, STARTING = 0, RUN = 0;
+  async function start() { STARTING++; try { return await start_(); } finally { STARTING--; } }
+  async function start_() {
+    var run = ++RUN, was = S.me;
     var painted = snapPaint();
+    if (was && !samePerson(was, S.me)) S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
+    OFF.day = painted;
+    // Nothing back after four seconds, or the phone knows it is offline: the saved day comes up now.
+    var slow = setTimeout(function () { if (run !== RUN) return; if (offOn() && !painted) { painted = true; offShow(); } }, navigator.onLine ? 4000 : 0);
     // start() runs again when View as begins or ends, and these caches are
     // keyed to a person: without the reset, the season board and the badge
     // counts keep showing whoever loaded first (found live, viewing as a
@@ -8226,14 +8399,24 @@
     PUSH = { state: null, busy: false, msg: '', kind: '' };
     PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null; WRAP.kept = {};
-    S.me = await loadMe();
+    var me = await loadMe();
+    if (run !== RUN) { clearTimeout(slow); return; }
+    if (!me) clearTimeout(slow);
+    if (!me && ME_ERR && !(S.me && S.me.previewing)) {
+      S.me = null;
+      if (snapOld()) { OFF.day = true; offOn(ME_WHY); if (!painted) offShow(); return; }
+    }
+    if (!samePerson(S.me, me)) { var had = !!S.me || !me; resetPerson(); if (had) painted = false; }
+    S.me = me;
     langSave();
     if (S.me) flushOutbox();
     pkCard();
     if (!S.me) {
-      try { localStorage.removeItem('hub-snap'); } catch (e0) {}
+      offOff();
+      if (!ME_ERR) { try { localStorage.removeItem('hub-snap'); localStorage.removeItem('hub-snap-coach'); } catch (e0) {} }
       // No referee record: a guardian email lands on the family screen.
       var g0 = await sb.rpc('guardian_overview');
+      if (run !== RUN) return;
       if (g0.data && (g0.data.wards || []).length) { S.fam = g0.data; show('s-family'); renderFamily(); return; }
       show('s-signin');
       // The silent bounce, no longer silent: a working session with no
@@ -8241,6 +8424,7 @@
       // nothing happened (the whole Rush East morning, in one message).
       try {
         var ses = await sb.auth.getSession();
+        if (run !== RUN) return;
         if (ses.data && ses.data.session) {
           var m0 = $('msgEmail');
           if (m0 && ME_ERR) {
@@ -8254,15 +8438,19 @@
       } catch (e1) {}
       return;
     }
-    void painted;
     if (S.me.language === 'es' && S.lang !== 'es') { S.lang = 'es'; applyWords(); }
     await loadDay();
-    route();
+    clearTimeout(slow);
+    if (run !== RUN) return;
+    if (OFF.on) offShow(); else route();
     // A referee or staff member who is also a guardian gets the family card on Your day.
     sb.rpc('guardian_overview').then(function (g) {
       if (g.data && (g.data.wards || []).length) { S.fam = g.data; var el = $('familyLine'); if (el) el.innerHTML = '<div class="list">' + famLinkCard() + '</div>'; }
     });
     liveSync();
+    // View as and a return from no signal run start() again: one set of listeners is enough.
+    if (STARTED) return;
+    STARTED = true;
     var ticks = 0;
     setInterval(function () {
       if (!S.me || document.hidden) return;
@@ -8367,6 +8555,6 @@
     $('signOut').onclick = async function (e) { e.preventDefault(); await leave(); };
     applyWords();
     document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v' + VERSION; });
-    sb.auth.getSession().then(function (r) { if (r.data && r.data.session) start(); else show('s-signin'); });
+    if (storedToken()) start(); else sb.auth.getSession().then(function (r) { if (r.data && r.data.session) start(); else show('s-signin'); });
   })();
 })();

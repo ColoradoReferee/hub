@@ -20,3 +20,6 @@ shown with permission for referee operations.
 ## Contact
 
 Licensing: https://jareferee.com
+
+`vendor/supabase.js` is the supabase-js library, version 2.45.4, unchanged,
+under the MIT license in `vendor/LICENSE-supabase-js`.
