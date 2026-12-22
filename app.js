@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-21
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (21 Dec a: no signal. The Hub keeps the saved day on screen, says when it
+// (21 Dec b: Notes has a side for each thing a person does: as a referee,
+// as a futsal referee, as a coach. The Notes tab opens the side used last.
+// A Help call shows on top of whatever screen is open for the people it
+// goes to (272), with On my way and Handled.
+// 21 Dec a: no signal. The Hub keeps the saved day on screen, says when it
 // was saved and connects again by itself, instead of dropping it and
 // showing the sign-in screen. The saved copy also holds the games of the
 // next seven days and the coach's games for the day. A refresh that fails
@@ -203,7 +207,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.21-a';
+  var VERSION = '2026.12.21-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -635,9 +639,10 @@
     tb.querySelector('[data-tab-board]').hidden = !board;
     tb.querySelector('[data-tab-coach]').hidden = !coach;
     tb.querySelector('[data-tab-library]').href = C.library || 'library.html';
+    tb.querySelector('[data-tab-notes]').href = notesHref();
     var h = location.hash || '#day';
     var act = h === '#day' || h === '' || h === '#' ? 'day'
-      : h.indexOf('#notes') === 0 ? 'notes'
+      : h.indexOf('#notes') === 0 || h.indexOf('#coach/notes') === 0 ? 'notes'
       : (h.indexOf('#ops') === 0 || h.indexOf('#center') === 0) ? 'board'
       : h.indexOf('#coach') === 0 ? 'coach' : '';
     ['day', 'notes', 'board', 'coach', 'library'].forEach(function (k) {
@@ -671,9 +676,10 @@
   // Everything read for one person goes when another takes over the screen.
   function resetPerson() {
     S.games = []; S.checkins = {}; S.checkinsAll = {}; S.notes = []; S.bulletins = []; S.scores = {}; S.staffMsgs = []; S.coachedVenues = []; S.late = []; S.lateOpen = []; S.evalWaiting = [];
-    S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.myEvalsOpenN = 0; S.game = null;
+    S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.unreadIds = []; S.myEvalsOpenN = 0; S.game = null;
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
     AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
+    HC.rows = []; HC.msg = ''; HC.watch = false; HC.sure = 0; hcPaint();
   }
   function offWhen() {
     if (!OFF.at) return '';
@@ -683,6 +689,7 @@
   function offBar() {
     var b = $('offBar'); if (!b) return;
     b.hidden = !OFF.on;
+    var nt = document.querySelector('[data-tab-notes]'); if (nt && S.me) nt.href = notesHref();
     if (!OFF.on) { b.innerHTML = ''; return; }
     b.innerHTML = '<span>' + (OFF.no ? '<b>' + esc(t('offNo')) + '</b> ' : '') + esc(OFF.day && OFF.at ? t(OFF.err ? 'offSavedErr' : 'offSaved').replace('{when}', offWhen()) : t('offNone')) +
       (OFF.day ? '' : ' ' + esc(t('offHot')) + ' <a href="sms:' + C.hotline + '" style="color:inherit">' + esc(C.hotlineShown) + '</a>') + '</span>' +
@@ -866,14 +873,14 @@
     // Unread released feedback. The Hub is the channel, so the Hub says
     // when something new is waiting: a badge on the Notes tab and a gold
     // strip on Your day. Read tolerantly; the screen is whole without it.
-    S.unreadN = 0;
+    S.unreadN = 0; S.unreadIds = [];
     try {
       var relIds = S.notes.filter(function (n) { return !n.cleanup_status || ['approved', 'edited'].indexOf(n.cleanup_status) >= 0; }).map(function (n) { return n.id; }).filter(Boolean);
       if (relIds.length && S.me.person_id) {
         var rr3 = await sb.from('note_reads').select('observation_id').eq('person_id', S.me.person_id).in('observation_id', relIds);
         if (!rr3.error) {
           var rd3 = {}; (rr3.data || []).forEach(function (x) { rd3[String(x.observation_id)] = 1; });
-          S.unreadN = relIds.filter(function (id) { return !rd3[String(id)]; }).length;
+          S.unreadIds = relIds.filter(function (id) { return !rd3[String(id)]; }); S.unreadN = S.unreadIds.length;
         }
       }
     } catch (eU) {}
@@ -888,6 +895,7 @@
     S.evalWaiting = iCan('review') ? (ER.mine || []).filter(function (q) { return q.status === 'requested'; }) : [];
     OFF.day = true; OFF.at = Date.now(); offOff();
     if (!part) { snapSave(); aheadLoad(); }
+    hcLoad();
   }
   // My games for the next seven days, kept with the saved day: a phone
   // opened on Friday night still has Saturday when the field has no signal.
@@ -4950,6 +4958,7 @@
     } catch (e) {}
   }
   function renderMyNotes() {
+    $('coachSides').innerHTML = NB.ref ? '' : sidesHtml('coach'); wireSides($('coachSides'));
     var cut = shiftDate(todayStr(), -14);
     var myCard = function (n) {
       var st = n.cleanup_status || 'pending', ok = st === 'approved' || st === 'edited';
@@ -7652,6 +7661,7 @@
   function updateNoteBadge() {
     var a = document.querySelector('[data-tab-notes]');
     if (!a) return;
+    a.href = notesHref();
     var b = a.querySelector('.tabbadge');
     if (S.unreadN > 0) {
       if (!b) { b = document.createElement('span'); b.className = 'tabbadge'; a.appendChild(b); }
@@ -7774,11 +7784,80 @@
     if (!S.me || S.me.person_id !== me) return;
     PUSH.state = st; pushPaint();
   }
+  // ── The sides of Notes ───────────────────────────────────────────
+  // One person can be a referee, a futsal referee and a coach. ref and fut
+  // are what they received; coach is their notebook. A side shows only
+  // when there is something for it, and one side alone shows no buttons.
+  // Whether a game was futsal is read from the game itself, once.
+  var NSIDE = { fut: {}, asked: {}, who: null };
+  function sideKey() { return 'hub-notes-side|' + (S.me && S.me.person_id); }
+  function sideSaved() { try { return localStorage.getItem(sideKey()) || ''; } catch (e) { return ''; } }
+  function sideSave(v) { try { if (!S.me.previewing) localStorage.setItem(sideKey(), v); } catch (e) {} }
+  function isFutsal(g) { return /futsal/i.test([g.competition, g.game_type, g.age_group, g.venue, g.field].join(' ')); }
+  function futsalNote(n) { return !!NSIDE.fut[String(n.game_id)]; }
+  function hasFutsal() { return (S.me.titles || []).some(function (x) { return /futsal/i.test(String((x && x.label) || x || '')); }) || S.notes.some(futsalNote); }
+  function noteSides() {
+    var out = ['ref']; if (hasFutsal()) out.push('fut'); if (iCan('coaching')) out.push('coach');
+    return out;
+  }
+  // Where the Notes tab goes. New feedback for the referee always wins.
+  function notesHref() {
+    if (!S.me || !iCan('coaching') || S.unreadN > 0 || (OFF.on && !OFF.err)) return '#notes';
+    var sv = sideSaved();
+    return sv === 'coach' || (!sv && !S.notes.length) ? '#coach/notes' : '#notes';
+  }
+  function sidesHtml(on) {
+    var list = noteSides(); if (list.length < 2) return '';
+    return '<div class="chips noteside" role="group" aria-label="' + esc(t('noteSideLabel')) + '">' + list.map(function (k) {
+      var mineK = k === 'coach' ? [] : S.notes.filter(function (x) { return futsalNote(x) === (k === 'fut'); }), n = mineK.length;
+      var fresh = k !== on && mineK.some(function (x) { return (S.unreadIds || []).indexOf(x.id) >= 0; });
+      return '<button type="button" class="chip-btn' + (k === on ? ' on' : '') + '" data-side="' + k + '" aria-pressed="' + (k === on) + '">' + esc(t('noteSide.' + k)) + (n ? ' (' + n + ')' : '') + (fresh ? ' <span class="pill">' + esc(t('noteSideNew')) + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function wireSides(box) {
+    if (!box) return;
+    box.querySelectorAll('[data-side]').forEach(function (b) {
+      b.onclick = function () {
+        var k = b.getAttribute('data-side'); sideSave(k); NSIDE.tapped = true; setTimeout(function () { NSIDE.tapped = false; }, 20000);
+        if (k === 'coach') { if (location.hash === '#coach/notes') return; location.hash = '#coach/notes'; }
+        else if (location.hash === '#notes') renderNotes(); else location.hash = '#notes';
+      };
+    });
+  }
+  async function futsalLoad() {
+    var me = S.me; if (NSIDE.who !== me.person_id) NSIDE = { fut: {}, asked: {}, who: me.person_id };
+    var ids = S.notes.map(function (n) { return n.game_id; }).filter(function (id) { return id && !NSIDE.asked[String(id)]; });
+    if (!ids.length || NSIDE.fail || NSIDE.busy || (OFF.on && !OFF.err)) return;
+    NSIDE.busy = true;
+    try {
+      var r = await within(sb.from('games').select('game_id,competition,game_type,age_group,venue,field').in('game_id', ids), 12000);
+      NSIDE.busy = false;
+      if (S.me !== me) return;
+      if (r.error) NSIDE.fail = true;
+      else {
+        ids.forEach(function (id) { NSIDE.asked[String(id)] = 1; });
+        (r.data || []).forEach(function (g) { if (isFutsal(g)) NSIDE.fut[String(g.game_id)] = 1; });
+      }
+      if (location.hash === '#notes') renderNotes();
+    } catch (e) {}
+  }
   function renderNotes() {
+    if (NSIDE.who !== S.me.person_id) NSIDE = { fut: {}, asked: {}, who: S.me.person_id };
+    var side = sideSaved() === 'fut' && hasFutsal() ? 'fut' : 'ref';
+    // New feedback only on the other side: open that side.
+    var newOn = function (k) { return S.notes.some(function (n) { return (S.unreadIds || []).indexOf(n.id) >= 0 && futsalNote(n) === (k === 'fut'); }); };
+    if (hasFutsal() && !NSIDE.tapped && !newOn(side) && newOn(side === 'fut' ? 'ref' : 'fut')) side = side === 'fut' ? 'ref' : 'fut';
+    $('noteSides').innerHTML = sidesHtml(side); wireSides($('noteSides'));
+    var mineN = S.notes.filter(function (n) { return futsalNote(n) === (side === 'fut'); });
+    futsalLoad();
     pushCard();
-    markRead(S.notes);
-    S.unreadN = 0; updateNoteBadge();
-    var fs0 = $('fbStrip'); if (fs0) fs0.innerHTML = '';
+    // Read is what is on this side; new feedback on the other side stays new.
+    // Until it is known which games were futsal, nothing is marked.
+    var known = NSIDE.fail || !S.notes.some(function (n) { return n.game_id && !NSIDE.asked[String(n.game_id)]; });
+    if (known) markRead(mineN);
+    if (known) S.unreadIds = (S.unreadIds || []).filter(function (id) { return !mineN.some(function (n) { return n.id === id; }); });
+    S.unreadN = S.unreadIds.length; updateNoteBadge();
+    var fs0 = $('fbStrip'); if (fs0 && !S.unreadN) fs0.innerHTML = '';
     var cut = shiftDate(todayStr(), -30);
     var noteCard = function (n) {
       var body = n.final_note || n.cleaned_note || n.public_notes || '';
@@ -7793,8 +7872,8 @@
         '<svg class="note-chev" width="18" height="18" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 8l4 4 4-4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>' +
         '<div class="text" hidden>' + esc(body || t('noteNoText')) + momsHtml(n.moments) + '</div></div>';
     };
-    var recent = S.notes.filter(function (n) { return !n.date || n.date >= cut; }), older = S.notes.filter(function (n) { return n.date && n.date < cut; });
-    $('notesList').innerHTML = S.notes.length ? recent.map(noteCard).join('') + (older.length ? fold('notes-older', t('olderNotes'), older.length, older.map(noteCard).join(''), !recent.length) : '') : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
+    var recent = mineN.filter(function (n) { return !n.date || n.date >= cut; }), older = mineN.filter(function (n) { return n.date && n.date < cut; });
+    $('notesList').innerHTML = mineN.length ? recent.map(noteCard).join('') + (older.length ? fold('notes-older', t('olderNotes'), older.length, older.map(noteCard).join(''), !recent.length) : '') : '<div class="note"><div class="text hint">' + esc(t(side === 'fut' ? 'noNotesFut' : 'noNotes')) + '</div></div>';
     $('notesList').querySelectorAll('[data-note-open]').forEach(function (b) {
       b.onclick = function () {
         var tx = b.parentElement.querySelector('.text');
@@ -7804,6 +7883,66 @@
       };
     });
   }
+
+  // ── A Help call, for the people it goes to (272) ─────────────────
+  // On top of whatever screen is open: the text wakes the phone, this says
+  // the same inside the Hub and takes the answer. Asked for on every load,
+  // on coming back to the Hub, and every 45 seconds for whoever runs a
+  // venue or the Command Center, only while the Hub is on screen.
+  var HC = { rows: [], off: false, busy: false, seen: {}, msg: '', again: false, watch: false, html: '', at: 0, sure: 0 };
+  // Everyone is asked for once per load; the server says who is a coordinator today.
+  function hcMine() { return !!S.me && !S.me.previewing && !!S.me.person_id; }
+  function hcWatch() { return hcMine() && (HC.watch || HC.rows.length || iCan('command_center') || iCan('scheduling')); }
+  async function hcLoad() {
+    if (HC.busy) { HC.again = true; return; }
+    if (HC.off || document.hidden || !hcMine()) { if (HC.rows.length && !hcMine()) { HC.rows = []; hcPaint(); } return; }
+    HC.busy = true;
+    var me = S.me.person_id, r = await within(sb.rpc('my_help_calls'), 12000);
+    HC.busy = false;
+    if (HC.again) { HC.again = false; hcLoad(); return; }
+    if (!hcMine() || S.me.person_id !== me) return;
+    if (r.error) { if (/PGRST202|42883/.test(String(r.error.code || ''))) HC.off = true; return; }
+    HC.watch = !!(r.data && r.data.watch);
+    HC.rows = (r.data && Array.isArray(r.data.calls)) ? r.data.calls : [];
+    if (HC.msg && !HC.rows.some(function (x) { return x.id === HC.msgId; })) HC.msg = '';
+    var fresh = HC.rows.filter(function (x) { return x.status === 'open' && !HC.seen[x.id]; });
+    fresh.forEach(function (x) { HC.seen[x.id] = 1; });
+    if (fresh.length && navigator.vibrate) { try { navigator.vibrate([300, 150, 300]); } catch (e) {} }
+    hcPaint();
+  }
+  // Handled keeps its own place on the right and takes two taps: the first
+  // turns it into "Tap again to close", so a double tap on On my way can
+  // never close a call.
+  function hcPaint() {
+    var el = $('helpCalls'); if (!el) return;
+    var html = HC.rows.map(function (x) {
+      var where = [x.venue, x.field].filter(Boolean).join(', ');
+      return '<div class="hc' + (x.status === 'open' ? '' : ' way') + '"><div><b>' + esc(t('hcTitle').replace('{name}', x.name || '')) + '</b> ' + esc(where) + (where ? '. ' : '') + esc(String(x.reason || '').slice(0, 160)) + '. ' + esc(clock(x.at)) +
+        (x.status === 'enroute' ? '<br>' + esc(t('hcWay').replace('{name}', x.by || '')) : '') + '</div><div class="hcb">' +
+        (x.status === 'open' ? '<button type="button" class="btn small" data-hc="enroute" data-id="' + esc(x.id) + '">' + esc(t('hcGo')) + '</button>' : '<span></span>') +
+        '<button type="button" class="btn small" data-hc="handled" data-id="' + esc(x.id) + '">' + esc(t(HC.sure === x.id ? 'hcSure' : 'hcDone')) + '</button></div></div>';
+    }).join('') + (HC.msg ? '<div class="hc"><div>' + esc(HC.msg) + '</div></div>' : '');
+    if (html === HC.html && el.hidden === !HC.rows.length) return;
+    HC.html = html; HC.at = Date.now();
+    el.hidden = !HC.rows.length;
+    el.innerHTML = html;
+    el.querySelectorAll('[data-hc]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = parseInt(b.getAttribute('data-id'), 10), st = b.getAttribute('data-hc');
+        if (Date.now() - HC.at < 700) return;            // the bar changed under the finger
+        if (st === 'handled' && HC.sure !== id) { HC.sure = id; hcPaint(); setTimeout(function () { if (HC.sure === id) { HC.sure = 0; hcPaint(); } }, 6000); return; }
+        el.querySelectorAll('button').forEach(function (x) { x.disabled = true; }); b.textContent = t('hcSending');
+        var r = await within(sb.rpc('help_answer', { p_id: id, p_status: st }), 12000);
+        var ok = !r.error && r.data && (r.data.ok || r.data.err === 'no_row');
+        HC.msg = ok ? '' : t('hcFail'); HC.msgId = id; HC.sure = 0; HC.html = '';
+        if (ok && st === 'handled') HC.rows = HC.rows.filter(function (x) { return x.id !== id; });
+        if (ok && st === 'enroute' && S.me) HC.rows.forEach(function (x) { if (x.id === id) { x.status = 'enroute'; x.by = S.me.first_name + ' ' + S.me.last_name; } });
+        hcPaint(); hcLoad();
+      };
+    });
+  }
+  setInterval(function () { if (hcWatch()) hcLoad(); }, 45000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) hcLoad(); });
 
   // ── Help ─────────────────────────────────────────────────────────
   var REASONS = [

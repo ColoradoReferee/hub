@@ -557,7 +557,7 @@ details.fold > .fold-body > .list { padding-top: 8px; }
 /* A newer release is ready (2026.12.18-f) */
 .relbar { position: fixed; left: 10px; right: 10px; margin: 0 auto; width: fit-content; max-width: 520px; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 310; display: flex; gap: 12px; align-items: center; justify-content: space-between; background: var(--surface); color: var(--ink); border: 1.5px solid var(--gold); border-radius: 12px; padding: 10px 14px; font-weight: 700; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
 .relbar .btn { flex: none; white-space: nowrap; }
-@media print { .relbar, .offbar { display: none; } }
+@media print { .helpcalls, .relbar, .offbar { display: none; } }
 /* No signal: the line above every screen while the saved day is shown. */
 .offbar { position: sticky; top: 0; z-index: 30; display: flex; gap: 12px; align-items: center; justify-content: space-between; background: #FFC400; color: #1B1F2A; padding: 10px 20px; font-size: 15px; line-height: 1.35; }
 .offbar[hidden] { display: none; }
@@ -724,3 +724,12 @@ body.fin-only.tabbed .screen { padding-bottom: 0; }
 /* A report's folds sit inside a card (2026.12.17-f). */
 details.fold.repfold { margin: 8px 0 0; }
 details.fold.repfold > .fold-body { margin: 0; padding: 0 6px; }
+
+/* A Help call, on top of every screen, for the people it goes to (21 Dec b). */
+.helpcalls { position: sticky; top: 0; z-index: 31; max-height: 45vh; overflow: auto; }
+.helpcalls[hidden] { display: none; }
+.helpcalls .hc { background: #A50D26; color: #fff; padding: 12px 20px; font-size: 16px; line-height: 1.4; border-bottom: 1px solid rgba(255,255,255,.35); display: flex; flex-direction: column; gap: 10px; }
+.helpcalls .hc.way { background: #1B2F55; }
+.helpcalls .hcb { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.helpcalls .btn { background: #fff; color: #1B1F2A; border: 0; min-height: 44px; }
+.noteside { padding: 14px 20px 0; }
