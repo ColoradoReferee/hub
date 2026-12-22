@@ -37,9 +37,9 @@ if (cssErrs.length) { cssErrs.forEach(e => console.log('FAIL ' + e)); process.ex
 const personas = {
   referee: { person_id: 1, first_name: 'Rae', last_name: 'Ref', titles: [], unlocks: ['hub'], real_admin: false, previewing: false },
   coach:   { person_id: 2, first_name: 'Cole', last_name: 'Coach', titles: [{ label: 'Referee Coach' }], coaching_title: 'Referee Coach', unlocks: ['hub', 'coaching', 'evaluations', 'coach_release'], real_admin: false },
-  sdrd:    { person_id: 3, first_name: 'Sam', last_name: 'Sdrd', titles: [{ label: 'SDRD' }], unlocks: ['hub', 'coaching', 'evaluations', 'review', 'command_center', 'private', 'classroom'], real_admin: false },
+  sdrd:    { person_id: 3, first_name: 'Sam', last_name: 'Sdrd', titles: ['Director of Referee Development'], unlocks: ['hub', 'library', 'command_center', 'coaching', 'coach_release', 'notes_read', 'evaluations', 'review', 'state_view', 'people', 'private', 'emergency', 'classroom', 'setup_events', 'setup_venues'], real_admin: false },
   deanna:  { person_id: 4, first_name: 'Dee', last_name: 'Ops', titles: [{ label: 'SDRO' }], unlocks: ['hub', 'coaching', 'review', 'scheduling', 'command_center', 'state_view', 'setup', 'people', 'library', 'team', 'evaluations', 'private', 'assigning'], real_admin: true },
-  esse:    { person_id: 5, first_name: 'Ed', last_name: 'Sra', titles: [{ label: 'SRA' }], unlocks: ['hub', 'coaching', 'review', 'command_center', 'state_view', 'setup', 'people', 'library'], real_admin: false },
+  esse:    { person_id: 5, first_name: 'Ed', last_name: 'Sra', titles: ['Director of Referees', 'State Referee Administrator', 'FIFA Evaluator'], unlocks: ['hub', 'library', 'scheduling', 'schedule_view', 'command_center', 'coaching', 'coach_release', 'notes_read', 'evaluations', 'review', 'state_view', 'people', 'private', 'emergency'], real_admin: false },
   mentor:  { person_id: 7, first_name: 'Mia', last_name: 'Mentor', titles: [{ label: 'Referee Mentor' }], coaching_title: 'Referee Mentor', unlocks: ['hub', 'library', 'coaching', 'notes_read'], real_admin: false, previewing: false },
   finance: { person_id: 6, first_name: 'Fay', last_name: 'Finance', titles: [{ label: 'Finance' }], unlocks: ['hub', 'library', 'payments'], real_admin: false }
 };
@@ -116,6 +116,12 @@ const REJ = [];
     w.location.hash = '#day'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 250));
     if (txt('dayLead').indexOf(personas[who].first_name) < 0) errors.push('day: greeting missing (' + txt('dayLead').slice(0, 60) + ')');
     if (who === 'referee' && txt('sessionsLine').indexOf('Your licenses for 2027') < 0) errors.push('day: re-register card missing'); if (who === 'referee' && txt('wrapLine').indexOf('Your 2026') < 0) errors.push('day: wrap fold missing'); if (who === 'referee' && txt('wrapLine').indexOf('Top Ref') >= 0) errors.push('day: leaderboard list shown to a referee (staff only since 2026.12.01-b)'); if (who === 'referee' && txt('heroMatch').indexOf('U12') < 0) errors.push('day: hero matchup missing'); if (who === 'referee' && !w.document.querySelector('#nextCard .btn')) errors.push('day: referee game card missing its action');
+    // The two directors have a home of their own (22 Dec); nobody else does.
+    { const lh = w.document.getElementById('leadHome'), day = w.document.getElementById('s-day'), role = { esse: 'state', sdrd: 'dev' }[who] || '';
+      if (!!lh !== !!role || (day.getAttribute('data-lead') || '') !== role) errors.push('day: directors home wrong for ' + who);
+      if (role) { if (!w.document.querySelector('.lead-need') || w.document.querySelectorAll('.lq').length < 1) errors.push('day: directors home is empty');
+        if (!w.document.querySelector('#tools #' + (role === 'state' ? 'stateEntry' : 'centerEntry')) || !w.document.querySelector('#leadMore #opsEntry')) errors.push('day: directors tools misplaced'); }
+      else if (w.document.getElementById('leadMore')) errors.push('day: tools folded for ' + who); }
     if (who === 'esse') { w.location.hash = '#state'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 300)); if (txt('stateBody').indexOf('2,865') < 0) errors.push('state: headline missing'); if (txt('stateBody').indexOf('week by week') < 0) errors.push('state: pace card missing'); if (txt('stateBody').indexOf('Who comes back') < 0) errors.push('state: leavers card missing'); if (txt('stateBody').indexOf('Back after a break') < 0) errors.push('state: gap series missing'); if (txt('stateBody').indexOf('Fitness tests') < 0) errors.push('state: fitness card missing'); }
     if (who === 'deanna' || who === 'referee') {
       w.location.hash = '#map/' + encodeURIComponent('Aurora Sports Park') + '/' + encodeURIComponent('East - Field 42'); w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 500));

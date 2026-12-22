@@ -1,6 +1,12 @@
-// app.js · Colorado Referees Hub · 2026-12-21
+// app.js · Colorado Referees Hub · 2026-12-22
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (21 Dec b: Notes has a side for each thing a person does: as a referee,
+// (22 Dec a: Program Snapshot asks five questions and answers each with one
+// number; the charts are folded below. The registration count is the newest
+// weekly one, not the September report. The Director of Referees and the
+// Director of Referee Development have a home of their own: what needs them,
+// their questions with the numbers, their tools. Referee Development shows
+// its four main tabs, the others behind More.
+// 21 Dec b: Notes has a side for each thing a person does: as a referee,
 // as a futsal referee, as a coach. The Notes tab opens the side used last.
 // A Help call shows on top of whatever screen is open for the people it
 // goes to (272), with On my way and Handled.
@@ -207,7 +213,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.21-b';
+  var VERSION = '2026.12.22-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -400,14 +406,16 @@
         'El tablero de cobertura muestra quién escribe y a qué árbitros se está viendo.'] }],
     's-state': [
       { lead: 'The whole program on one screen, live from the database.', points: [
-        'Referees by year and age, first-year pipeline, and retention against the official national yardstick.',
+        'What needs attention first, then five questions, each answered with one number.',
+        'Look closer opens the charts: year by year, who they are, and where they live.',
         '2027 registration pace: brand new, returning, and who has gone quiet since last season.',
         'The state map: where every official lives, laid against where the games are.',
         'The Academy pipeline: each school class, how many certified, how many still hold a badge today.',
         'Every count uses one definition and one source; what changed today is already in these numbers.',
         'This is the screen the program’s leadership reads; what it says is what is true.'] },
       { lead: 'Todo el programa en una pantalla, en vivo desde la base de datos.', points: [
-        'Árbitros por año y edad, el canal de primer año y la retención contra la vara nacional oficial.',
+        'Primero lo que requiere atención; luego cinco preguntas, cada una con un número.',
+        'Ver más de cerca abre las gráficas: año por año, quiénes son y dónde viven.',
         'Ritmo de registro 2027: nuevos, los que regresan y quiénes se han quedado callados.',
         'El mapa estatal: dónde vive cada oficial, contra dónde están los partidos.',
         'La cantera de la Academia: cada clase escolar, cuántos certificaron y cuántos siguen con credencial hoy.',
@@ -702,10 +710,11 @@
     OFF.err = !!(err && err.message !== 'timeout' && !netFail(err));
     coachOld();
     OFF.on = true; offBar();
+    if (S.me && $('s-day').classList.contains('on') && leadRole() && $('leadHome')) renderLead(leadRole());   // no loading bars that never end
     if (!OFF.timer) OFF.timer = setInterval(offTry, 20000);
     return OFF.day;
   }
-  function offOff() { OFF.on = false; OFF.no = false; OFF.err = false; clearInterval(OFF.timer); OFF.timer = 0; offBar(); }
+  function offOff() { LEAD.at = 0; PILLS.at = 0; OFF.on = false; OFF.no = false; OFF.err = false; clearInterval(OFF.timer); OFF.timer = 0; offBar(); }
   // The screens that stand on what is saved. Everything else would show an
   // empty list and look like an answer.
   function offCan(h) { return OFF.err || /^(day$|notes$|help$|game\/|family$)/.test(h) || (/^coach($|\/game\/)/.test(h) && !!S.coach.loaded); }
@@ -3641,11 +3650,122 @@
     PILLS.at = Date.now();
     try {
       var r = await sb.rpc('pill_counts');
-      if (!r.error && r.data) { PILLS.d = r.data; renderDay(); }
+      if (!r.error && r.data) { PILLS.d = r.data; PILLS.ok = r.data.review != null; renderDay(); }
+      else PILLS.at = 0;
     } catch (e) {}
   }
 
+  // ── A home for the people who run the program (22 Dec) ──────────────
+  // The Director of Referees (State Referee Administrator) and the
+  // Director of Referee Development are not here to see their own games.
+  // Their day opens with what needs them, then their questions with the
+  // numbers, then the few tools they use; the rest is one tap away. A
+  // game of their own today still comes first, as for anyone.
+  var LEAD = { at: 0, who: 0, d: null, busy: false };
+  function leadRole() {
+    var ls = ((S.me && S.me.titles) || []).map(function (x) { return String((x && x.label) || x || '').trim(); });
+    if (ls.some(function (l) { return /^(director of referees|state (youth )?referee administrator)$/i.test(l); }) && iCan('state_view')) return 'state';
+    if (ls.some(function (l) { return /director of referee development$/i.test(l); }) && iCan('review')) return 'dev';
+    return '';
+  }
+  function fill(k, o) { var x = t(k); Object.keys(o).forEach(function (q) { x = x.split('{' + q + '}').join(o[q]); }); return x; }
+  // January and February still read the year just played.
+  function progYear() { var n = new Date(); return n.getFullYear() - (n.getMonth() < 2 ? 1 : 0); }
+  // The coming Saturday and Sunday; on a Sunday, the one under way.
+  function weekendDays() { var n = new Date(), w = n.getDay(), sat = new Date(n.getFullYear(), n.getMonth(), n.getDate() + (w === 0 ? -1 : 6 - w), 12), sun = new Date(sat.getTime() + 86400000); return [iso(sat), iso(sun)]; }
+  async function leadLoad(role) {
+    if (LEAD.busy || (LEAD.who === S.me.person_id && Date.now() - LEAD.at < 300000)) return;
+    var who = S.me.person_id, box = LEAD; box.busy = true;
+    var d = {}, bad = false, get = async function (k, p) { var r = await within(p, 12000); if (r && !r.error) d[k] = r.data; else bad = true; };
+    var jobs = [get('prog', sb.rpc('program_year', { p_year: progYear() }))];
+    if (role === 'state') jobs.push(get('years', sb.from('program_years').select('year,metric,segment,value,note').in('metric', ['referees', 'level', 'new', 'retained_from_prev', 'gap_return']).order('year')), get('snaps', sb.from('registration_snapshots').select('season,taken_on,licensed,first_year,continuing,gap_return')
+      .order('season', { ascending: false }).order('taken_on', { ascending: false }).limit(60)));
+    else { var wd = weekendDays();
+      jobs.push(get('asg', sb.from('coach_assignments').select('person_id,venue,date').gte('date', wd[0]).lte('date', wd[1])),
+        get('wknd', fetchAll(function () { return sb.from('games').select('game_id,venue').gte('date', wd[0]).lte('date', wd[1]).not('status', 'in', '(C,X,canceled_no_pay)').order('game_id'); }))); }
+    try { await Promise.all(jobs); } catch (e) { bad = true; }
+    box.busy = false;
+    if (box !== LEAD || !S.me || S.me.person_id !== who) return;
+    // A read that failed keeps the last good number and is asked again soon.
+    LEAD.d = Object.assign({}, LEAD.who === who ? LEAD.d : null, d); LEAD.who = who; LEAD.bad = bad; LEAD.at = Date.now() - (bad ? 280000 : 0);
+    if ($('s-day').classList.contains('on')) renderLead(role);
+    if (bad) setTimeout(function () { if (box === LEAD && !OFF.on && !document.hidden && $('s-day').classList.contains('on') && leadRole() === role) { leadLoad(role); loadPills(); } }, 25000);
+  }
+  // One answer to "which registration year is still filling up", for the home
+  // and the Snapshot alike. A license file for next year, or for this year
+  // until the end of June, is still growing and is never compared as final.
+  function openYear(top, n) { var d = new Date(), y = d.getFullYear(); return top && (Number(top) > y || (Number(top) === y && d.getMonth() < 6) || Number(n) < 1500) ? Number(top) : null; }
+  // Next season's count: the newest weekly one, or the license file when that is higher or alone.
+  function regCount(oy, file, snaps) {
+    var N = function (v) { return Number(v) || 0; }, sn = (snaps || []).filter(function (r) { return Number(r.season) === Number(oy); }).sort(function (a, b) { return String(a.taken_on).localeCompare(String(b.taken_on)); }), sl = sn[sn.length - 1] || null;
+    var reg = sl && N(sl.licensed) >= N(file && file.n) ? { n: N(sl.licensed), back: N(sl.continuing), first: N(sl.first_year), gap: N(sl.gap_return), on: sl.taken_on } : file && file.n != null ? { n: N(file.n), back: N(file.back), first: N(file.first), gap: N(file.gap), on: '' } : null;
+    if (!reg || !reg.on) return reg;
+    // "In the last week" only when there is a count from about a week ago.
+    var days = function (r) { return Math.round((Date.parse(reg.on) - Date.parse(r.taken_on)) / 86400000); }, wk = sn.filter(function (r) { return days(r) >= 6 && days(r) <= 9; }).pop();
+    reg.week = wk ? reg.n - N(wk.licensed) : 0;
+    return reg;
+  }
+  function leadRow(q, big, line, href) {
+    return '<a class="lq" href="' + href + '"><span class="q">' + esc(q) + '</span><b>' + esc(big) + '</b><span class="l">' + esc(line) + '</span></a>';
+  }
+  function renderLead(role) {
+    var el = $('leadHome'); if (!el) return;
+    var N = function (v) { return Number(v) || 0; }, d = LEAD.who === S.me.person_id ? LEAD.d : null, p = d && d.prog && d.prog.year ? d.prog : null, pl = PILLS.d || {};
+    // What needs them. Every line opens the place where it is done.
+    var need = [], add = function (n, one, many, href, tab) { if (N(n) > 0) need.push('<a href="' + href + '"' + (tab ? ' data-tab="' + tab + '"' : '') + '><b>' + esc(N(n) > 99 ? '99+' : String(N(n))) + '</b><span>' + esc(t(N(n) === 1 ? one : many)) + '</span></a>'); };
+    add((S.lateOpen || []).length, 'ldLate1', 'ldLate', '#ops');
+    add(Math.max(N(pl.evals), (S.evalWaiting || []).length), 'ldEval1', 'ldEval', '#center/evals');
+    add(pl.review, 'ldNote1', 'ldNote', '#review');
+    add(pl.undrafted, 'ldUndr1', 'ldUndr', '#center/evals');
+    add((S.staffMsgs || []).length, 'ldMsg1', 'ldMsg', '#ops', 'staff');
+    // "Nothing is waiting" is said only when the counts were really read.
+    var sure = PILLS.ok && !OFF.on, html = need.length || sure ? '<section class="card lead-need' + (need.length ? '' : ' none') + '"><h2>' + esc(t(need.length ? 'ldNeed' : 'ldClear')) + '</h2>' + need.join('') + '</section>' : '';
+    var rows = [];
+    if (role === 'state') {
+      var yv = function (y, m) { var v = null; ((d && d.years) || []).forEach(function (r) { if (Number(r.year) === y && r.metric === m && r.segment === 'all') v = N(r.value); }); return v; };
+      var all = [], files = []; ((d && d.years) || []).forEach(function (r) { var y = Number(r.year); if (r.metric === 'referees' && r.segment === 'all' && all.indexOf(y) < 0) all.push(y); if (r.metric === 'level' && files.indexOf(y) < 0) files.push(y); });
+      all.sort(); files.sort(); var topY = files[files.length - 1], open = openYear(topY, yv(topY, 'referees')), full = all.filter(function (y) { return y !== open; }), Y = full[full.length - 1], Pv = full[full.length - 2];
+      if (Y) { var df = yv(Y, 'referees') - N(yv(Pv, 'referees')); rows.push(leadRow(t('sqMany'), fmtN(yv(Y, 'referees')), !Pv ? '' : fill(df < 0 ? 'ldFewer' : df > 0 ? 'ldMore' : 'ldSame', { n: fmtN(Math.abs(df)), y: Pv }), '#state')); }
+      rows.push(leadRow(t('sqBack'), USSF.ret + '%', fill('ldNat', { n: USSF.nat }), '#state'));
+      var oy = open || (Y ? Y + 1 : null), reg = oy ? regCount(oy, open ? { n: yv(open, 'referees'), back: yv(open, 'retained_from_prev'), first: yv(open, 'new'), gap: yv(open, 'gap_return') } : null, d && d.snaps) : null;
+      if (reg) rows.push(leadRow(fill('sqNext', { o: oy }), fmtN(reg.n), fill('ldReg', { n: fmtN(reg.back) }), '#state'));
+      if (p && N(p.officials)) rows.push(leadRow(t('sqSeen'), pct(N(p.officials_with_feedback), N(p.officials)) + '%', fill('ldSeen', { y: p.year }), '#state'));
+      if (p) rows.push(leadRow(t('sqWho'), fmtN((p.coaches || []).length), fill((p.coaches || []).length === 1 ? 'sqWhoOne' : 'ldWho', { y: p.year }), '#program/' + p.year));
+    } else {
+      if (d && d.wknd && d.asg) { var vs = {}, cs = {}, cv = {}; d.wknd.forEach(function (g) { if (g.venue) vs[g.venue] = 1; }); (d.asg || []).forEach(function (a) { cs[a.person_id] = 1; cv[a.venue] = 1; });
+        var nv = Object.keys(vs).length, nc = Object.keys(cs).length;
+        rows.push(leadRow(t('ldqWknd'), nv ? String(nc) : '0', nv ? fill(nc === 1 ? 'ldWknd1' : 'ldWknd', { a: Object.keys(cv).filter(function (v) { return vs[v]; }).length, b: nv }) : t('ldWkndNone'), '#center/weekend')); }
+      if (p && N(p.officials)) rows.push(leadRow(t('ldqSeen'), fmtN(Math.max(0, N(p.officials) - N(p.officials_with_feedback))), fill('ldUnseen', { b: fmtN(N(p.officials)), y: p.year }), '#center/coverage'));
+      if (p) rows.push(leadRow(t('sqWho'), fmtN((p.coaches || []).length), fill((p.coaches || []).length === 1 ? 'sqWhoOne' : 'ldWho', { y: p.year }), '#center/coaches'));
+      if (p) rows.push(leadRow(t('ldqTold'), fmtN(N(p.notes_released)), fill('ldTold', { y: p.year }), '#review'));
+      if (p) rows.push(leadRow(t('ldqUp'), fmtN(N(p.evals_complete)), fill('ldUp', { y: p.year, f: fmtN(N(p.fitness_passed)) }), '#center/evals'));
+    }
+    html += '<section class="card lead-qs"><h2>' + esc(t(role === 'state' ? 'ldState' : 'ldDev')) + '</h2>' + (d ? rows.join('') + (S.me.previewing ? '<p class="src">' + esc(t('ldPreview')) + '</p>' : LEAD.bad ? '<p class="src">' + esc(t('ldPart')) + '</p>' : '') : OFF.on ? '<p class="src">' + esc(t('ldPart')) + '</p>' : '<div class="skel" style="width:80%;height:18px"></div><div class="skel" style="width:60%;height:18px"></div>') + (role === 'state' ? '<a class="askgo" href="#state">' + esc(t('ldSnap')) + '</a>' : '') + '</section>';
+    el.innerHTML = html;
+  }
+  // The tools they use stay in sight; the others move into one fold.
+  var TOOL_ORDER = ['opsEntry', 'asgEntry', 'centerEntry', 'reviewEntry', 'coachEntry', 'stateEntry', 'progEntry', 'peopleEntry', 'setupEntry', 'schedEntry', 'emergEntry', 'evalsEntry', 'eodEntry'];
+  var LEAD_TOOLS = { state: ['stateEntry', 'progEntry', 'coachEntry', 'peopleEntry'], dev: ['centerEntry', 'reviewEntry', 'coachEntry', 'setupEntry'] };
+  function leadLayout(role) {
+    var box = $('tools'), day = $('s-day'); if (!box) return;
+    if ((day.getAttribute('data-lead') || '') === role) return;
+    day.setAttribute('data-lead', role);
+    TOOL_ORDER.forEach(function (id) { if ($(id)) box.appendChild($(id)); });
+    var old = $('leadMore'); if (old) old.remove();
+    var lh = $('leadHome'); if (!role) { if (lh) lh.remove(); return; }
+    if (!lh) { lh = document.createElement('div'); lh.id = 'leadHome'; day.insertBefore(lh, $('laterList').nextSibling); }
+    LEAD_TOOLS[role].forEach(function (id) { if ($(id)) box.appendChild($(id)); });
+    var more = document.createElement('details'); more.id = 'leadMore'; more.className = 'fold'; more.setAttribute('data-fold', 'lead-more'); if (FOLD['lead-more']) more.open = true;
+    more.innerHTML = '<summary><span class="t"></span><span class="n"></span></summary><div class="fold-body"><div class="tools"></div></div>';
+    var inner = more.querySelector('.tools');
+    TOOL_ORDER.forEach(function (id) { if ($(id) && LEAD_TOOLS[role].indexOf(id) < 0) inner.appendChild($(id)); });
+    box.parentNode.insertBefore(more, box.nextSibling);
+  }
+
   function renderDay() {
+    var lead = financeOnly() ? '' : leadRole();
+    leadLayout(lead);
+    if (lead) { $('leadMore').querySelector('.t').textContent = t('ldTools'); renderLead(lead); leadLoad(lead); }
     var me = S.me, h = new Date().getHours();
     // The Finance title has a home of its own (17 Dec e); everyone else never sees it.
     var fin = financeOnly(), fh = $('finHome');
@@ -3678,7 +3798,7 @@
     } else {
       cd.style.display = 'none';
       // No game today: the next one leads the screen instead of a shrug.
-      var plainNo = '<div class="card"><div class="disp" style="font-size:28px">' + esc(t('noGamesToday')) + '</div><div class="hint">' + esc(t('noGamesHint')) + '</div></div>';
+      var plainNo = '<div class="card nogame"><div class="disp" style="font-size:28px">' + esc(t('noGamesToday')) + '</div><div class="hint">' + esc(t('noGamesHint')) + '</div></div>';
       if (DAYNEXT.at === todayStr() && DAYNEXT.g === null) { $('nextCard').innerHTML = plainNo; }
       else if (DAYNEXT.at === todayStr() && DAYNEXT.g) { $('nextCard').innerHTML = heroHtml(DAYNEXT.g); }
       else {
@@ -3707,7 +3827,7 @@
     // a referee could never open a later game to request an evaluation.
     up.innerHTML = '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div><div class="hint">' + esc(t('loadingReview')) + '</div>'; upcomingFor(S.me.first_name + ' ' + S.me.last_name, 90, S.me.nameKeys).then(function (list) { var l2 = list.filter(function (g) { return g.date !== todayStr(); }); up.innerHTML = l2.length ? '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div>' + upcomingHtml(l2, S.me.first_name + ' ' + S.me.last_name, S.me.nameKeys) : ''; }).catch(function () { up.innerHTML = ''; });
     var note = S.notes[0];
-    if (note) markRead([note]);
+    if (note && !lead) markRead([note]);   // off screen on the directors' home, so not read there
     $('noteBox').innerHTML = note ? '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div>' + momsHtml(note.moments) + '<a href="#notes">' + esc(t('allNotes')) + '</a></div>'
       : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
     var lateLine = (S.lateOpen || []).length ? '<a class="rowbtn" href="#ops" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('lateOpenTitle').replace('{n}', S.lateOpen.length)) + '</span><br><span class="s">' + esc(S.lateOpen.map(function (l) { return l.ref_name + ', ' + (l.venue || '') + (l.field ? ' ' + fieldShort(l.field) : '') + ', ' + (l.eta_min || '') + ' min'; }).slice(0, 3).join('. ')) + '</span></span></a>' : '';
@@ -3721,7 +3841,8 @@
     $('asgLine').innerHTML = asgDayHtml(); wireAsgDay($('asgLine'));
     $('sessionsLine').innerHTML = signupCardHtml(); wireSignup($('sessionsLine'));
     $('premiumLine').innerHTML = premiumHtml(); wirePremium($('premiumLine'));
-    renderWrap();
+    // A director who also referees keeps their own year, below the tools.
+    renderWrap().then(function () { if (!WRAP.pick) $('s-day').toggleAttribute('data-refs', !!(WRAP.me && Number(WRAP.me.games))); }, function () {});
     if (ER.prog === undefined) { ER.prog = null; sb.rpc('eval_progress').then(function (pr) { ER.prog = pr.data || null; var el = $('evalProg'); if (el) el.innerHTML = progressHtml(ER.prog); }); }
     $('evalLine').innerHTML = coachEvalHtml + '<div id="evalProg">' + progressHtml(ER.prog) + '</div>' + (myEval ? '<div class="card" style="border-color:var(--gold);gap:4px"><b>' + esc(t('evalReqTitle')) + '</b><div>' + esc(dayLong(myEval.game_date)) + ', ' + esc(myEval.venue || '') + '. ' + esc(t('evalPurpose.' + myEval.purpose)) + '. ' + esc(t('evalStatus.' + myEval.status)) + '</div></div>' : '');
     $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin plain"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.map(function (b) {
@@ -5315,10 +5436,20 @@
     }).join('');
     return '<input id="coQ" placeholder="' + esc(t('coachSearch')) + '" value="' + esc(CC.coQ || '') + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><div class="chips">' + hits + '</div>';
   }
+  // What each tab reads before it is drawn, however it was opened.
+  async function centerTab() {
+    if (CC.tab === 'queue' && !REV.notes.length) await loadReview();
+    else if (CC.tab === 'schedule') await loadSchedule();
+    else if (CC.tab === 'co90') await loadCo90();
+    else if (CC.tab === 'evals') await loadEvals();
+    else if (CC.tab === 'ceu' && !CC.ceuRecent) await loadCeuRecent();
+  }
   function renderCenter() {
-    var tabs = ['coverage', 'evals', 'schedule', 'coaches', 'co90', 'ceu', 'ai', 'queue'];
+    // The four jobs first; the occasional ones sit behind More.
+    var tabs = ['evals', 'schedule', 'coverage', 'coaches'], rest = ['co90', 'ceu', 'ai', 'queue'];
     var openN = (CC.evalReqs || []).filter(function (q) { return q.status === 'requested'; }).length || (S.evalWaiting || []).length;
-    var head = '<div class="tabs">' + tabs.map(function (k) { return '<button class="chip-btn' + (CC.tab === k ? ' on' : '') + (k === 'evals' && openN && CC.tab !== k ? ' warn' : '') + '" data-tab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'evals' && openN ? ' (' + openN + ')' : '') + '</button>'; }).join('') + '</div>';
+    var tabBtn = function (k) { return '<button class="chip-btn' + (CC.tab === k ? ' on' : '') + (k === 'evals' && openN && CC.tab !== k ? ' warn' : '') + '" data-tab="' + k + '">' + esc(t('tab' + k.charAt(0).toUpperCase() + k.slice(1))) + (k === 'evals' && openN ? ' (' + openN + ')' : '') + '</button>'; };
+    var head = '<div class="tabs">' + tabs.map(tabBtn).join('') + '</div>' + '<details class="moretabs"' + (rest.indexOf(CC.tab) >= 0 ? ' open' : '') + '><summary>' + esc(t('ldMoreTabs')) + '</summary><div class="tabs">' + rest.map(tabBtn).join('') + '</div></details>';
     var body = '';
     if (CC.tab === 'coverage') {
       var worked = CC.cov.length, seen = CC.cov.filter(function (r) { return r.notes > 0; }).length, never = worked - seen;
@@ -5430,7 +5561,7 @@
       body = '<div class="stats" style="grid-template-columns:1fr 1fr"><div class="stat' + (w ? ' red' : '') + '"><b>' + w + '</b><i>' + esc(t('queueWaiting')) + '</i></div><div class="stat' + (cl ? ' green' : '') + '"><b>' + cl + '</b><i>' + esc(t('queueCleaned')) + '</i></div></div><div class="pad" style="padding-top:12px"><a class="btn go" href="#review">' + esc(t('openReview')) + '</a></div>';
     }
     $('centerBody').innerHTML = head + body;
-    $('centerBody').querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { CC.tab = b.getAttribute('data-tab'); if (CC.tab === 'queue' && !REV.notes.length) loadReview().then(renderCenter); else if (CC.tab === 'schedule') loadSchedule().then(renderCenter); else if (CC.tab === 'co90') loadCo90().then(renderCenter); else if (CC.tab === 'evals') loadEvals().then(renderCenter); else if (CC.tab === 'ceu' && !CC.ceuRecent) loadCeuRecent().then(renderCenter); else renderCenter(); }; });
+    $('centerBody').querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { CC.tab = b.getAttribute('data-tab'); if (location.hash.indexOf('#center/') === 0) history.replaceState(null, '', '#center'); centerTab().then(renderCenter); }; });
     $('centerBody').querySelectorAll('[data-evalpick]').forEach(function (b) { b.onclick = function () { CC.evalPick = parseInt(b.getAttribute('data-evalpick'), 10); CC.evalQ = ''; renderCenter(); }; });
     var cv = $('covVenue'); if (cv) cv.onchange = function () { CC.covVenue = cv.value; renderCenter(); };
     var sv = $('schedVenue'); if (sv) sv.onchange = function () { CC.pick = sv.value || null; CC.pickFields = []; renderCenter(); };
@@ -6759,6 +6890,11 @@
     ST.rows = r.data || [];
     // Live season numbers from the same view the Coverage tab uses.
     try { var cov = await sb.rpc('coverage_rows'); ST.cov = cov.data || []; } catch (e) { ST.cov = []; }
+    // Season in review's numbers for the last two questions. In January and
+    // February the year just played is the one worth reading.
+    var now0 = new Date(), py = now0.getFullYear() - (now0.getMonth() < 2 ? 1 : 0);
+    if (!PILLS.ok) { var pc = await within(sb.rpc('pill_counts'), 8000); if (!pc.error && pc.data && pc.data.review != null) { PILLS.d = pc.data; PILLS.ok = true; PILLS.at = Date.now(); } }
+    ST.prog = null; try { var pr0 = await sb.rpc('program_year', { p_year: py }); ST.prog = pr0 && !pr0.error && pr0.data && pr0.data.year ? pr0.data : null; } catch (e) { ST.prog = null; }
     try { var fs = await sb.rpc('fitness_summary'); ST.fit = fs.data || []; } catch (e) { ST.fit = []; }
     try { var er = await sb.rpc('err_recent'); ST.errs = er.data || []; } catch (e3) { ST.errs = []; }
     try { var ac = await sb.rpc('crest_academy_stats'); ST.acad = ac.data || null; } catch (e) { ST.acad = null; }
@@ -6923,43 +7059,61 @@
       (scr ? fold('visscreens', t('visByScreen'), (v.by_screen || []).length, '<div class="pad"><table class="dt"><thead><tr><th>' + esc(t('visScreen')) + '</th><th>' + esc(t('visPeople')) + '</th><th>' + esc(t('visOpens')) + '</th></tr></thead><tbody>' + scr + '</tbody></table></div>', false) : '') +
       ((v.who || []).length ? '<div class="pad no-print"><button class="btn outline small" id="visCsv">' + esc(t('visCsv')) + '</button></div>' : '');
   }
+  // The yearly US Soccer State Referee Report, Colorado page (25-26, and 24-25
+  // for the year before). Change these when the next report lands.
+  var USSF = { ret: 54, retPrev: 57, nat: 60 };
   function renderState() {
     var fileYears = stYears('level'), allYears = stYears('referees');
-    var open = fileYears.length && stVal(fileYears[fileYears.length - 1], 'referees') < 1500 ? fileYears[fileYears.length - 1] : null;
+    var topY = fileYears[fileYears.length - 1], open = openYear(topY, stVal(topY, 'referees'));
     var full = fileYears.filter(function (y) { return y !== open; });
     var latest = full[full.length - 1], prev = full[full.length - 2];
+    if (!latest) { $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('ldPart')) + '</div></div>'; return; }
     if (!ST.year || fileYears.indexOf(ST.year) < 0) ST.year = latest;
     var Y = ST.year, P = full[full.indexOf(Y) - 1] || null;
-    var arrow = function (now, before) { if (now == null || before == null) return ''; var d = now - before; return '<span class="delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + fmtN(d) + ' ' + esc(t('stVs')) + ' ' + before + '</span>'; };
-    var pctArrow = function (now, before) { if (now == null || before == null) return ''; var d = now - before; return '<span class="delta ' + (d > 0 ? 'up' : d < 0 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + d + ' pts</span>'; };
     var tot = stVal(latest, 'referees'), totP = stVal(prev, 'referees');
-    var ret = pct(stVal(latest, 'retained_from_prev'), stVal(latest, 'prev_total')), retP = pct(stVal(prev, 'retained_from_prev'), stVal(prev, 'prev_total'));
-    var u18 = pct(stVal(latest, 'age', 'u18'), tot), u18P = pct(stVal(prev, 'age', 'u18'), totP);
-    var nw = stVal(latest, 'new'), nwP = stVal(prev, 'new');
-    // The hero carries the two numbers that matter on a phone: the pool
-    // today and the registration race for next year. Everything else on
-    // this screen is context, so it reads smaller (.statsmini) or lives
-    // in the charts below.
     var tile = function (big, label, sub) { return '<div class="stat"><b>' + big + '</b><i>' + esc(label) + '</i>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>'; };
-    var mtile = function (big, label, sub) { return '<div class="mstat"><b>' + big + '</b><i>' + esc(label) + '</i>' + (sub ? '<div class="sub">' + sub + '</div>' : '') + '</div>'; };
     var openN = open ? stVal(open, 'referees') : null;
-    var html = '<div class="stathero">' +
-      '<div class="sh"><b>' + fmtN(tot) + '</b><i>' + esc(t('stReferees').replace('{y}', latest)) + '</i><div class="sub">' + arrow(tot, totP) + '</div></div>' +
-      (openN != null
-        ? '<div class="sh side"><b>' + fmtN(openN) + '</b><i>' + esc(t('stRegSo').replace('{y}', open)) + '</i><div class="sub">' + esc(t('stRegSub').replace('{r}', fmtN(stVal(open, 'retained_from_prev'))).replace('{f}', fmtN(stVal(open, 'new')))) + '</div></div>'
-        : '<div class="sh side"><b>' + (ret == null ? '' : ret + '%') + '</b><i>' + esc(t('stRetention')) + '</i><div class="sub">' + pctArrow(ret, retP) + '</div></div>') +
-      '</div>' +
-      '<div class="statsmini">' +
-      mtile(ret == null ? '' : ret + '%', t('stRetention'), pctArrow(ret, retP)) +
-      mtile(u18 == null ? '' : u18 + '%', t('stUnder18'), pctArrow(u18, u18P)) +
-      mtile(fmtN(nw), t('stNew'), arrow(nw, nwP)) +
-      '</div>' +
-      '<div class="pad hint" style="padding-top:8px">' + esc(stNote(latest)) + (open ? ' ' + esc(stNote(open)) : '') + '</div>';
+    // The page asks five questions and answers each with one number. The
+    // charts live below, in folds, one tap away.
+    var P0 = ST.prog, N0 = function (v) { return Number(v) || 0; }, pick = function (k, o) { var x = t(k); Object.keys(o).forEach(function (q) { x = x.replace('{' + q + '}', o[q]); }); return x; };
+    var ask = function (q, big, line, more) { return '<section class="card ask"><h2>' + esc(q) + '</h2><div class="ans"><b>' + big + '</b><p>' + esc(line) + '</p></div>' + (more || '') + '</section>'; };
+    var askBar = function (l, v, cls) { return '<div class="ab"><span>' + esc(l) + '</span><i><u class="' + (cls || '') + '" style="width:' + Math.max(1, Math.min(100, v)) + '%"></u></i><b>' + v + '%</b></div>'; };
+    var oy = open || Number(latest) + 1, reg = regCount(oy, open ? { n: openN, back: stVal(open, 'retained_from_prev'), first: stVal(open, 'new'), gap: stVal(open, 'gap_return') } : null, ST.snaps);
+    var todo = [], ends = latest + '-12-31', gap = reg ? Math.round((tot - reg.back) / 100) * 100 : 0;
+    if (reg && gap > 0) todo.push('<li>' + esc(pick(todayStr() <= ends ? 'sqTodoRenew' : 'sqTodoRenewed', { n: fmtN(gap), y: latest, o: oy })) + '</li>');
+    var waiting = PILLS.ok ? N0(PILLS.d.review) : 0;   // the same count as on Your day and in Feedback review
+    if (waiting) todo.push('<li>' + (iCan('review') ? '<a href="#review">' : '') + esc(pick(waiting === 1 ? 'sqTodoNote' : 'sqTodoNotes', { n: waiting })) + (iCan('review') ? '</a>' : '') + '</li>');
+    var html = todo.length ? '<section class="card asktodo"><h2>' + esc(t('sqTodo')) + '</h2><ul>' + todo.join('') + '</ul></section>' : '';
+    // 1. How many
+    var five = allYears.filter(function (y) { return y !== open; }).slice(-5), fmax = Math.max.apply(null, five.map(function (y) { return N0(stVal(y, 'referees')); }).concat([1])), dt0 = tot - totP;
+    html += ask(t('sqMany'), fmtN(tot), pick(dt0 < 0 ? 'sqManyDown' : dt0 > 0 ? 'sqManyUp' : 'sqManySame', { y: latest, n: fmtN(Math.abs(dt0)), p: prev }),
+      '<div class="yrs">' + five.map(function (y) { var v = N0(stVal(y, 'referees')); return '<div><b>' + fmtN(v) + '</b><i style="height:' + Math.round(56 * v / fmax) + 'px"' + (y === latest ? ' class="now"' : '') + '></i><span>' + y + '</span></div>'; }).join('') + '</div>');
+    // 2. Do they come back. US Soccer's own figures, so the state and the country are counted the same way.
+    var fr = stVal(latest, 'first_year_retained'), fp = stVal(latest, 'first_year_pool'), rA = stVal(latest, 'retained_from_prev'), pA = stVal(latest, 'prev_total');
+    var f1 = pct(fr, fp), f2 = fr != null && rA != null ? pct(rA - fr, pA - fp) : null;
+    html += ask(t('sqBack'), USSF.ret + '%', pick('sqBackLine', { n: USSF.nat, p: USSF.retPrev }),
+      f1 != null && f2 != null ? '<div class="abs">' + askBar(t('sqFirst'), f1, f1 < f2 ? 'low' : '') + askBar(t('sqRest'), f2) + '</div>' + (f1 < f2 ? '<p class="say">' + esc(t('sqBackSay')) + '</p>' : '') + '<p class="src">' + esc(pick('sqBackSrc', { a: USSF.ret, n: USSF.nat })) + '</p>' : '');
+    // 3. Next year
+    if (reg) html += ask(pick('sqNext', { o: oy }), fmtN(reg.n), pick('sqNextLine', { o: oy }) + (reg.week > 0 ? ' ' + pick('sqNextWeek', { n: fmtN(reg.week) }) : ''),
+      '<div class="two' + (reg.gap ? ' three' : '') + '"><div><b>' + fmtN(reg.back) + '</b><span>' + esc(pick('sqNextBack', { y: latest })) + '</span></div><div><b>' + fmtN(reg.first) + '</b><span>' + esc(t('sqNextFirst')) + '</span></div>' + (reg.gap ? '<div><b>' + fmtN(reg.gap) + '</b><span>' + esc(t('sqNextGap')) + '</span></div>' : '') + '</div>' + (reg.on ? '<p class="src">' + esc(pick('sqAsOf', { d: dayLong(reg.on) })) + '</p>' : ''));
+    // 4 and 5. Is anyone watching them, and who. Season in review's numbers.
+    if (P0 && N0(P0.officials)) {
+      var sp = pct(N0(P0.officials_with_feedback), N0(P0.officials));
+      html += ask(t('sqSeen'), sp + '%', pick('sqSeenLine', { a: fmtN(N0(P0.officials_with_feedback)), b: fmtN(N0(P0.officials)), y: P0.year }), '<div class="abs">' + '<div class="ab solo"><i><u style="width:' + Math.max(1, sp) + '%"></u></i></div></div>');
+      var co = (P0.coaches || []).slice().sort(function (a, b) { return N0(b.officials) - N0(a.officials) || N0(b.written) - N0(a.written); });
+      var crow = function (c) { return '<tr><td>' + esc(c.name || '') + '</td><td class="n">' + N0(c.officials) + '</td><td class="n">' + esc(c.last ? new Date(c.last + 'T12:00:00').toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric' }) : '') + '</td></tr>'; };
+      if (co.length) html += ask(t('sqWho'), fmtN(co.length), pick(co.length === 1 ? 'sqWhoOne' : 'sqWhoLine', { y: P0.year }),
+        '<table class="dt"><thead><tr><th>' + esc(t('sqCoach')) + '</th><th class="n">' + esc(t('sqRefsSeen')) + '</th><th class="n">' + esc(t('sqLast')) + '</th></tr></thead><tbody>' + co.slice(0, 5).map(crow).join('') + '</tbody></table>' + '<a class="askgo" href="#program/' + P0.year + '">' + esc(t('sqAll')) + '</a>');
+      html += '<section class="card ask"><h2>' + esc(pick('sqGrow', { y: P0.year })) + '</h2><div class="two"><div><b>' + fmtN(N0(P0.evals_complete)) + '</b><span>' + esc(t('sqEvals')) + '</span></div><div><b>' + fmtN(N0(P0.fitness_passed)) + '</b><span>' + esc(t('sqFit')) + '</span></div></div></section>';
+    }
+    // Everything else, folded. Each part collects its own cards.
+    var simple = html, part = { trend: '', year: '', data: '' };
+    html = '';
     // Official US Soccer State Referee Report, RY 25-26 Colorado page, received
     // 28 Oct 2026. Static by design; replace when the next annual report lands.
     html += '<div class="card half" style="border-color:var(--gold);gap:6px"><b>' + esc(t('ussfTitle').replace('{y}', '25-26')) + '</b>' +
       '<div class="stats" style="margin:0">' +
-      '<div class="stat"><b>54%</b><i>' + esc(t('ussfRet')) + '</i><div class="sub"><span class="delta down">' + esc(t('ussfNat').replace('{n}', '60')) + '</span></div></div>' +
+      '<div class="stat"><b>' + USSF.ret + '%</b><i>' + esc(t('ussfRet')) + '</i><div class="sub"><span class="delta down">' + esc(t('ussfNat').replace('{n}', USSF.nat)) + '</span></div></div>' +
       '<div class="stat"><b>3,066</b><i>' + esc(t('ussfLic')) + '</i><div class="sub"><span class="delta up">+0.2%</span></div></div>' +
       '<div class="stat"><b>1,559</b><i>' + esc(t('ussfYouth')) + '</i><div class="sub"><span class="delta down">-2.5%</span></div></div>' +
       '</div><div class="hint">' + esc(t('ussfSrc')) + '</div></div>';
@@ -7015,6 +7169,7 @@
     // Notes on the data: any year that carries one, in order
     var noted = allYears.filter(function (y) { return stNote(y); });
     if (noted.length) html += '<div class="card half" style="gap:4px"><b>' + esc(t('stDataNotes')) + '</b>' + noted.map(function (y) { return '<div class="hint"><b>' + y + '</b> ' + esc(stNote(y)) + '</div>'; }).join('') + '</div>';
+    part.trend = html; html = '';
     // 4. One year in detail
     var yt = stVal(Y, 'referees');
     var d = function (m, s) { var a = stVal(Y, m, s), b = P ? stVal(P, m, s) : null; return a != null && b != null ? a - b : null; };
@@ -7051,6 +7206,7 @@
     }
     var months = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'], mv = months.map(function (m) { return stVal(Y, 'issue_month', m) || 0; });
     if (mv.some(function (v) { return v; })) html += '<div class="card chartcard"><b>' + esc(t('stWhen')) + '</b>' + svgBars(months.map(function (m) { return t('mon.' + m); }), mv, { label: t('stWhen'), allLabels: true, labelsOn: function (i, v) { return v === Math.max.apply(null, mv); } }) + '<div class="hint">' + esc(t('stWhenHint')) + '</div></div>';
+    part.year = html; html = '';
     // Table view
     html += '<div class="pad"><button class="btn outline small" id="stTable">' + esc(t(ST.table ? 'stHideTable' : 'stShowTable')) + '</button></div>' +
       (ST.table ? '<div class="pad"><table class="dt"><thead><tr><th>' + esc(t('stYear')) + '</th><th>' + esc(t('stRefereesCol')) + '</th><th>' + esc(t('stFirstTime')) + '</th><th>' + esc(t('stRetAllShort')) + '</th><th>' + esc(t('ageU18')) + '</th></tr></thead><tbody>' + allYears.map(function (y) { var r = pct(stVal(y, 'retained_from_prev'), stVal(y, 'prev_total')); return '<tr><td>' + y + (y === open ? '*' : '') + '</td><td>' + fmtN(stVal(y, 'referees')) + '</td><td>' + fmtN(stVal(y, 'new')) + '</td><td>' + (r == null ? '' : r + '%') + '</td><td>' + fmtN(stVal(y, 'age', 'u18')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
@@ -7064,7 +7220,11 @@
     } else {
       html += '<div class="pad hint">' + esc(t('errNone')) + '</div>';
     }
-    $('stateBody').innerHTML = html;
+    part.data = html;
+    $('stateBody').innerHTML = simple + '<div class="disp h2">' + esc(t('sqMore')) + '</div>' +
+      fold('st-trend', t('sqMoreTrend'), '', '<div class="stgrid">' + part.trend + '</div>', false) +
+      fold('st-year', t('sqMoreYear').replace('{y}', Y), '', '<div class="stgrid">' + part.year + '</div>', false) +
+      fold('st-data', t('sqMoreData'), '', '<div class="stgrid">' + part.data + '</div>', false);
     var vcsv = $('visCsv'); if (vcsv) vcsv.onclick = function () {
       var q = function (x) { x = String(x == null ? '' : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
       var csv = 'Name,Days active,Latest day,Screen opens\n' + (ST.visits.who || []).map(function (x) { return [x.name, x.days, x.last_day || '', x.visits].map(q).join(','); }).join('\n') + '\n';
@@ -8403,7 +8563,7 @@
     if (!navigator.onLine) { offOn(); return; }
     var h = location.hash;
     if (h === '#ops') loadOps().then(renderOps);
-    else if (h === '#center') loadCenter().then(renderCenter);
+    else if (h === '#center' || h.indexOf('#center/') === 0) loadCenter().then(function () { return CC.tab === 'evals' ? null : centerTab(); }).then(renderCenter);
     else if (h === '#coach') loadCoach().then(renderCoach);
     else if (h === '' || h === '#day') loadDay().then(renderDay);
   }
@@ -8497,8 +8657,8 @@
     if (h === 'people') { if (!iCan('people')) { location.hash = '#day'; return; } show('s-people'); PP.person = null; personCardHome().innerHTML = ''; renderPeople(); setTimeout(function () { $('peopleQ').focus(); }, 50); return; }
     if (h === 'ops') { if (!iCan('command_center')) { location.hash = '#day'; return; } if (OPS.openStaff) { OPS.tab = 'staff'; OPS.openStaff = false; } $('opsBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-ops'); loadOps().then(renderOps).catch(function (e) { $('opsBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'state') { if (!iCan('state_view')) { location.hash = '#day'; return; } $('stateBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-state'); loadState().then(function () { return sb.rpc('hub_usage').then(function (r) { ST.usage = r.data || null; }, function () { ST.usage = null; }); }).then(function () { return sb.rpc('visit_report', { p_days: 30 }).then(function (r) { ST.visits = r.data || null; }, function () { ST.visits = null; }); }).then(renderState).catch(function (e) { $('stateBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
-    if (h === 'center/evals') { CC.tab = 'evals'; h = 'center'; }
-    if (h === 'center') { if (!iCan('review')) { location.hash = '#day'; return; } $('centerBody').innerHTML = skelCard() + skelCard(); show('s-center'); loadCenter().then(renderCenter).catch(function (e) { $('centerBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
+    if (/^center\/(evals|schedule|weekend|coverage|coaches|co90|ceu|ai|queue)$/.test(h)) { CC.tab = h.slice(7); if (CC.tab === 'weekend') { CC.tab = 'schedule'; CC.sdate = weekendDays()[0]; CC.pick = null; } h = 'center'; }
+    if (h === 'center') { if (!iCan('review')) { location.hash = '#day'; return; } $('centerBody').innerHTML = skelCard() + skelCard(); show('s-center'); loadCenter().then(function () { return CC.tab === 'evals' ? null : centerTab(); }).then(renderCenter).catch(function (e) { $('centerBody').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'review') { if (!iCan('review')) { location.hash = '#day'; return; } $('reviewList').innerHTML = '<div class="card"><div class="hint">' + esc(t('loadingReview')) + '</div></div>'; show('s-review'); loadReview().then(renderReview).catch(function (e) { $('reviewList').innerHTML = '<div class="msg bad">' + esc(t('reviewFailed') + ' ' + (e && e.message || '')) + '</div>'; }); return; }
     if (h === 'coach') { loadCoach().then(function () { renderCoach(); }); show('s-coach'); }
     else if (h.indexOf('coach/game/') === 0) { var cg = h.slice(11).split('/'); (S.coach.games.length ? Promise.resolve() : loadCoach()).then(function () { renderCoachGame(cg[0], cg[1]); }); show('s-coachgame'); }
@@ -8534,7 +8694,7 @@
     nbReset();
     PILLS = { at: 0, d: {} };
     // The year belongs to whoever is signed in or being viewed as.
-    PROG = { ok: null, asked: false, y: {} };
+    PROG = { ok: null, asked: false, y: {} }; LEAD = { at: 0, who: 0, d: null, busy: false };
     PUSH = { state: null, busy: false, msg: '', kind: '' };
     PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null; WRAP.kept = {};
