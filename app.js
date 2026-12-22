@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-22
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (22 Dec a: Program Snapshot asks five questions and answers each with one
+// (22 Dec b: people who run a class have an Instructor side on Your day, one
+// switch away from the referee side (class.js, 275). The class teacher
+// signs in to the class and nothing else.
+// 22 Dec a: Program Snapshot asks five questions and answers each with one
 // number; the charts are folded below. The registration count is the newest
 // weekly one, not the September report. The Director of Referees and the
 // Director of Referee Development have a home of their own: what needs them,
@@ -213,7 +216,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.22-a';
+  var VERSION = '2026.12.22-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -683,6 +686,8 @@
   function samePerson(x, y) { return !!x && !!y && x.person_id === y.person_id && !!x.previewing === !!y.previewing; }
   // Everything read for one person goes when another takes over the screen.
   function resetPerson() {
+    // Students' names never stay behind on a shared computer.
+    classReset(); ['classHome', 'homeSwitch'].forEach(function (id) { if ($(id)) $(id).remove(); }); $('s-day').classList.remove('class-side');
     S.games = []; S.checkins = {}; S.checkinsAll = {}; S.notes = []; S.bulletins = []; S.scores = {}; S.staffMsgs = []; S.coachedVenues = []; S.late = []; S.lateOpen = []; S.evalWaiting = [];
     S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.unreadIds = []; S.myEvalsOpenN = 0; S.game = null;
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
@@ -3762,7 +3767,65 @@
     box.parentNode.insertBefore(more, box.nextSibling);
   }
 
+  // ── The class (22 Dec b) ────────────────────────────────────────────
+  // An instructor is a referee first: the switch on Your day opens the
+  // class and the referee side is untouched. On a day with a game the Hub
+  // opens on the referee side whatever was used last. my_classes (275)
+  // answers only the classes this person may open; without it, no switch.
+  var CLS = { at: 0, list: null, failed: false, busy: false, side: '', drawn: '' };
+  function classOnly() { var u = (S.me && S.me.unlocks) || []; return u.indexOf('class_view') >= 0 && u.every(function (k) { return k === 'hub' || k === 'library' || k === 'class_view'; }); }
+  function classKey() { return 'hub-home-side-' + S.me.person_id; }
+  async function classLoad(now) {
+    if (!now && (CLS.busy || Date.now() - CLS.at < 300000)) return;
+    // After a save the read asked for last is the one that counts.
+    var box = CLS, who = S.me.person_id, no = box.no = (box.no || 0) + 1, first = !box.list && !box.failed; box.busy = true;
+    var r = await within(sb.rpc('my_classes'), 12000);
+    if (box !== CLS || box.no !== no || !S.me || S.me.person_id !== who) return;
+    box.busy = false; box.failed = !!r.error; box.at = Date.now() - (r.error ? 270000 : 0);
+    if (!r.error) box.list = r.data || [];
+    if (now) box.drawn = '';
+    classPaint();
+    // The first drawing waited to know which side shows before it called the note read.
+    if (first && S.notes[0] && $('s-day').classList.contains('on') && !financeOnly() && !leadRole() && !classHides()) markRead([S.notes[0]]);
+  }
+  function classReset() { CLS = { at: 0, list: null, failed: false, busy: false, side: '', drawn: '' }; if (window.HubClass) HubClass.reset(); }
+  // Is the referee side out of sight, or about to be? What sits on it is not read then.
+  function classHides() { return classOnly() || $('s-day').classList.contains('class-side') || ((iCan('classroom') || iCan('setup')) && !CLS.list && !CLS.failed); }
+  function classPaint() {
+    var day = $('s-day'), only = classOnly(), may = only || iCan('classroom') || iCan('setup');
+    var has = may && (only || (CLS.list || []).length > 0), sw = $('homeSwitch'), host = $('classHome');
+    if (has && !CLS.side) { var kept = ''; try { kept = localStorage.getItem(classKey()) || ''; } catch (e) {} CLS.side = kept === 'class' && !S.games.length ? 'class' : 'ref'; }
+    var on = has && (only || CLS.side === 'class');
+    day.classList.toggle('class-side', !!on); document.body.classList.toggle('class-only', only);
+    if (has && !only) {
+      if (!sw) { sw = document.createElement('div'); sw.id = 'homeSwitch'; sw.className = 'chips noteside'; sw.setAttribute('role', 'group'); $('dayHero').insertAdjacentElement('afterend', sw); }
+      sw.setAttribute('aria-label', t('homeSide'));
+      sw.innerHTML = ['ref', 'class'].map(function (k) { return '<button type="button" class="chip-btn' + ((k === 'class') === on ? ' on' : '') + '" data-home="' + k + '" aria-pressed="' + ((k === 'class') === on) + '">' + esc(t(k === 'ref' ? 'homeRef' : (CLS.list[0] || {}).role === 'instructor' ? 'homeInst' : 'homeClass')) + '</button>'; }).join('');
+      sw.querySelectorAll('[data-home]').forEach(function (b) { b.onclick = function () { CLS.side = b.getAttribute('data-home'); try { if (!S.me.previewing) localStorage.setItem(classKey(), CLS.side); } catch (e) {} renderDay(); var f = $('homeSwitch') && $('homeSwitch').querySelector('.on'); if (f) f.focus(); }; });
+    } else if (sw) sw.remove();
+    if (!on) { if (host) host.remove(); CLS.drawn = ''; return; }
+    if (!host) { host = document.createElement('div'); host.id = 'classHome'; ($('homeSwitch') || $('dayHero')).insertAdjacentElement('afterend', host); CLS.drawn = ''; }
+    if (!window.HubClass) {
+      if (CLS.script) return;
+      CLS.script = true; var sc = document.createElement('script'); sc.src = 'class.js?v=' + VERSION;
+      sc.onload = function () { CLS.drawn = ''; if (S.me) classPaint(); };
+      sc.onerror = function () {
+        CLS.script = false; sc.remove(); var h = $('classHome'); if (!h) return;
+        h.innerHTML = '<section class="card cls"><p>' + esc(t('classFail')) + '</p><button type="button" class="btn outline">' + esc(t('classAgain')) + '</button></section>';
+        h.querySelector('button').onclick = classPaint;
+      };
+      document.head.appendChild(sc); return;
+    }
+    // Drawn again only when something changed, and never over an open edit.
+    var key = S.lang + JSON.stringify(CLS.list) + CLS.failed;
+    if (CLS.drawn === key || (CLS.drawn && CLS.drawn.slice(0, 2) === S.lang && HubClass.busy())) return;
+    CLS.drawn = key;
+    HubClass.render(host, { list: CLS.list, failed: CLS.failed, lang: S.lang, esc: esc, sb: sb, within: within, preview: !!S.me.previewing, reload: function () { return classLoad(true); } });
+  }
+
   function renderDay() {
+    if (classOnly() || iCan('classroom') || iCan('setup')) classLoad();
+    classPaint();
     var lead = financeOnly() ? '' : leadRole();
     leadLayout(lead);
     if (lead) { $('leadMore').querySelector('.t').textContent = t('ldTools'); renderLead(lead); leadLoad(lead); }
@@ -3827,7 +3890,7 @@
     // a referee could never open a later game to request an evaluation.
     up.innerHTML = '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div><div class="hint">' + esc(t('loadingReview')) + '</div>'; upcomingFor(S.me.first_name + ' ' + S.me.last_name, 90, S.me.nameKeys).then(function (list) { var l2 = list.filter(function (g) { return g.date !== todayStr(); }); up.innerHTML = l2.length ? '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div>' + upcomingHtml(l2, S.me.first_name + ' ' + S.me.last_name, S.me.nameKeys) : ''; }).catch(function () { up.innerHTML = ''; });
     var note = S.notes[0];
-    if (note && !lead) markRead([note]);   // off screen on the directors' home, so not read there
+    if (note && !lead && !classHides()) markRead([note]);   // off screen on the directors' home and on the class side, so not read there
     $('noteBox').innerHTML = note ? '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div>' + momsHtml(note.moments) + '<a href="#notes">' + esc(t('allNotes')) + '</a></div>'
       : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
     var lateLine = (S.lateOpen || []).length ? '<a class="rowbtn" href="#ops" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('lateOpenTitle').replace('{n}', S.lateOpen.length)) + '</span><br><span class="s">' + esc(S.lateOpen.map(function (l) { return l.ref_name + ', ' + (l.venue || '') + (l.field ? ' ' + fieldShort(l.field) : '') + ', ' + (l.eta_min || '') + ' min'; }).slice(0, 3).join('. ')) + '</span></span></a>' : '';
@@ -8630,7 +8693,7 @@
     }
   }
   function route() {
-    document.body.classList.toggle('fin-only', !!S.me && financeOnly());
+    document.body.classList.toggle('fin-only', !!S.me && financeOnly()); document.body.classList.toggle('class-only', !!S.me && classOnly());
     if (S.me) visNote();
     if (!S.me) {
       // A guardian has no referee record: their whole Hub is the family screen.
@@ -8694,7 +8757,7 @@
     nbReset();
     PILLS = { at: 0, d: {} };
     // The year belongs to whoever is signed in or being viewed as.
-    PROG = { ok: null, asked: false, y: {} }; LEAD = { at: 0, who: 0, d: null, busy: false };
+    PROG = { ok: null, asked: false, y: {} }; LEAD = { at: 0, who: 0, d: null, busy: false }; classReset();
     PUSH = { state: null, busy: false, msg: '', kind: '' };
     PK = { state: null, list: [], busy: false, msg: '', kind: '', sure: '' };
     YEAR = {}; YEARP = {}; WRAP.me = null; WRAP.board = null; WRAP.year = null; WRAP.kept = {};
@@ -8784,7 +8847,7 @@
   // Words typed into any box on screen and not yet saved, or a fitness
   // test being paced: a reload would lose them.
   function relBusy() {
-    if (typing() || LOADING || (window.Pacer && Pacer.state && Pacer.state.on)) return true;
+    if (typing() || LOADING || (window.HubClass && HubClass.typed()) || (window.Pacer && Pacer.state && Pacer.state.on)) return true;
     var els = document.querySelectorAll('textarea, input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], input[type="tel"], input[type="date"], input[type="time"], input:not([type])');
     for (var i = 0; i < els.length; i++) { var e = els[i]; if (e.offsetParent !== null && e.value !== e.defaultValue) return true; }
     return false;

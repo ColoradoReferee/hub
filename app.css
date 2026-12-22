@@ -20,13 +20,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0D1525; --surface: #1B2F55; --ink: #FFFFFF; --muted: #BFC9E0; --line: #2E4A85;
-    --navy: #FFFFFF; --gold: #F5C842; --count: #F5C842; --green: #3DBA63; --ongreen: #0B2A14; --note: #0E1E3F; --focus: #F5C842;
+    --navy: #FFFFFF; --badtext: #FF98A3; --gold: #F5C842; --count: #F5C842; --green: #3DBA63; --ongreen: #0B2A14; --note: #0E1E3F; --focus: #F5C842;
   --c1: #5C8AE6; --c2: #B08A1A; --c3: #E0607A;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0D1525; --surface: #1B2F55; --ink: #FFFFFF; --muted: #BFC9E0; --line: #2E4A85;
-  --navy: #FFFFFF; --gold: #F5C842; --count: #F5C842; --green: #3DBA63; --ongreen: #0B2A14; --note: #0E1E3F; --focus: #F5C842;
+  --navy: #FFFFFF; --badtext: #FF98A3; --gold: #F5C842; --count: #F5C842; --green: #3DBA63; --ongreen: #0B2A14; --note: #0E1E3F; --focus: #F5C842;
   --c1: #5C8AE6; --c2: #B08A1A; --c3: #E0607A;
 }
 
@@ -703,6 +703,52 @@ body.tabbed .screen { padding-bottom: 84px; }
 #s-day.fin-only #guideLink, #s-day.fin-only #heroMatch, #s-day.fin-only #countdown { display: none !important; }
 body.fin-only #tabbar { display: none !important; }
 body.fin-only.tabbed .screen { padding-bottom: 0; }
+/* The class on Your day (2026.12.22-b): the Instructor side, and the class teacher's whole Hub. */
+#s-day.class-side > :not(.top):not(#dayHero):not(#homeSwitch):not(#classHome):not(.credit):not(#viewAsEntry):not(#familyLine) { display: none !important; }
+#s-day.class-side #heroMatch, #s-day.class-side #countdown, body.class-only #guideLink { display: none !important; }
+body.class-only #tabbar { display: none !important; }
+body.class-only.tabbed .screen { padding-bottom: 0; }
+.cls-name { margin: 18px 20px 0; font-size: 22px; }
+.cls-pad { margin: 4px 20px 0; }
+.card.cls { display: block; padding: 16px; margin-top: 12px; }
+.card.cls h3 { font-size: 17px; margin: 14px 0 4px; }
+.card.cls h3:first-child { margin-top: 0; }
+.card.cls p { margin: 0 0 6px; }
+.cls-k { font-size: 15px; color: var(--muted); }
+.card.cls .cls-big { font-size: 20px; line-height: 1.3; font-weight: 800; }
+.cls-room { font-weight: 700; color: var(--navy); }
+.card.cls .cls-need { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cls-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 20px 0; }
+.cls-stats div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 3px; font-size: 12.5px; line-height: 1.25; text-align: center; color: var(--muted); }
+.cls-stats b { display: block; font-size: 24px; color: var(--ink); }
+.cls-stats .warn { border: 2px solid var(--red); }
+.cls-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; background: none; border: 0; border-top: 1px solid var(--line); color: var(--ink); font: inherit; font-size: 16px; text-align: left; }
+button.cls-row { cursor: pointer; }
+.cls-row .n small { display: block; font-size: 13px; color: var(--muted); }
+.cls-row b { white-space: nowrap; }
+.cls-row b.bad { color: var(--badtext, var(--red)); } .cls-row b.ok { color: var(--green); }
+.cls-edit { padding: 4px 0 14px; }
+.cls-nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; }
+.cls-nums button { min-height: 46px; border-radius: 8px; border: 1.5px solid var(--muted); background: var(--surface); color: var(--ink); font: inherit; font-weight: 800; cursor: pointer; }
+.cls-nums button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--surface); }
+.cls-cert { display: flex; gap: 10px; align-items: center; min-height: 48px; margin-top: 8px; }
+.cls-cert input { width: 24px; height: 24px; flex: none; }
+.cls-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.cls-wide { width: 100%; margin: 12px 0 8px; }
+.card.cls .btn.primary { font-size: 20px; line-height: 1.15; min-height: 52px; }
+#classHome { padding-bottom: 20px; }
+.cls-link { height: auto; padding-top: 10px; padding-bottom: 10px; }
+.card.cls summary { font-size: 17px; font-weight: 800; min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.card.cls summary::after { content: '+'; font-size: 22px; } .card.cls[open] summary::after { content: '\2212'; }
+.card.cls summary small { margin-left: auto; margin-right: 12px; font-weight: 400; color: var(--muted); }
+.card.cls textarea { width: 100%; font: inherit; padding: 10px; margin-top: 6px; border: 1px solid var(--muted); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.cls-note { font-weight: 700; } .cls-short { font-weight: 700; color: var(--badtext, var(--red)); }
+.cls-plan { list-style: none; margin: 0; padding: 0; }
+.cls-plan li { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.cls-plan .d { font-weight: 800; } .cls-plan small, .cls-plan em { display: block; font-size: 13px; color: var(--muted); }
+.cls-plan em { font-style: normal; font-weight: 700; color: var(--navy); }
+.cls-plan .now { background: var(--bg); border: 2px solid var(--gold); border-radius: 8px; padding: 8px; } .cls-plan .past .w { color: var(--muted); }
+.cls-plan .linkbtn, .cls-row .linkbtn { min-height: 44px; }
 /* A report's folds sit inside a card (2026.12.17-f). */
 details.fold.repfold { margin: 8px 0 0; }
 details.fold.repfold > .fold-body { margin: 0; padding: 0 6px; }
