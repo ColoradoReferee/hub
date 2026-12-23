@@ -126,7 +126,16 @@ const REJ = [];
     const txt = id => (w.document.getElementById(id) || {}).textContent || '';
     w.location.hash = '#day'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 250));
     if (txt('dayLead').indexOf(personas[who].first_name) < 0) errors.push('day: greeting missing (' + txt('dayLead').slice(0, 60) + ')');
-    if (who === 'referee' && txt('sessionsLine').indexOf('Your licenses for 2027') < 0) errors.push('day: re-register card missing'); if (who === 'referee' && txt('wrapLine').indexOf('Your 2026') < 0) errors.push('day: wrap fold missing'); if (who === 'referee' && txt('wrapLine').indexOf('Top Ref') >= 0) errors.push('day: leaderboard list shown to a referee (staff only since 2026.12.01-b)'); if (who === 'referee' && txt('heroMatch').indexOf('U12') < 0) errors.push('day: hero matchup missing'); if (who === 'referee' && !w.document.querySelector('#nextCard .btn')) errors.push('day: referee game card missing its action');
+    if (who === 'referee' && txt('licLine').indexOf('Your licenses for 2027') < 0) errors.push('day: re-register card missing');
+    // Your day (2026.12.23-a): what needs an answer first, the rest folded, the tips behind one mark in the top bar.
+    { const day = w.document.getElementById('s-day'), kids = [...day.children].map(e => e.id), at = i => kids.indexOf(i);
+      if (!(at('staffLine') < at('nextCard') && at('nextCard') < at('licLine') && at('evalAct') < at('dayUpcoming'))) errors.push('day: order is ' + kids.filter(Boolean).join(' '));
+      if (who === 'deanna' && !txt('staffLine')) errors.push('day: staff alerts missing');
+      if (who === 'coach' && txt('evalAct').indexOf('You are assigned to evaluate') < 0) errors.push('day: evaluation to do missing');
+      ['dayUpcoming', 'wrapLine', 'noteBox'].forEach(i => { const f = w.document.querySelector('#' + i + ' > details'); if (f && f.open) errors.push('day: ' + i + ' should start folded'); });
+      if (day.querySelectorAll('.top .sbx-g-btn').length !== 1) errors.push('day: tips mark missing or doubled');
+    }
+    if (who === 'referee' && txt('wrapLine').indexOf('Year by year: 2026') < 0) errors.push('day: wrap fold missing'); if (who === 'referee' && txt('wrapLine').indexOf('Top Ref') >= 0) errors.push('day: leaderboard list shown to a referee (staff only since 2026.12.01-b)'); if (who === 'referee' && txt('heroMatch').indexOf('U12') < 0) errors.push('day: hero matchup missing'); if (who === 'referee' && !w.document.querySelector('#nextCard .btn')) errors.push('day: referee game card missing its action');
     // The class (2026.12.22-b): the switch for an instructor, the class alone for the teacher, nothing for anyone else.
     { const $w = i => w.document.getElementById(i), day = $w('s-day'), wait = n => new Promise(r => setTimeout(r, n)), fail = m => errors.push('class: ' + m);
       if (who === 'instructor') {

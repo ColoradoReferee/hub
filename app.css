@@ -1,4 +1,4 @@
-/* app.css · Colorado Referees Hub · 2026.12.17-f
+/* app.css · Colorado Referees Hub · 2026.12.23-a
    Tokens once, two themes, every component. Nothing page-specific.
    2026.11.08-h: the Matchday layer. Broadcast hero with the Front Range
    ridgeline, fixtures-board stat strips, notched primary buttons, the
@@ -67,7 +67,7 @@ button { font-family: inherit; }
 .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
 .brand img { width: 34px; height: 37px; object-fit: contain; }
 .brand .disp { font-size: 20px; }
-.top .tools { display: flex; align-items: center; gap: 4px; }
+.top .tools { display: flex; align-items: center; gap: 4px; margin: 0; }
 .iconbtn { width: 44px; height: 44px; border: 0; background: transparent; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
 .linkbtn { font-size: 15px; font-weight: 700; text-decoration: none; padding: 10px 6px; min-height: 44px; display: flex; align-items: center; color: var(--ink); background: none; border: 0; cursor: pointer; }
 .backlink { display: flex; align-items: center; gap: 6px; min-height: 44px; font-size: 16px; font-weight: 700; text-decoration: none; }
@@ -455,7 +455,7 @@ table.dt th:first-child, table.dt td:first-child { text-align: left; }
 details.fold { margin: 8px 20px 0; }
 details.fold > summary { list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.08); cursor: pointer; font-weight: 700; }
 details.fold > summary::-webkit-details-marker { display: none; }
-details.fold > summary .n { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 22px; color: var(--muted); }
+details.fold > summary .n { white-space: nowrap; flex: none; padding-left: 10px; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 22px; color: var(--muted); }
 details.fold > summary .n::after { content: ' +'; font-size: 18px; }
 details.fold[open] > summary .n::after { content: ' \2212'; }
 details.fold > .fold-body { margin: 0 -20px; }
@@ -545,11 +545,9 @@ details.fold > .fold-body > .list { padding-top: 8px; }
 .offbar[hidden] { display: none; }
 .offbar .btn { flex: none; white-space: nowrap; background: #1B1F2A; color: #fff; border: 0; }
 
-/* Screen tips: each screen explains itself; Hide keeps them away until the next release. */
-.sbx-guide { margin: 10px 20px 0; }
-.sbx-guide .sbx-g-btn { font: 700 13px/1 var(--body); color: var(--gold); background: none; border: 1.5px solid var(--gold); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
-.sbx-guide .sbx-g-body { font-size: 14.5px; line-height: 1.45; color: var(--muted); padding: 10px 2px 0; }
-.sbx-guide .sbx-g-off { font: 700 13px/1 var(--body); color: var(--gold); background: none; border: none; text-decoration: underline; cursor: pointer; padding: 0; }
+/* Screen tips: each screen explains itself, behind the question mark in its top bar. */
+.sbx-guide { margin: 10px 20px 14px; padding: 12px 14px; font-size: 14.5px; line-height: 1.45; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.top > .sbx-g-btn { margin-left: auto; }
 
 /* ── The Matchday layer (2026.11.08-h) ──────────────────────────────
    The broadcast hero, the season board, the statewide pulse, the tab
@@ -659,7 +657,6 @@ body.tabbed .screen { padding-bottom: 84px; }
 .sbx-guide .sbx-g-lead { font-weight: 700; color: var(--ink); font-size: 15px; padding-bottom: 4px; }
 .sbx-guide .sbx-g-pt { position: relative; padding: 3px 0 0 18px; }
 .sbx-guide .sbx-g-pt::before { content: ""; position: absolute; left: 2px; top: 8px; width: 7px; height: 10px; border-radius: 1.5px; background: var(--gold); transform: rotate(-8deg); }
-.sbx-guide .sbx-g-off { margin-top: 6px; }
 
 /* All your notes: tappable rows (2026.11.08-m) */
 .note.notef { padding: 0; overflow: hidden; }
@@ -700,12 +697,12 @@ body.tabbed .screen { padding-bottom: 84px; }
 
 /* Finance home (2026.12.17-e): the Finance title sees payments and staff hours, not the referee's day. */
 #s-day.fin-only > :not(.top):not(#dayHero):not(#finHome):not(.credit) { display: none !important; }
-#s-day.fin-only #guideLink, #s-day.fin-only #heroMatch, #s-day.fin-only #countdown { display: none !important; }
+#s-day.fin-only .sbx-g-btn, #s-day.fin-only #guideLink, #s-day.fin-only #heroMatch, #s-day.fin-only #countdown { display: none !important; }
 body.fin-only #tabbar { display: none !important; }
 body.fin-only.tabbed .screen { padding-bottom: 0; }
 /* The class on Your day (2026.12.22-b): the Instructor side, and the class teacher's whole Hub. */
 #s-day.class-side > :not(.top):not(#dayHero):not(#homeSwitch):not(#classHome):not(.credit):not(#viewAsEntry):not(#familyLine) { display: none !important; }
-#s-day.class-side #heroMatch, #s-day.class-side #countdown, body.class-only #guideLink { display: none !important; }
+#s-day.class-side .sbx-g-btn, #s-day.class-side #heroMatch, #s-day.class-side #countdown, body.class-only #guideLink { display: none !important; }
 body.class-only #tabbar { display: none !important; }
 body.class-only.tabbed .screen { padding-bottom: 0; }
 .cls-name { margin: 18px 20px 0; font-size: 22px; }
@@ -794,7 +791,7 @@ details.fold.repfold > .fold-body { margin: 0; padding: 0 6px; }
 #s-day[data-lead="dev"] > :is(#seasonLine, #pulseLine, #staffLine, #noteBox, #co90Line, #asgLine, #premiumLine, .osicard) { display: none !important; }
 #s-day:is([data-lead="state"], [data-lead="dev"]) #nextCard:has(.nogame) { display: none; }
 #s-day:is([data-lead="state"], [data-lead="dev"]):not([data-refs]) > #wrapLine { display: none; }
-#s-day:is([data-lead="state"], [data-lead="dev"]) > :is(#sessionsLine, #wrapLine) { order: 1; }
+#s-day:is([data-lead="state"], [data-lead="dev"]) > :is(#licLine, #sessionsLine, #wrapLine) { order: 1; }
 #s-day:is([data-lead="state"], [data-lead="dev"]) > :is(.foot, #pkCard, .credit) { order: 2; }
 #s-day:is([data-lead="state"], [data-lead="dev"]) > .foot { margin-top: 14px; }
 .lead-need { border-left: 5px solid var(--red); gap: 4px; } .lead-need.none { border-left-color: var(--green); }
@@ -808,5 +805,4 @@ details.fold.repfold > .fold-body { margin: 0; padding: 0 6px; }
 .lq b { grid-column: 2; grid-row: 1 / span 2; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 38px; line-height: 1; color: var(--count); font-variant-numeric: tabular-nums; }
 #leadMore .fold-body { margin: 0; } #leadMore .tools { margin: 8px 0 0; }
 .moretabs { margin: 0 20px; } .moretabs summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .moretabs .tabs { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; }
-#s-day:is([data-lead="state"], [data-lead="dev"]) > #dayUpcoming > .hint { padding-left: 20px !important; padding-right: 20px !important; }
 .lead-qs .src { margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--muted); }

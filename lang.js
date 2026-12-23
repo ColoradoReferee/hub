@@ -1,4 +1,4 @@
-// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-21
+// lang.js · every word the Hub shows, in English and Spanish. · 2026-12-23
 // The code never contains a sentence; it asks for one by key.
 window.LANG = {
   en: {
@@ -59,7 +59,7 @@ window.LANG = {
     noteNoText: 'The written note is still in the pipeline.',
     newFeedback: 'New feedback for you ({n})',
     newFeedbackHint: 'From your referee coaches. Tap to read it.',
-    noNotes: 'No feedback yet. When a coach or mentor watches one of your games, their note lands here.',
+    dayNote: 'Your latest feedback',
     noNotesFut: 'No futsal feedback yet. When a coach or mentor watches one of your futsal games, their note lands here.',
     homeSide: 'Which side of your Hub', homeRef: 'Referee', homeInst: 'Instructor', homeClass: 'Class', classFail: 'The class could not be loaded. Check your signal.', classAgain: 'Try again',
     noteSideLabel: 'Which notes',
@@ -972,7 +972,6 @@ window.LANG = {
     stRefereesCol: 'Referees',
     stSources: 'Sources: 2017 and 2022 license lists, 2023 to 2025 OMS registration exports, the 2026 and 2027 license reports of 29 September 2026, and the 2014 to 2021 totals sheet. Years marked * are still registering.',
     upTitle: 'Upcoming assignments',
-    upTitleAdmin: 'Upcoming assignments, all assigning groups',
     upNone: 'No upcoming assignments in the next 90 days.',
     gameNotFound: 'That game is not in the schedule any more.',
     stMapTitle: 'Where they live, on the map',
@@ -1212,6 +1211,7 @@ window.LANG = {
     regLapsedTitle: 'Lapsed in {y}',
     regLapsedLead: 'Held a {prev} license and nothing since. Most never come back on their own; the ones who do were asked by someone they know. Send the CSV to their assignors.',
     wrapTitle: 'Your {y}',
+    wrapFold: 'Year by year: {y}',
     progEntry: 'Season in review',
     progEntryHint: 'The whole program\'s year: games, officials, coaching, evaluations. Program leadership only.',
     progTitle: 'The program in {y}',
@@ -1992,7 +1992,7 @@ window.LANG = {
     noteNoText: 'La nota escrita sigue en proceso.',
     newFeedback: 'Nueva retroalimentación para ti ({n})',
     newFeedbackHint: 'De tus coaches de árbitros. Toca para leerla.',
-    noNotes: 'Aún no hay comentarios. Cuando un coach o mentor vea uno de tus partidos, su nota aparecerá aquí.',
+    dayNote: 'Tus últimos comentarios',
     noNotesFut: 'Aún no hay comentarios de futsal. Cuando un coach o mentor vea uno de tus partidos de futsal, su nota aparecerá aquí.',
     homeSide: 'Qué lado de tu Hub', homeRef: 'Árbitro', homeInst: 'Instructor', homeClass: 'Clase', classFail: 'No se pudo cargar la clase. Revisa tu señal.', classAgain: 'Intentar de nuevo',
     noteSideLabel: 'Qué notas',
@@ -2905,7 +2905,6 @@ window.LANG = {
     stRefereesCol: 'Árbitros',
     stSources: 'Fuentes: listas de licencias 2017 y 2022, exportaciones OMS 2023 a 2025, reportes de licencias 2026 y 2027 del 29 de septiembre de 2026, y la hoja de totales 2014 a 2021. Los años con * siguen en registro.',
     upTitle: 'Próximas asignaciones',
-    upTitleAdmin: 'Próximas asignaciones, todos los grupos de asignación',
     upNone: 'Sin asignaciones en los próximos 90 días.',
     gameNotFound: 'Ese partido ya no está en el calendario.',
     stMapTitle: 'Dónde viven, en el mapa',
@@ -3145,6 +3144,7 @@ window.LANG = {
     regLapsedTitle: 'No renovaron en {y}',
     regLapsedLead: 'Tuvieron licencia {prev} y nada después. La mayoría no vuelve sola; los que vuelven, alguien conocido se lo pidió. Envía el CSV a sus asignadores.',
     wrapTitle: 'Tu {y}',
+    wrapFold: 'Año por año: {y}',
     progEntry: 'Resumen de la temporada',
     progEntryHint: 'El año de todo el programa: partidos, árbitros, coaching, evaluaciones. Solo para la dirección del programa.',
     progTitle: 'El programa en {y}',

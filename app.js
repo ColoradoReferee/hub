@@ -1,6 +1,12 @@
-// app.js · Colorado Referees Hub · 2026-12-22
+// app.js · Colorado Referees Hub · 2026-12-23
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (22 Dec c: the Instructor side says when to press PASSED in the Learning
+// (23 Dec a: Your day is shorter. What needs an answer comes first: staff
+// alerts lead the screen, then the game, an evaluation to do, a license to
+// renew. The rest is folded to one line each: upcoming games, the latest
+// feedback (opening it is what marks it read), the evaluation request, the CO90 group, and the year. On a
+// day with no game the season stays open. What is this screen is a small
+// question mark in the top bar.
+// 22 Dec c: the Instructor side says when to press PASSED in the Learning
 // Center; the Assignr account follows about 3 days later.
 // 22 Dec b: people who run a class have an Instructor side on Your day, one
 // switch away from the referee side (class.js, 275). The class teacher
@@ -218,7 +224,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.22-c';
+  var VERSION = '2026.12.23-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -317,10 +323,8 @@
   };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  // ── Screen tips: every screen explains itself to a first-time visitor.
-  // Collapsed to one small pill; Hide keeps them away on this device until
-  // the next release, when they return once.
-  var GUIDE_OFF_KEY = 'hub-guide-off:' + VERSION;
+  // ── Screen tips: every screen explains itself to a first-time visitor,
+  // behind one small question mark in the top bar.
   // What is this screen: one bold line of purpose, then the glance
   // list. Each entry is [english, spanish]; lead + points render as the
   // tip card. This layer trains and markets at once: what the screen is
@@ -535,26 +539,23 @@
         'Elige el motivo; las personas correctas reciben un texto de inmediato.',
         'El Centro de mando lo ve y lo confirma; tu pantalla muestra cuándo lo hizo.'] }]
   };
-  function guideOff() { try { return localStorage.getItem(GUIDE_OFF_KEY) === '1'; } catch (e) { return false; } }
   function hubGuide(id) {
-    var sec = document.getElementById(id);
-    if (!sec) return;
-    var old = sec.querySelector('.sbx-guide'); if (old) old.remove();
-    var g = HUB_GUIDE[id]; if (!g || guideOff()) return;
-    var es = (S.lang || 'en') === 'es';
+    var sec = document.getElementById(id), top = sec && sec.querySelector('.top');
+    if (!top) return;
+    sec.querySelectorAll('.sbx-guide, .sbx-g-btn').forEach(function (x) { x.remove(); });
+    var g = HUB_GUIDE[id]; if (!g) return;
+    var es = (S.lang || 'en') === 'es', g2 = es ? g[1] : g[0], word = es ? 'Qu\u00e9 es esta pantalla' : 'What is this screen';
     var d = document.createElement('div');
-    d.className = 'sbx-guide';
-    var g2 = es ? g[1] : g[0];
-    d.innerHTML = '<button type="button" class="sbx-g-btn">&#9432; ' + (es ? 'Qu\u00e9 es esta pantalla' : 'What is this screen') + '</button><div class="sbx-g-body" hidden><div class="sbx-g-lead">' + esc(g2.lead) + '</div>' +
-      (g2.points || []).map(function (pt) { return '<div class="sbx-g-pt">' + esc(pt) + '</div>'; }).join('') +
-      '<button type="button" class="linkbtn sbx-g-off">' + (es ? 'Ocultar estos consejos' : 'Hide these tips') + '</button></div>';
-    var top = sec.querySelector('.top');
-    if (top) top.insertAdjacentElement('afterend', d); else sec.insertAdjacentElement('afterbegin', d);
-    d.querySelector('.sbx-g-btn').onclick = function () { var b = d.querySelector('.sbx-g-body'); b.hidden = !b.hidden; };
-    d.querySelector('.sbx-g-off').onclick = function () {
-      try { localStorage.setItem(GUIDE_OFF_KEY, '1'); } catch (e) {}
-      document.querySelectorAll('.sbx-guide').forEach(function (x) { x.remove(); });
-    };
+    d.className = 'sbx-guide'; d.hidden = true;
+    d.innerHTML = '<div class="sbx-g-lead">' + esc(g2.lead) + '</div>' + (g2.points || []).map(function (pt) { return '<div class="sbx-g-pt">' + esc(pt) + '</div>'; }).join('');
+    top.insertAdjacentElement('afterend', d);
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'iconbtn sbx-g-btn'; b.title = word;
+    b.setAttribute('aria-label', word); b.setAttribute('aria-expanded', 'false');
+    b.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"></circle><path d="M9.3 9.4a2.8 2.8 0 1 1 4 2.6c-.9.5-1.3 1-1.3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="12" cy="17" r="1.2" fill="currentColor"></circle></svg>';
+    b.onclick = function () { d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); };
+    var tools = top.querySelector('.tools');
+    if (tools) tools.insertBefore(b, tools.firstChild); else top.insertBefore(b, top.children[1] || null);
   }
   function key(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
   function todayStr(d) { d = d || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -691,7 +692,7 @@
     // Students' names never stay behind on a shared computer.
     classReset(); ['classHome', 'homeSwitch'].forEach(function (id) { if ($(id)) $(id).remove(); }); $('s-day').classList.remove('class-side');
     S.games = []; S.checkins = {}; S.checkinsAll = {}; S.notes = []; S.bulletins = []; S.scores = {}; S.staffMsgs = []; S.coachedVenues = []; S.late = []; S.lateOpen = []; S.evalWaiting = [];
-    S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.unreadIds = []; S.myEvalsOpenN = 0; S.game = null;
+    S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.unreadIds = []; S.myEvalsOpenN = 0; S.game = null; ER.mine = []; ER.prog = undefined; $('dayUpcoming').innerHTML = '';
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
     AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
     HC.rows = []; HC.msg = ''; HC.watch = false; HC.sure = 0; hcPaint();
@@ -1005,9 +1006,14 @@
   var FOLD = {};
   function fold(k, title, count, inner, openDefault) {
     var open = FOLD[k] != null ? FOLD[k] : !!openDefault;
-    return '<details class="fold" data-fold="' + esc(k) + '"' + (open ? ' open' : '') + '><summary><span class="t">' + esc(title) + '</span><span class="n">' + count + '</span></summary><div class="fold-body">' + inner + '</div></details>';
+    return '<details class="fold" data-fold="' + esc(k) + '"' + (open ? ' data-o="1" open' : '') + '><summary><span class="t">' + esc(title) + '</span><span class="n">' + count + '</span></summary><div class="fold-body">' + inner + '</div></details>';
   }
-  document.addEventListener('toggle', function (e) { var d = e.target; if (d && d.matches && d.matches('details.fold')) FOLD[d.getAttribute('data-fold')] = d.open; }, true);
+  // A fold drawn open also fires toggle. Only a change by the person is remembered.
+  document.addEventListener('toggle', function (e) {
+    var d = e.target; if (!d || !d.matches || !d.matches('details.fold')) return;
+    var k = d.getAttribute('data-fold');
+    if (FOLD[k] != null || d.open !== d.hasAttribute('data-o')) FOLD[k] = d.open;
+  }, true);
 
   // ── Talk instead of type. The browser's own speech recognition (Chrome on
   // Android, Safari on iPhone), continuous, in the Hub's language, appended to
@@ -1625,14 +1631,14 @@
       (m.fitness_date ? '<span class="badge"><span class="cardglyph"></span>' + esc(t('seasonBadgeFit')) + '</span>' : '') +
       ((S.me && (S.me.titles || []).indexOf('RenRef') >= 0) ? '<span class="badge rrbadge"><span class="rrmark" aria-hidden="true">RR</span>' + esc(t('seasonBadgeRR')) + '</span>' : '') +
       ((S.me && (S.me.titles || []).indexOf(ACAD_LABEL) >= 0) ? '<div style="flex-basis:100%">' + sealHtml() + '</div>' : '');
-    el.innerHTML = '<div class="pad" style="padding-top:20px"><div class="slab"><span>' + esc(t('seasonTitle').replace('{y}', y)) + '</span></div></div>' +
-      '<div class="board gold" style="margin-top:10px"><div class="ringrow">' + ring +
+    // On a game day the year waits behind one line; other days it is open.
+    el.innerHTML = fold('season', t('seasonTitle').replace('{y}', y), games, '<div class="board gold" style="margin-top:10px"><div class="ringrow">' + ring +
       '<div class="ringtext">' + rankLine + (mileLine ? '<span>' + mileLine + '</span>' : '') +
       '<div class="rankbar"><i style="width:' + Math.round(frac * 100) + '%"></i></div></div></div>' + spark +
       (badges ? '<div class="badges">' + badges + '</div>' : '') + '</div>' +
       '<div class="stats" style="margin-top:10px">' + stat(m.games, t('wrapGames')) + stat(m.as_center, t('refCenter')) + stat(m.venues, t('wrapVenues')) + '</div>' +
       (yr && Number(yr.games) > 0 ? '<div class="pad" style="padding-top:10px"><a class="btn primary" href="#year/' + y + '">' + esc(t('yearOpen').replace('{y}', y)) + '</a></div>' : '') +
-      medalRack(SEAS.wall);
+      medalRack(SEAS.wall), !S.games.length);
   }
   // ── The badge wall (116, grouped by 117): career, this season,
   // honors and coaching. Earned medals carry the date they were
@@ -1859,7 +1865,7 @@
       (WRAP.board.length ? '<table class="dt" style="margin:8px 20px 0;width:calc(100% - 40px)"><thead><tr><th class="n">#</th><th>' + esc(t('fitName')) + '</th><th class="n">' + esc(t('wrapGames')) + '</th><th class="n">' + esc(t('refCenter')) + '</th></tr></thead><tbody>' + WRAP.board.map(function (r, i) { return '<tr' + (r.is_me ? ' class="mine"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="n">' + esc(String(r.games)) + '</td><td class="n">' + esc(String(r.as_center)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pad hint">' + esc(t('wrapNobody')) + '</div>') +
       '<div class="pad hint" style="padding-top:8px">' + esc(t('wrapBoardHint')) + '</div>';
     var chips = '<div class="pad" style="padding-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + years.map(function (yy2) { return '<button class="btn small ' + (yy2 === y ? 'primary' : 'outline') + '" data-wy="' + yy2 + '" style="flex-grow:0;min-height:36px;font-size:' + (yy2 === y ? '18px' : '14px') + '">' + yy2 + '</button>'; }).join('') + '</div>';
-    el.innerHTML = fold('wrap', t('wrapTitle').replace('{y}', y), m.games || '', chips + mine + (boardOk ? fold('wrapboard', t('wrapBoard').replace('{y}', y), WRAP.board.length || '', board, false) : ''), true);
+    el.innerHTML = fold('wrap', t('wrapFold').replace('{y}', y), m.games || '', chips + mine + (boardOk ? fold('wrapboard', t('wrapBoard').replace('{y}', y), WRAP.board.length || '', board, false) : ''), false);
     var go = async function () { WRAP.club = $('wrapClub').value.trim(); WRAP.open = true; busy(true); var r = await sb.rpc('leaderboard', { p_year: y, p_club: WRAP.club || null, p_limit: 25 }); busy(false); WRAP.board = r.data || []; renderWrap(); };
     var wg = $('wrapGo'); if (wg) { wg.onclick = go; $('wrapClub').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } }; }
     el.querySelectorAll('[data-wy]').forEach(function (b) { b.onclick = function () { WRAP.pick = parseInt(b.getAttribute('data-wy'), 10); WRAP.me = null; WRAP.open = true; renderWrap(); }; });
@@ -2223,10 +2229,11 @@
       var sub = x.state === 'ok' ? (x.exp ? t('certValidTo').replace('{d}', dayYear(x.exp)) : '') : x.state === 'due' ? t('regSubDue').replace('{d}', dayYear(x.exp)).replace('{y}', y) : (x.exp ? t('certLapsed').replace('{d}', dayYear(x.exp)) : '');
       return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)"><span>' + esc(x.license) + (sub ? '<br><span class="hint">' + esc(sub) + '</span>' : '') + '</span><span class="pill ' + (x.state === 'ok' ? 'ok' : x.state === 'due' ? 'due' : 'bad') + '" style="flex:none">' + esc(t('regSt.' + x.state).replace('{y}', y)) + '</span></div>';
     };
+    if (!act) return fold('lic', t('regMineTitle').replace('{y}', y), '', '<div class="card" id="regCard" style="gap:6px">' + m.list.map(row).join('') + '<div class="hint">' + esc(t('regAsOf')) + '</div></div>', false);
     return '<div class="card" id="regCard" style="gap:6px' + (due || !ok ? ';border-color:var(--red)' : '') + '"><b>' + esc(t('regMineTitle').replace('{y}', y)) + '</b>' +
-      (act ? '<div class="hint">' + esc(t(due ? 'regBody' : 'regBodyOut').replace('{y}', y).replace('{prev}', y - 1)) + '</div>' : '') +
+      '<div class="hint">' + esc(t(due ? 'regBody' : 'regBodyOut').replace('{y}', y).replace('{prev}', y - 1)) + '</div>' +
       m.list.map(row).join('') +
-      (act ? '<a class="btn primary" style="margin-top:6px" href="' + LC_URL + '" target="_blank" rel="noopener">' + esc(t('regGo')) + '</a>' : '') +
+      '<a class="btn primary" style="margin-top:6px" href="' + LC_URL + '" target="_blank" rel="noopener">' + esc(t('regGo')) + '</a>' +
       '<div class="hint">' + esc(t('regAsOf')) + '</div></div>';
   }
   // Self check-in (194): when staff have opened check-in for a session,
@@ -2241,8 +2248,8 @@
   }
   function signupCardHtml() {
     var list = SES.list.filter(function (x) { return x.open_to !== 'invite' || mySignup(x.id) || myPayFor(x.id); });
-    if (!list.length && refundOrphansHtml(list)) return reregisterHtml() + fold('signup', t('sesTitle'), '', '<div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;padding-bottom:12px">' + fitBadgeHtml(SES.badge) + refundOrphansHtml(list) + '<div class="msg" id="sesMsg" hidden></div></div>', false);
-    if (!list.length) return reregisterHtml() + (SES.badge ? '<div class="card" style="gap:8px;border-color:var(--gold)">' + fitBadgeHtml(SES.badge) + '</div>' : '');
+    if (!list.length && refundOrphansHtml(list)) return fold('signup', t('sesTitle'), '', '<div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;padding-bottom:12px">' + fitBadgeHtml(SES.badge) + refundOrphansHtml(list) + '<div class="msg" id="sesMsg" hidden></div></div>', false);
+    if (!list.length) return (SES.badge ? '<div class="card" style="gap:8px;border-color:var(--gold)">' + fitBadgeHtml(SES.badge) + '</div>' : '');
     // Compact like the premium fold: one line, closed until the referee taps it,
     // the whole sign-up flow inside. The passed badge rides along in the body.
     var inner = '<div class="pad" style="display:flex;flex-direction:column;gap:14px;padding-top:4px;padding-bottom:12px">' + fitBadgeHtml(SES.badge) + list.map(function (x) {
@@ -2256,7 +2263,7 @@
         (fit ? '<br><span class="hint">' + esc(stdLine(x)) + '</span><br><a href="fitness.html" class="chip-btn small" style="display:inline-block;margin-top:6px;text-decoration:none">' + esc(t('fitOpen')) + '</a>' : '') + join + sesCheckinHtml(x, me) + refundLineHtml(x, me) + '</div>' +
         (me && ['signed', 'waitlist'].indexOf(me.status) >= 0 ? '<button class="btn outline small" data-ses-out="' + me.id + '"' + (x.fee_cents > 0 ? ' data-paid="1"' : '') + '>' + esc(t('sesWithdraw')) + '</button>' : '') + '</div>';
     }).join('') + refundOrphansHtml(list) + '<div class="msg" id="sesMsg" hidden></div></div>';
-    return reregisterHtml() + fold('signup', t('sesTitle'), list.length, inner, false);
+    return fold('signup', t('sesTitle'), list.length, inner, false);
   }
   function wireSignup(root) {
     root.querySelectorAll('[data-waiver]').forEach(function (c) { c.onchange = function () { var b = root.querySelector('[data-ses-in="' + c.getAttribute('data-waiver') + '"]'); if (b) b.disabled = !c.checked; }; });
@@ -3780,19 +3787,15 @@
   async function classLoad(now) {
     if (!now && (CLS.busy || Date.now() - CLS.at < 300000)) return;
     // After a save the read asked for last is the one that counts.
-    var box = CLS, who = S.me.person_id, no = box.no = (box.no || 0) + 1, first = !box.list && !box.failed; box.busy = true;
+    var box = CLS, who = S.me.person_id, no = box.no = (box.no || 0) + 1; box.busy = true;
     var r = await within(sb.rpc('my_classes'), 12000);
     if (box !== CLS || box.no !== no || !S.me || S.me.person_id !== who) return;
     box.busy = false; box.failed = !!r.error; box.at = Date.now() - (r.error ? 270000 : 0);
     if (!r.error) box.list = r.data || [];
     if (now) box.drawn = '';
     classPaint();
-    // The first drawing waited to know which side shows before it called the note read.
-    if (first && S.notes[0] && $('s-day').classList.contains('on') && !financeOnly() && !leadRole() && !classHides()) markRead([S.notes[0]]);
   }
   function classReset() { CLS = { at: 0, list: null, failed: false, busy: false, side: '', drawn: '' }; if (window.HubClass) HubClass.reset(); }
-  // Is the referee side out of sight, or about to be? What sits on it is not read then.
-  function classHides() { return classOnly() || $('s-day').classList.contains('class-side') || ((iCan('classroom') || iCan('setup')) && !CLS.list && !CLS.failed); }
   function classPaint() {
     var day = $('s-day'), only = classOnly(), may = only || iCan('classroom') || iCan('setup');
     var has = may && (only || (CLS.list || []).length > 0), sw = $('homeSwitch'), host = $('classHome');
@@ -3837,8 +3840,7 @@
     $('s-day').classList.toggle('fin-only', fin); document.body.classList.toggle('fin-only', fin);
     if (!fin && fh) fh.remove();
     if (fin && (!fh || FIN.lang !== S.lang || FIN.who !== me.person_id || (Date.now() - (FIN.at || 0) > 60000 && !typing() && !$('payRepOut').innerHTML && !$('finHoursOut').innerHTML))) { FIN.lang = S.lang; if (FIN.who !== me.person_id) { FIN.loaded = false; SU.pays = []; } FIN.who = me.person_id; renderFinance(); }
-    var fs = $('fbStrip');
-    if (fs) fs.innerHTML = S.unreadN > 0 ? '<a class="card fbnew" href="#notes"><b>' + esc(t('newFeedback').replace('{n}', S.unreadN)) + '</b><span class="hint">' + esc(t('newFeedbackHint')) + '</span></a>' : '';
+    fbPaint();
     updateNoteBadge();
     var greet = t(h < 12 ? 'greeting.morning' : h < 17 ? 'greeting.afternoon' : 'greeting.evening');
     var venue = S.games.length ? S.games[0].venue : '';
@@ -3890,26 +3892,47 @@
     // Every referee sees their whole upcoming slate, not just the next
     // game. This list was preview-only until 2026.11.16-f, which meant
     // a referee could never open a later game to request an evaluation.
-    up.innerHTML = '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div><div class="hint">' + esc(t('loadingReview')) + '</div>'; upcomingFor(S.me.first_name + ' ' + S.me.last_name, 90, S.me.nameKeys).then(function (list) { var l2 = list.filter(function (g) { return g.date !== todayStr(); }); up.innerHTML = l2.length ? '<div class="hint" style="padding:12px 0 6px;font-weight:700">' + esc(t('upTitleAdmin')) + '</div>' + upcomingHtml(l2, S.me.first_name + ' ' + S.me.last_name, S.me.nameKeys) : ''; }).catch(function () { up.innerHTML = ''; });
+    var upFold = function (n, inner) { return fold('day-up', t('upTitle'), n, inner, false); };
+    if (!up.querySelector('details')) up.innerHTML = upFold('', '<div class="pad hint" style="padding-top:8px">' + esc(t('loadingReview')) + '</div>');
+    var upName = me.first_name + ' ' + me.last_name;
+    upcomingFor(upName, 90, me.nameKeys).then(function (list) {
+      var l2 = list.filter(function (g) { return g.date !== todayStr(); });
+      up.innerHTML = l2.length ? upFold(l2.length, upcomingHtml(l2, upName, me.nameKeys)) : '';
+    }).catch(function () { up.innerHTML = ''; });
     var note = S.notes[0];
-    if (note && !lead && !classHides()) markRead([note]);   // off screen on the directors' home and on the class side, so not read there
-    $('noteBox').innerHTML = note ? '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div>' + momsHtml(note.moments) + '<a href="#notes">' + esc(t('allNotes')) + '</a></div>'
-      : '<div class="note"><div class="text hint">' + esc(t('noNotes')) + '</div></div>';
+    // One line until opened, and opening it is what counts as read.
+    $('noteBox').innerHTML = note ? fold('day-note', t('dayNote'), '', '<div class="note"><div class="who">' + esc(note.observer || '') + (note.rater_role ? ', ' + esc(note.rater_role) : '') + (note.date ? ', ' + esc(t('noteFrom')) + ' ' + esc(dayLong(note.date)) : '') + '</div><div class="text">' + minTag(note.match_minute, note.topic) + esc(note.final_note || note.cleaned_note || '') + '</div>' + momsHtml(note.moments) + '<a href="#notes">' + esc(t('allNotes')) + '</a></div>', false) : '';
+    var nf = $('noteBox').querySelector('details');
+    if (nf) nf.addEventListener('toggle', function () {
+      if (!nf.open || nf.seen || !nf.offsetParent) return;
+      nf.seen = true; markRead([note]);
+      S.unreadIds = (S.unreadIds || []).filter(function (id) { return id !== note.id; }); S.unreadN = S.unreadIds.length; updateNoteBadge(); fbPaint();
+    });
     var lateLine = (S.lateOpen || []).length ? '<a class="rowbtn" href="#ops" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('lateOpenTitle').replace('{n}', S.lateOpen.length)) + '</span><br><span class="s">' + esc(S.lateOpen.map(function (l) { return l.ref_name + ', ' + (l.venue || '') + (l.field ? ' ' + fieldShort(l.field) : '') + ', ' + (l.eta_min || '') + ' min'; }).slice(0, 3).join('. ')) + '</span></span></a>' : '';
     var evalLine = (S.evalWaiting || []).length ? '<a class="rowbtn" href="#center/evals" style="margin-top:10px;border-color:var(--red)"><span><span class="t">' + esc(t('evalWaitingTitle').replace('{n}', S.evalWaiting.length)) + '</span><br><span class="s">' + esc(S.evalWaiting.slice(0, 3).map(function (q) { return q.ref_name + ', ' + dayShort(q.game_date); }).join('. ')) + '</span></span></a>' : '';
     $('staffLine').innerHTML = lateLine + evalLine + ((S.staffMsgs || []).length ? '<a class="rowbtn" href="#ops" data-tab="staff" style="margin-top:10px;border-color:var(--gold)"><span><span class="t">' + esc(t('smTodayTitle').replace('{n}', S.staffMsgs.length)) + '</span><br><span class="s">' + esc((S.staffMsgs[0].from_name || '') + ': ' + S.staffMsgs[0].body.slice(0, 90)) + '</span></span></a>' : '');
     var coachedHere = S.games.some(function (x) { return (S.coachedVenues || []).indexOf(x.venue) >= 0; });
-    var myEval = (ER.mine || []).filter(function (r) { return r.ref_person_id === S.me.person_id && (r.status === 'assigned' || r.status === 'requested') && r.game_date >= todayStr(); })[0];
     var coachEvals = iCan('evaluations') ? (ER.mine || []).filter(function (r) { return r.coach_person_id === S.me.person_id && r.status === 'assigned' && r.game_date >= todayStr(); }) : [];
     var coachEvalHtml = coachEvals.map(function (r) { return '<div class="card" style="border-color:var(--red);gap:6px"><b>' + esc(t('evalYouAssigned')) + '</b><div>' + refLink(r.ref_name) + ', ' + esc(dayLong(r.game_date)) + ', ' + esc(r.venue || '') + '. ' + esc(t('evalPurpose.' + r.purpose)) + '</div><div class="actions" style="padding:0"><a class="btn primary" href="evaluator.html?gameId=' + esc(r.game_id) + '">' + esc(t('evalOpenEvaluator')) + '</a><a class="btn outline" href="#coach/game/' + esc(r.game_id) + '">' + esc(t('details')) + '</a></div></div>'; }).join('');
     $('co90Line').innerHTML = co90DayHtml();
     $('asgLine').innerHTML = asgDayHtml(); wireAsgDay($('asgLine'));
+    // A license to renew sits with what needs an answer; a good one is a line further down.
+    var lic = $('licLine'); lic.innerHTML = reregisterHtml();
+    $('s-day').insertBefore(lic, lic.querySelector('details') ? $('premiumLine') : $('asgLine'));
     $('sessionsLine').innerHTML = signupCardHtml(); wireSignup($('sessionsLine'));
     $('premiumLine').innerHTML = premiumHtml(); wirePremium($('premiumLine'));
     // A director who also referees keeps their own year, below the tools.
     renderWrap().then(function () { if (!WRAP.pick) $('s-day').toggleAttribute('data-refs', !!(WRAP.me && Number(WRAP.me.games))); }, function () {});
-    if (ER.prog === undefined) { ER.prog = null; sb.rpc('eval_progress').then(function (pr) { ER.prog = pr.data || null; var el = $('evalProg'); if (el) el.innerHTML = progressHtml(ER.prog); }); }
-    $('evalLine').innerHTML = coachEvalHtml + '<div id="evalProg">' + progressHtml(ER.prog) + '</div>' + (myEval ? '<div class="card" style="border-color:var(--gold);gap:4px"><b>' + esc(t('evalReqTitle')) + '</b><div>' + esc(dayLong(myEval.game_date)) + ', ' + esc(myEval.venue || '') + '. ' + esc(t('evalPurpose.' + myEval.purpose)) + '. ' + esc(t('evalStatus.' + myEval.status)) + '</div></div>' : '');
+    $('evalAct').innerHTML = coachEvalHtml;
+    // Where the person's own evaluations stand: one line until opened.
+    var evalPaint = function () {
+      if (!S.me) return;
+      var myEval = (ER.mine || []).filter(function (r) { return r.ref_person_id === S.me.person_id && (r.status === 'assigned' || r.status === 'requested') && r.game_date >= todayStr(); })[0];
+      var el = $('evalLine'), body = progressHtml(ER.prog) + (myEval ? '<div class="card" style="border-color:var(--gold);gap:4px"><div>' + esc(dayLong(myEval.game_date)) + ', ' + esc(myEval.venue || '') + '. ' + esc(t('evalPurpose.' + myEval.purpose)) + '. ' + esc(t('evalStatus.' + myEval.status)) + '</div></div>' : '');
+      el.innerHTML = body ? fold('day-eval', t('evalReqTitle'), '', body, false) : '';
+    };
+    if (ER.prog === undefined) { ER.prog = null; var forWho = me.person_id; sb.rpc('eval_progress').then(function (pr) { if (!S.me || S.me.person_id !== forWho) return; ER.prog = pr.data || null; evalPaint(); }); }
+    evalPaint();
     $('bulletins').innerHTML = (coachedHere ? '<div class="bulletin plain"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true"><circle cx="11" cy="11" r="9" stroke="currentColor" stroke-width="2"></circle><path d="M7 11.5l3 3 5-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><div class="text">' + esc(t('coachHereToday')) + ' <a href="#" id="badgeLink">' + esc(t('lanyard')) + '</a><div id="badgeBox" hidden style="margin-top:8px"><img src="assets/badge.png" alt="" style="width:130px;border-radius:8px"><div class="hint">' + esc(t('badgeCaption')) + '</div></div></div></div>' : '') + S.bulletins.map(function (b) {
       // A bulletin that announces a class or test carries its own Sign up.
       var cand = (SES.list || []).filter(function (x) { return b.title && b.title.slice(-(x.title || '').length - 2) === ': ' + x.title; });
@@ -4198,10 +4221,10 @@
     if (!c || !c.group_name) return '';
     var pts = (c.points || []).map(function (p) { return '<div><span class="pill" style="margin-right:6px">' + esc(areaWord(p.area)) + '</span>' + esc(p.point) + '</div>'; }).join('');
     var note = (c.notes || [])[0];
-    return '<div class="card" style="border-color:var(--gold);gap:6px"><b>' + esc(t('co90YourGroup').replace('{g}', c.group_name)) + '</b>' +
+    return fold('day-co90', t('co90YourGroup').replace('{g}', c.group_name), '', '<div class="card" style="border-color:var(--gold);gap:6px">' +
       '<div class="hint">' + esc(t('co90Mentor')) + ': ' + esc(c.mentor || t('co90None')) + '. ' + esc(t('co90National')) + ': ' + esc(c.national || t('co90None')) + '.</div>' +
       (pts ? '<div style="display:flex;flex-direction:column;gap:4px">' + pts + '</div>' : '<div class="hint">' + esc(t('scEmpty')) + '</div>') +
-      (note ? '<div class="hint" style="border-top:1px solid var(--line);padding-top:6px">\u201c' + esc(note.body) + '\u201d \u00b7 ' + esc(note.author || '') + '</div>' : '') + '</div>';
+      (note ? '<div class="hint" style="border-top:1px solid var(--line);padding-top:6px">\u201c' + esc(note.body) + '\u201d \u00b7 ' + esc(note.author || '') + '</div>' : '') + '</div>', false);
   }
   function coachDay() { return S.coach.date || todayStr(); }
   // Four weeks of days, Monday first. Each day has an AM and a PM half to tap. Days with games are marked.
@@ -7882,6 +7905,10 @@
       say('fbkMsg', t('fbThanks'), 'good');
       setTimeout(function () { d.remove(); }, 1400);
     };
+  }
+  // New feedback waiting: the gold strip on Your day.
+  function fbPaint() {
+    var fs = $('fbStrip'); if (fs) fs.innerHTML = S.unreadN > 0 ? '<a class="card fbnew" href="#notes"><b>' + esc(t('newFeedback').replace('{n}', S.unreadN)) + '</b><span class="hint">' + esc(t('newFeedbackHint')) + '</span></a>' : '';
   }
   function updateNoteBadge() {
     var a = document.querySelector('[data-tab-notes]');

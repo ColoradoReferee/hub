@@ -54,38 +54,30 @@
 <style>
 /* What is this screen: the glance card, same as the Hub (v2026.11.08-b) */
 .sbx-guide{margin:10px 16px 0}
-.sbx-guide .sbx-g-btn{font:700 13px/1 'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--gold,#C8921A);background:none;border:1.5px solid var(--gold,#C8921A);border-radius:999px;padding:7px 14px;cursor:pointer}
+.sbx-g-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--ink,#1B1F2A);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
 .sbx-guide .sbx-g-body{font:14.5px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--muted,#4A5060);padding:10px 2px 0}
 .sbx-guide .sbx-g-lead{font-weight:700;color:var(--ink,#1B1F2A);font-size:15px;padding-bottom:4px}
 .sbx-guide .sbx-g-pt{position:relative;padding:3px 0 0 18px}
 .sbx-guide .sbx-g-pt::before{content:"";position:absolute;left:2px;top:8px;width:7px;height:10px;border-radius:1.5px;background:var(--gold,#C8921A);transform:rotate(-8deg)}
-.sbx-guide .sbx-g-off{font:700 13px/1 'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--gold,#C8921A);background:none;border:none;text-decoration:underline;cursor:pointer;padding:0;margin-top:6px;display:inline-block}
 </style>
 <!-- WHAT IS THIS SCREEN: the glance card, matching the Hub's -->
 <div class="sbx-guide" id="pgGuide" hidden>
-  <button type="button" class="sbx-g-btn" id="pgGuideBtn">&#9432; <span id="pgGuideWord"></span></button>
-  <div class="sbx-g-body" id="pgGuideBody" hidden></div>
+  <button type="button" class="sbx-g-btn" id="pgGuideBtn" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"></circle><path d="M9.3 9.4a2.8 2.8 0 1 1 4 2.6c-.9.5-1.3 1-1.3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="12" cy="17" r="1.2" fill="currentColor"></circle></svg></button>
+  <div class="sbx-g-body" id="pgGuideBody"></div>
 </div>
 <script>
 (function () {
-  var KEY = 'hub-guide-off:fit-v2026.11.08-b';
-  var off = false; try { off = localStorage.getItem(KEY) === '1'; } catch (e) {}
-  if (off) return;
   var es = false; try { es = localStorage.getItem('hub-lang') === 'es'; } catch (e) {}
-  var G = es ? {"word": "Qué es esta pantalla", "hide": "Ocultar estos consejos", "lead": "Todo sobre la prueba física, antes de correrla.", "pts": ["Las dos pruebas explicadas paso a paso: seis sprints y luego las carreras de 75 metros.", "Los protocolos de diciembre de 2024 con los tiempos exactos de cada prueba de Colorado.", "El marcapasos reproduce los tonos reales: entrena en casa con el mismo audio del día de la prueba.", "Inscíbete desde Tu día en el Hub cuando se publique una sesión."]} : {"word": "What is this screen", "hide": "Hide these tips", "lead": "Everything about the fitness test, before you run it.", "pts": ["Both tests explained step by step: six sprints, then the 75 meter runs.", "The December 2024 protocols with the exact times each Colorado test uses.", "The pacer plays the real tones: train at home with the same audio as test day.", "Sign up from Your day in the Hub when a session is posted."]};
+  var G = es ? {"word": "Qué es esta pantalla", "lead": "Todo sobre la prueba física, antes de correrla.", "pts": ["Las dos pruebas explicadas paso a paso: seis sprints y luego las carreras de 75 metros.", "Los protocolos de diciembre de 2024 con los tiempos exactos de cada prueba de Colorado.", "El marcapasos reproduce los tonos reales: entrena en casa con el mismo audio del día de la prueba.", "Inscríbete desde Tu día en el Hub cuando se publique una sesión."]} : {"word": "What is this screen", "lead": "Everything about the fitness test, before you run it.", "pts": ["Both tests explained step by step: six sprints, then the 75 meter runs.", "The December 2024 protocols with the exact times each Colorado test uses.", "The pacer plays the real tones: train at home with the same audio as test day.", "Sign up from Your day in the Hub when a session is posted."]};
   var wrap = document.getElementById('pgGuide');
-  document.getElementById('pgGuideWord').textContent = G.word;
+  var btn = document.getElementById('pgGuideBtn'), lang = document.getElementById('langBtn');
+  btn.title = G.word; btn.setAttribute('aria-label', G.word);
+  lang.parentNode.insertBefore(btn, lang);
   var body = document.getElementById('pgGuideBody');
   var esc = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
   body.innerHTML = '<div class="sbx-g-lead">' + esc(G.lead) + '</div>' +
-    G.pts.map(function (p) { return '<div class="sbx-g-pt">' + esc(p) + '</div>'; }).join('') +
-    '<button type="button" class="sbx-g-off" id="pgGuideOff">' + esc(G.hide) + '</button>';
-  wrap.hidden = false;
-  document.getElementById('pgGuideBtn').onclick = function () { body.hidden = !body.hidden; };
-  document.getElementById('pgGuideOff').onclick = function () {
-    try { localStorage.setItem(KEY, '1'); } catch (e) {}
-    wrap.remove();
-  };
+    G.pts.map(function (p) { return '<div class="sbx-g-pt">' + esc(p) + '</div>'; }).join('');
+  btn.onclick = function () { wrap.hidden = !wrap.hidden; btn.setAttribute('aria-expanded', String(!wrap.hidden)); };
 })();
 </script>
   <div class="pad" style="padding-top:16px">
@@ -174,7 +166,7 @@
 
   <div class="pad hint" style="margin-top:18px" data-t="foot">Standards from FIFA Fitness Tests for Referees (2016). Colorado's choice of the men's and women's international times for the National and Regional tests is set by the Referee Department. Questions: refeducation@coloradoreferees.com.</div>
   <div class="foot" style="flex-direction:column"><a class="btn help" href="index.html#help" data-t="help">I NEED HELP</a></div>
-  <div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.11.08-b</span></div>
+  <div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.23-a</span></div>
 </div>
 <script src="pacer.js?v=2026.11.08-k"></script>
 <script>
@@ -277,7 +269,7 @@
     "r2": "<b>Un sprint fallado da un 7º</b><p>El árbitro que falla el tiempo en uno de los seis corre un 7º sprint justo después del 6º. Dos fallos y la prueba está reprobada. Una caída o un tropiezo da un intento extra, no un fallo.</p>",
     "r3": "<b>Tiempos de referencia en Colorado</b><p><b>Prueba Nacional: 6.0 s</b> (internacional masculino FIFA). <b>Prueba Regional: 6.4 s hombres, 6.6 s mujeres</b>. <b>Pago Premium Nivel 3: 6.8 s</b>.</p>",
     "c10": "<b>Pago Premium Nivel 3 de Colorado</b> (prueba FIFA modificada; 24 intervalos, no 40)",
-    "t3Note": "Pago Premium Nivel 3, para el año de registro 2027: 6 sprints de 40 m en 6.8 s o menos (un fallo da un 7º sprint; dos fallos de siete es reprobar), luego al menos 24 carreras de 75 m con los tiempos de Regional, 17 s por carrera con caminata de 20 s para hombres y 24 s para mujeres. Ambas partes se aprueban en la misma sesión, en pasto o sintético, no en pista. Cuota de $50. Completa todo y envía la solicitud antes del 28 de febrero de 2027; el grupo premium empieza el 1 de marzo. Inscíbete desde Tu día en el Hub cuando se publique una sesión.",
+    "t3Note": "Pago Premium Nivel 3, para el año de registro 2027: 6 sprints de 40 m en 6.8 s o menos (un fallo da un 7º sprint; dos fallos de siete es reprobar), luego al menos 24 carreras de 75 m con los tiempos de Regional, 17 s por carrera con caminata de 20 s para hombres y 24 s para mujeres. Ambas partes se aprueban en la misma sesión, en pasto o sintético, no en pista. Cuota de $50. Completa todo y envía la solicitud antes del 28 de febrero de 2027; el grupo premium empieza el 1 de marzo. Inscríbete desde Tu día en el Hub cuando se publique una sesión.",
     "h2": "PRUEBA 2: PRUEBA DE INTERVALOS",
     "svg2a": "Salida. Corre 75 m",
     "svg2b": "Camina 25 m",
