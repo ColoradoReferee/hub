@@ -1780,7 +1780,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 // ═══════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════
-var EVAL_VERSION = '2026.12.23-a';
+var EVAL_VERSION = '2026.12.23-b';
 document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v' + EVAL_VERSION; });
 var MD = {};
 var OT = { active:false, half:0, len:10, otStarted:false };
@@ -5029,7 +5029,7 @@ checkResumeOnLoad();
       });
       if (crewRows.length) { try { var crq = await sb.from('evaluations').upsert(crewRows, { onConflict: 'org_id,session_key' }).select('id,ref_name,report_at'); crewSaved = crq.data || []; crewSaved2 = crewSaved; } catch (e) {} }
     }
-    if (!r.error && complete && ASSIGN) { try { await sb.from('eval_requests').update({ status: 'done' }).eq('id', ASSIGN.id); } catch (e) {} }
+    if (!r.error && complete && ASSIGN && ASSIGN.id) { try { await sb.from('eval_requests').update({ status: 'done' }).eq('id', ASSIGN.id); } catch (e) {} }
     // Publishing also drafts (2026.12.02-b): one short Writer call per
     // official, main and crew alike, so no one reaches the Hub
     // undrafted. Rows that already carry a report are left alone; the

@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-23
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (23 Dec a: Your day is shorter. What needs an answer comes first: staff
+// (23 Dec b: on a training game for the coaches meeting (competition Coach
+// Class) any coach who may write evaluations can open the Evaluator; real
+// games still need the assignment. Two hints said My notes, the screen is
+// My notebook.
+// 23 Dec a: Your day is shorter. What needs an answer comes first: staff
 // alerts lead the screen, then the game, an evaluation to do, a license to
 // renew. The rest is folded to one line each: upcoming games, the latest
 // feedback (opening it is what marks it read), the evaluation request, the CO90 group, and the year. On a
@@ -224,7 +228,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.23-a';
+  var VERSION = '2026.12.23-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4394,7 +4398,7 @@
   function seenLine(name) {
     var arr = (S.coach.seen || {})[key(name)] || [];
     if (!arr.length) return '<span style="color:var(--red);font-weight:700">' + esc(t('notSeen')) + '</span>';
-    return esc(t('seenTimes').replace('{n}', arr.length)) + ', ' + esc(dayLong(arr[0].date));
+    return esc(t(arr.length === 1 ? 'seenOnce' : 'seenTimes').replace('{n}', arr.length)) + ' ' + esc(dayLong(arr[0].date));
   }
   // The national deadline: a completed evaluation is submitted within 10
   // calendar days of the match. A pill counts down on every evaluation
@@ -4485,7 +4489,7 @@
       '<div class="pad" style="padding-top:16px"><div class="lead">' + esc(g.venue || '') + ', ' + esc(dayLong(g.date)) + '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline"><div class="disp" style="font-size:48px">' + esc(clock(g.kickoff)) + '</div><div class="disp" style="font-size:48px;color:var(--count)">' + esc(fieldShort(g.field)) + '</div></div>' +
       '<div>' + esc(g.age_group || '') + (g.competition ? ', ' + esc(g.competition) : '') + '. ' + esc(g.home || '') + ' v ' + esc(g.away || '') + '</div></div>' +
-      ((S.coach.evals || []).some(function (r) { return String(r.game_id) === String(g.game_id); }) ? '<div class="pad" style="padding-top:12px"><a class="rowbtn" style="margin:0;width:100%;border-color:var(--red)" href="evaluator.html?gameId=' + esc(g.game_id) + '"><span><span class="t">' + esc(t('evaluatorOpen')) + '</span><br><span class="s">' + esc(t('evaluatorHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></div>' : '') +
+      ((S.coach.evals || []).some(function (r) { return String(r.game_id) === String(g.game_id); }) || (g.competition === 'Coach Class' && g.game_id >= 995000001 && g.game_id <= 995000008 && iCan('evaluations')) ? '<div class="pad" style="padding-top:12px"><a class="rowbtn" style="margin:0;width:100%;border-color:var(--red)" href="evaluator.html?gameId=' + esc(g.game_id) + '"><span><span class="t">' + esc(t('evaluatorOpen')) + '</span><br><span class="s">' + esc(t('evaluatorHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a></div>' : '') +
       oneScreenHtml(g, crew, signed);
     wireOneScreen(g, crew, signed, id, crewKey && g[crewKey] ? crewKey : null);
     priorRefresh(g);

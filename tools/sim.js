@@ -229,6 +229,13 @@ const REJ = [];
       if (!/Minute 34/.test(txt('refBody'))) errors.push('ref card: the minute is missing on a note');
       const pk = w.document.getElementById('refPack'); if (pk) { pk.click(); await new Promise(r => setTimeout(r, 400)); const pp = w.document.getElementById('packPrint'); if (!pp) errors.push('pack: did not open'); else if (!/Minute 34/.test(pp.textContent)) errors.push('pack: the minute is missing on a note'); } else errors.push('pack: button not found');
       w.location.hash = '#coach/game/101'; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 400));
+      // A training game for the coaches meeting opens the Evaluator without an assignment (2026.12.23-b).
+      { const has = () => !!w.document.querySelector('#coachGameBody a[href^="evaluator.html"]'), kept = tables.eval_requests.splice(0), g1 = tables.games.find(g => g.game_id === 101);
+        const at = async (h) => { w.location.hash = h; w.dispatchEvent(new w.Event('hashchange')); await new Promise(r => setTimeout(r, 400)); };
+        const tg = Object.assign({}, g1, { game_id: 995000001, competition: 'Coach Class' }); tables.games.push(tg);
+        await at('#coach'); await at('#coach/game/101'); if (has()) errors.push('real game: the Evaluator opens without an assignment');
+        await at('#coach/game/995000001'); if (!has()) errors.push('training game: no way into the Evaluator');
+        tables.games.splice(tables.games.indexOf(tg), 1); tables.eval_requests.push(...kept); await at('#coach'); await at('#coach/game/101'); }
       // Game notes (2026.12.18-b): the notebook is on the game screen, the Minute field left the boxes.
       if (w.document.querySelector('[data-box] [data-f="min"]')) errors.push('one screen: a feedback box still has a Minute field');
       if (!w.document.getElementById('momBox')) errors.push('game notes: the notebook is missing');
