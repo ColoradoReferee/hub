@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/jareferee-mark.png">
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="app.css?v=2026.12.23-b">
+<link rel="stylesheet" href="app.css?v=2026.12.23-c">
 <style>
   .pub .top { padding: 10px 20px 0; display: flex; justify-content: space-between; align-items: center; }
   .pub .top img { width: 36px; height: 40px; object-fit: contain; }
@@ -26,7 +26,7 @@
   .modbar i { flex: 1; height: 8px; border-radius: 2px; background: var(--line); }
   .modbar i.on { background: var(--green); }
   .modbar i.gold { background: var(--gold); }
-  .certpill { font-size: 12px; font-weight: 800; color: var(--gold); border: 1.5px solid var(--gold); border-radius: 999px; padding: 2px 8px; }
+  .certpill { font-size: 12px; font-weight: 800; color: var(--goldtext); border: 1.5px solid var(--gold); border-radius: 999px; padding: 2px 8px; }
   .report { padding: 10px 20px 20px; }
   .pick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .pick button { font: 800 15px/1.2 inherit; padding: 14px 10px; border-radius: 3px; border: 1px solid var(--line); border-top: 3px solid var(--gold); background: var(--surface); color: var(--ink); cursor: pointer; }
@@ -82,7 +82,7 @@
 </div>
 <div id="busy" style="display:none" aria-live="polite"><span class="ball">&#9917;</span></div>
 <script src="config.js"></script>
-<script src="class.js?v=2026.12.23-b"></script>
+<script src="class.js?v=2026.12.23-c"></script>
 <script>
 (function () {
   var C = window.HUB, q = new URLSearchParams(location.search);
@@ -104,7 +104,7 @@
   $('clsLead').textContent = t('lead');
   try { var th = localStorage.getItem('hub-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
   if (C && C.marks) $('mark').src = C.marks.program || C.marks.ja;
-  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.23-b'; });
+  document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v2026.12.23-c'; });
 
   async function rpc(name, args) {
     var r = await fetch(C.supabaseUrl + '/rest/v1/rpc/' + name, {

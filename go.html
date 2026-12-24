@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- go.html v2026.12.21-a · Colorado Referees Hub · the tap-to-sign-in page.
+<!-- go.html v2026.12.23-c · Colorado Referees Hub · the tap-to-sign-in page.
      A texted sign-in link must not point at the auth endpoint directly:
      messaging apps fetch every link to draw a preview, the fetch counts
      as the visit, and the one-use token dies before a human taps. This
@@ -15,9 +15,9 @@
 <title>Colorado Referees</title>
 <link rel="icon" type="image/png" href="assets/co-referee-program.png">
 <style>
-  :root { --navy:#1B2F55; --gold:#C8921A; --gold2:#F5C842; --ink:#15213B; --bg:#F6F3EC; --card:#FFFFFF; --muted:#C9C2B4; --red:#C8102E; }
+  :root { --navy:#1B2F55; --gold:#C8921A; --gold2:#F5C842; --ink:#15213B; --bg:#F6F3EC; --card:#FFFFFF; --muted:#C9C2B4; --red:#C8102E; --badtext:#C8102E; --goodtext:#1d7a3f; }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#0B1220; --card:#121C33; --ink:#F2EFE8; --muted:#2A3650; }
+    :root { --bg:#0B1220; --card:#121C33; --ink:#F2EFE8; --muted:#2A3650; --badtext:#FF98A3; --goodtext:#6FDD95; }
   }
   * { box-sizing:border-box; margin:0; }
   body { font-family:Arial,Helvetica,sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -28,8 +28,8 @@
   button { font:inherit; font-weight:700; font-size:18px; width:100%; padding:16px; border:0; border-radius:10px; background:var(--navy); color:#fff; cursor:pointer; }
   button:disabled { opacity:.6; }
   .msg { margin-top:14px; font-size:14px; display:none; }
-  .msg.bad { color:var(--red); display:block; }
-  .msg.good { color:#1d7a3f; display:block; font-weight:700; }
+  .msg.bad { color:var(--badtext); display:block; }
+  .msg.good { color:var(--goodtext); display:block; font-weight:700; }
   .foot { margin-top:18px; font-size:11px; opacity:.55; }
 </style>
 </head>
@@ -40,7 +40,7 @@
   <p id="p">Tap the button and you are in. This works once; if it says the link was used, ask Referee HQ for a fresh one.</p>
   <button id="go">Sign in / Iniciar sesi&oacute;n</button>
   <div class="msg" id="m"></div>
-  <div class="foot" id="f">Colorado Soccer Referee Program &middot; v2026.12.21-a</div>
+  <div class="foot" id="f">Colorado Soccer Referee Program &middot; v2026.12.23-c</div>
 </div>
 <script src="vendor/supabase.js?v=2.45.4"></script>
 <script src="config.js"></script>

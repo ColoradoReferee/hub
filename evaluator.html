@@ -1,5 +1,6 @@
 <!doctype html>
 <!-- Evaluator v2026.11.20-a · 2026-11-20 · the coach's live log, post-match ratings, crew debrief and PDF, in the Hub's own light and dark themes. The formal evaluation is written by the coach in the Hub.
+     2026.12.23-c: easier to read in both themes (small gray and gold words), date icons show in dark mode, the laptop keyboard hint no longer stretches the tabs on a phone, no dot for an official who is not on the crew, every box has a name for a screen reader.
      2026.11.20-a: the foul modal reads Law 12 itself. Reckless attaches a caution, Excessive Force attaches a send-off, with the matching offense preselected; tapping any offense sets its card. Dropping the severity back down removes what was auto-attached.
      2026.11.20-b: second caution detection. A yellow aimed at a team and number already cautioned in the log raises a banner; one tap converts it to red with 2nd Caution preselected. Also fixed: the Misconduct modal carried the previous entry's team into the next save.
      2026.11.20-c: the eight considerations as a fold in the foul modal (camp severity framework, both languages); the debrief readiness check names every scored official with no CMI recorded (the camp's 66 percent AR gap).
@@ -143,9 +144,9 @@
 
 /* ── SEQUENTIAL EMAIL FLOW ── */
 @keyframes pulse-border{0%,100%{border-color:var(--red);}50%{border-color:rgba(230,57,70,.4);}}
-.btn-email-sent{width:100%;max-width:400px;background:var(--surface);color:var(--red);border:2px solid var(--red);font-family:var(--bebas);font-size:16px;letter-spacing:.08em;padding:14px;border-radius:10px;cursor:pointer;margin-bottom:10px;transition:all .15s;}
+.btn-email-sent{width:100%;max-width:400px;background:var(--surface);color:var(--badtext);border:2px solid var(--red);font-family:var(--bebas);font-size:16px;letter-spacing:.08em;padding:14px;border-radius:10px;cursor:pointer;margin-bottom:10px;transition:all .15s;}
 .btn-email-sent:active{transform:scale(.98);}
-.btn-email-cancel{background:none;border:none;color:var(--ink-ghost);font-size:12px;font-weight:700;cursor:pointer;padding:8px;font-family:var(--font);}
+.btn-email-cancel{background:none;border:none;color:var(--ghosttext);font-size:12px;font-weight:700;cursor:pointer;padding:8px;font-family:var(--font);}
 
 /* ── ROUND 1: STRUCTURED NOTES ── */
 .note-quick-section { margin-top: 14px; }
@@ -161,7 +162,7 @@
 .note-chip.tone-below.sel     { background:#ff4d5a; color:var(--ink); border-color:#ff4d5a; }
 .note-phrase-box { margin-top: 10px; max-height: 0; overflow:hidden; transition:max-height .3s ease; }
 .note-phrase-box.show { max-height: 320px; overflow-y:auto; }
-.note-phrase-label { font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--gold); margin-bottom:6px; display:block; }
+.note-phrase-label { font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--goldtext); margin-bottom:6px; display:block; }
 .note-phrase { background:rgba(200,146,26,.08); border:1px solid rgba(200,146,26,.25); border-radius:8px; padding:8px 11px; font-size:12px; color:var(--ink); cursor:pointer; margin-bottom:5px; transition:all .12s; line-height:1.35; }
 .note-phrase:active { background:rgba(200,146,26,.18); transform:scale(.98); }
 .log-tone { display:inline-block; padding:1px 7px; border-radius:8px; font-size:9px; font-weight:800; letter-spacing:.5px; margin-left:5px; vertical-align:middle; }
@@ -187,7 +188,7 @@
 .dir-row-attacks { font-size: 9px; font-weight: 700; letter-spacing: .1em; color: var(--ink-faint); text-transform: uppercase; }
 .dir-row.unset { background: var(--fill); border-left-color: transparent; border-right-color: transparent; cursor: pointer; justify-content: center; opacity: .7; }
 .dir-row.unset .dir-row-name { text-align: center; font-style: italic; color: var(--ink-faint); font-weight: 500; }
-.dir-tag { font-size: 9px; color: var(--gold,#C8921A); text-align: center; letter-spacing: .08em; margin-top: 2px; font-weight: 700; text-transform: uppercase; opacity: .85; }
+.dir-tag { font-size: 9px; color: var(--goldtext); text-align: center; letter-spacing: .08em; margin-top: 2px; font-weight: 700; text-transform: uppercase; opacity: .85; }
 .dir-banner.flipping .dir-row { animation: dirFlip .5s ease; }
 @keyframes dirFlip {
   0% { transform: scale(1); opacity: 1; }
@@ -201,14 +202,14 @@
 .score-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 10px 0; }
 .score-edit-col { background: var(--fill); border: 1px solid var(--edge); border-radius: 10px; padding: 12px; text-align: center; }
 .score-edit-col label { font-size: 10px; font-weight: 800; letter-spacing: .1em; color: var(--ink-faint); text-transform: uppercase; display: block; margin-bottom: 8px; }
-.score-edit-col input { width: 100%; background: var(--fill2); border: 1px solid var(--edge2); border-radius: 8px; padding: 10px; text-align: center; font-family: var(--bebas); font-size: 36px; color: #fff; outline: none; -webkit-appearance: none; }
+.score-edit-col input { width: 100%; background: var(--fill2); border: 1px solid var(--edge2); border-radius: 8px; padding: 10px; text-align: center; font-family: var(--bebas); font-size: 36px; color: var(--ink); outline: none; -webkit-appearance: none; }
 .score-edit-col input:focus { border-color: var(--gold); }
-.score-edit-warn { background: rgba(245,200,66,.12); border: 1px solid rgba(245,200,66,.35); border-radius: 8px; padding: 9px 12px; font-size: 11px; color: var(--glt,#F5C842); margin: 6px 0; line-height: 1.4; display: none; }
+.score-edit-warn { background: rgba(245,200,66,.12); border: 1px solid rgba(245,200,66,.35); border-radius: 8px; padding: 9px 12px; font-size: 11px; color: var(--goldtext); margin: 6px 0; line-height: 1.4; display: none; }
 .score-edit-warn.show { display: block; }
 
 /* ── ROUND 2: COIN TOSS CHIPS ── */
 .toss-chips { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 6px; }
-.toss-chip { padding: 9px 4px; border-radius: 8px; border: 2px solid var(--edge); background: var(--fill); color: #aaa; font-size: 11px; font-weight: 800; text-align: center; cursor: pointer; transition: all .12s; font-family: var(--font); }
+.toss-chip { padding: 9px 4px; border-radius: 8px; border: 2px solid var(--edge); background: var(--fill); color: var(--ink-faint); font-size: 11px; font-weight: 800; text-align: center; cursor: pointer; transition: all .12s; font-family: var(--font); }
 .toss-chip:active { transform: scale(.95); }
 .toss-chip.sel { background: var(--gold,#C8921A); color: #000; border-color: var(--gold,#C8921A); }
 
@@ -234,14 +235,15 @@
 .btn-dr:active { transform:scale(.96); background:rgba(100,180,255,.12); }
 .bd-icon { font-size:13px; }
 .bd-code { font-size:11px; font-weight:800; color:#9bc9ff; letter-spacing:.5px; }
-.bd-sub  { font-size:8px; color:var(--ink-ghost); }
+body.light .bd-code { color:#1F62AE; }
+.bd-sub  { font-size:8px; color:var(--ghosttext); }
 /* Restart modal team chips */
 .dr-team-row { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:6px 0 10px; }
 .dr-team-chip { padding:11px 8px; border-radius:9px; border:2px solid var(--edge); background:var(--fill); color:var(--ink-soft); font-size:12px; font-weight:800; text-align:center; cursor:pointer; transition:all .12s; display:flex; align-items:center; justify-content:center; gap:6px; }
 .dr-team-chip:active { transform:scale(.95); }
 .dr-team-chip.sel { background:var(--gold,#C8921A); color:var(--nv); border-color:var(--gold,#C8921A); }
 .dr-team-chip .dr-dot { width:11px; height:11px; border-radius:50%; flex-shrink:0; }
-.dr-suggest { font-size:9px; color:var(--gold,#C8921A); font-weight:700; letter-spacing:.8px; text-transform:uppercase; margin-bottom:3px; }
+.dr-suggest { font-size:9px; color:var(--goldtext); font-weight:700; letter-spacing:.8px; text-transform:uppercase; margin-bottom:3px; }
 
 /* ── ROUND 6: log filter chips + time jump ── */
 .log-filter-row { display:flex; flex-wrap:wrap; gap:5px; padding:6px 8px 4px; align-items:center; }
@@ -258,7 +260,7 @@
 .recap-card { background:linear-gradient(180deg,rgba(200,146,26,.10),rgba(200,146,26,.03)); border:1px solid rgba(200,146,26,.25); border-radius:12px; padding:11px 14px; margin:8px 10px 10px; }
 .recap-row1 { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px; }
 .recap-score { font-family:var(--bebas); font-size:22px; color:var(--ink); letter-spacing:1.5px; }
-.recap-final { font-size:9px; color:var(--gold,#C8921A); font-weight:800; letter-spacing:1.5px; }
+.recap-final { font-size:9px; color:var(--goldtext); font-weight:800; letter-spacing:1.5px; }
 .recap-stats { font-size:10px; color:var(--ink-soft); font-weight:600; letter-spacing:.3px; }
 .recap-stats strong { color:var(--ink); font-weight:700; }
 /* Highlight pulse for jumped-to event */
@@ -268,18 +270,18 @@
   100% { background:transparent; box-shadow:none; }
 }
 .stdstrip { margin:8px 0 2px; display:flex; flex-direction:column; gap:4px; }
-.stdstrip .stdline { font-size:12.5px; font-weight:700; color:var(--glt); background:var(--gold-pale); border-radius:8px; padding:6px 10px; }
+.stdstrip .stdline { font-size:12.5px; font-weight:700; color:var(--goldtext); background:var(--gold-pale); border-radius:8px; padding:6px 10px; }
 </style>
 <style>
 /* Barlow Condensed stands in for Bebas: italic 800 everywhere the display face is used. */
 [style*='--bebas'], .bebas { font-style: italic; font-weight: 800; }
 :root{
   --bg:#0D1525; --surface:#1B2F55;
-  --ink:#FFFFFF; --ink-soft:rgba(255,255,255,.72); --ink-faint:rgba(255,255,255,.5); --ink-ghost:rgba(255,255,255,.3);
+  --ink:#FFFFFF; --ink-soft:rgba(255,255,255,.72); --ink-faint:rgba(255,255,255,.74); --ink-ghost:rgba(255,255,255,.3);
   --fill:rgba(255,255,255,.04); --fill2:rgba(255,255,255,.07); --edge:rgba(255,255,255,.1); --edge2:rgba(255,255,255,.16);
   --nv:#1B2F55;--nv2:#15264A;--nv3:var(--bg);
-  --gold:#F5C842;--glt:#FFD24A;--gold-pale:rgba(245,200,66,.18);
-  --red:#E24B5A;--amber:#F5C842;--blue:#8FB3FF;--green:#3DBA63;
+  --gold:#F5C842;--glt:#FFD24A;--goldtext:#F5C842;--ghosttext:rgba(255,255,255,.72);--gold-pale:rgba(245,200,66,.18);
+  --red:#D03344;--badtext:#FF98A3;--amber:#F5C842;--blue:#8FB3FF;--green:#3DBA63;
   --g4:#D6DCEA;--g6:#BFC9E0;
   --bebas:'Barlow Condensed',sans-serif;
   --font:'Atkinson Hyperlegible',system-ui,sans-serif;
@@ -288,10 +290,10 @@
 /* Hub light theme: paper, white cards, program gold. */
 body.light{
   --bg:#F6F3EC; --surface:#FFFFFF;
-  --ink:#1B1F2A; --ink-soft:#4A5060; --ink-faint:#6B7284; --ink-ghost:#9AA1B2;
+  --ink:#1B1F2A; --ink-soft:#4A5060; --ink-faint:#4F5668; --ink-ghost:#9AA1B2;
   --fill:#FFFFFF; --fill2:#F1EDE2; --edge:#DDD8CC; --edge2:#CBC4B2;
-  --gold:#C8921A;--glt:#A6760A;--gold-pale:rgba(200,146,26,.16);
-  --red:#C8102E;--amber:#B8860B;--green:#1E7B3A;
+  --gold:#C8921A;--glt:#A6760A;--goldtext:#7A5808;--ghosttext:#4F5668;--gold-pale:rgba(200,146,26,.16);
+  --red:#C8102E;--badtext:#C8102E;--amber:#B8860B;--green:#1E7B3A;
   --g4:#3A4152;--g6:#4A5060;
   --nv3:#F6F3EC;
 }
@@ -299,20 +301,22 @@ body.light{
    dark theme's bright gold text washes out on cream, so the gold family
    deepens and the fold bars get a real edge. Navy zones keep their own
    colors; the deeper gold still reads as the brand. */
-body.light{--gold:#8F6A10;}
 body.light .fml-toggle{background:rgba(200,146,26,.14);border-color:rgba(143,106,16,.5);}
 body.light .fml-toggle span{color:#6E5208;}
 body.light .slbl{color:#3A4152;}
 body.light .recap-final,body.light .recap-stats{color:#4A5060;}
 /* Broadcast-dark zones: like the Hub's hero, these stay navy in both themes. */
-.ja-hero,.hero,.live-hdr,.pm-hdr,.exp-hero,.kftm-hdr,.ht-ov,.ot-ov,.kftm-winner-ov,.resume-banner,#landscape-warn{
-  --ink:#FFFFFF; --ink-soft:rgba(255,255,255,.72); --ink-faint:rgba(255,255,255,.5); --ink-ghost:rgba(255,255,255,.3);
+.ja-hero,.hero,.live-hdr,.pm-hdr,.exp-hero,.kftm-hdr,.ht-ov,.ot-ov,.kftm-winner-ov,.resume-banner,#landscape-warn,.pm-tabs,.btn-foul,.btn-kftm-goal,.kftm-strip,.btn-end-kftm{
+  --ink:#FFFFFF; --ink-soft:rgba(255,255,255,.72); --ink-faint:rgba(255,255,255,.74); --ink-ghost:rgba(255,255,255,.3);
   --fill:rgba(255,255,255,.05); --fill2:rgba(255,255,255,.08); --edge:rgba(255,255,255,.12); --edge2:rgba(255,255,255,.18);
-  --gold:#F5C842;--glt:#FFD24A; --surface:#1B2F55; --g4:#D6DCEA;--g6:#BFC9E0; --red:#E24B5A;--amber:#F5C842; color:#FFFFFF;
+  --gold:#F5C842;--glt:#FFD24A;--goldtext:#F5C842;--ghosttext:rgba(255,255,255,.72); --surface:#1B2F55; --g4:#D6DCEA;--g6:#BFC9E0; --red:#D03344;--badtext:#FF98A3;--amber:#F5C842; color:#FFFFFF;
 }
 /* The display voice of the program: condensed, italic, heavy. */
 .ja-title,.hero-title,.exp-hero-title,.pm-hdr-title,.kftm-turn-team,.ot-title,.mt,.cs-l,.ts-l,.rb-title,.ht-badge,.ot-badge,.kftm-winner-team{font-style:italic;font-weight:800;}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+#openHubLink{color:inherit;}
+body{color-scheme:dark;}
+body.light{color-scheme:light;}
 body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:100vh;overflow-x:hidden;}
 .screen{display:none;min-height:100vh;flex-direction:column;}
 .screen.active{display:flex;}
@@ -327,20 +331,20 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 #screen-setup{background:var(--nv3);overflow-y:auto;padding-bottom:40px;}
 .hero{background:var(--nv);padding:28px 20px 18px;position:relative;overflow:hidden;flex-shrink:0;}
 .hero::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent,transparent 20px,var(--fill) 20px,var(--fill) 21px);pointer-events:none;}
-.hero-eye{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--glt);margin-bottom:8px;position:relative;}
+.hero-eye{font-size:9px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--goldtext);margin-bottom:8px;position:relative;}
 .hero-title{font-family:var(--bebas);font-size:38px;line-height:.92;color:var(--ink);letter-spacing:.04em;position:relative;margin-bottom:6px;}
-.hero-title span{color:var(--glt);}
+.hero-title span{color:var(--goldtext);}
 .hero-sub{font-size:10px;color:var(--ink-faint);position:relative;margin-bottom:14px;}
 .tagline-strip{background:var(--gold);padding:5px 20px;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;}
 .ts-l{font-family:var(--bebas);font-size:12px;letter-spacing:.12em;color:var(--nv);}
 .ts-r{font-size:10px;color:var(--nv);font-weight:700;}
 .setup-body{padding:16px 18px 0;}
 .scard{background:var(--fill);border:1px solid rgba(200,146,26,.15);border-radius:var(--r);padding:16px;margin-bottom:12px;}
-.scard-title{font-size:10px;text-transform:uppercase;letter-spacing:1.8px;color:var(--glt);margin-bottom:12px;font-weight:700;}
-.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.scard-title{font-size:10px;text-transform:uppercase;letter-spacing:1.8px;color:var(--goldtext);margin-bottom:12px;font-weight:700;}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:10px;}
 .frow.one{grid-template-columns:1fr;}
 .fg label{display:block;font-size:10px;color:var(--g6);margin-bottom:4px;text-transform:uppercase;letter-spacing:.8px;}
-.fg input,.fg select{width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;padding:10px 12px;font-size:16px;color:var(--ink);outline:none;-webkit-appearance:none;font-family:var(--font);}
+.fg input,.fg select{width:100%;min-width:0;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;padding:10px 12px;font-size:16px;color:var(--ink);outline:none;-webkit-appearance:none;font-family:var(--font);}
 .fg input::placeholder{color:var(--g6);}
 .fg input:focus,.fg select:focus{border-color:var(--gold);}
 .fg select option{background:var(--surface);}
@@ -350,7 +354,7 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 .hdiv{height:1px;background:var(--fill2);margin:12px 0;}
 .btn-primary{width:100%;background:var(--gold);color:var(--nv);font-size:16px;font-weight:800;padding:16px;border-radius:var(--r);border:none;cursor:pointer;margin-top:6px;font-family:var(--font);transition:all .15s;}
 .btn-primary:active{transform:scale(.98);}
-.btn-skip{width:100%;background:none;border:1px solid rgba(200,146,26,.3);border-radius:var(--r);color:var(--gold);font-size:13px;font-weight:700;padding:13px;margin-top:8px;cursor:pointer;font-family:var(--font);}
+.btn-skip{width:100%;background:none;border:1px solid rgba(200,146,26,.3);border-radius:var(--r);color:var(--goldtext);font-size:13px;font-weight:700;padding:13px;margin-top:8px;cursor:pointer;font-family:var(--font);}
 
 /* ── LIVE HEADER ── */
 .live-hdr{background:var(--nv);position:sticky;top:0;z-index:100;flex-shrink:0;}
@@ -363,7 +367,7 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 
 /* Direction toggle */
 .dir-toggle{display:flex;align-items:center;justify-content:center;gap:8px;padding:4px 0 2px;font-size:10px;color:var(--ink-faint);}
-.dir-toggle-btn{font-size:10px;font-weight:800;padding:3px 10px;border-radius:10px;border:1px solid rgba(200,146,26,.35);color:var(--glt);background:none;cursor:pointer;font-family:var(--font);transition:all .15s;}
+.dir-toggle-btn{font-size:10px;font-weight:800;padding:3px 10px;border-radius:10px;border:1px solid rgba(200,146,26,.35);color:var(--goldtext);background:none;cursor:pointer;font-family:var(--font);transition:all .15s;}
 .dir-toggle-btn.active{background:var(--gold);color:var(--nv);border-color:var(--gold);}
 
 /* Scoreboard */
@@ -371,15 +375,15 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 .tblk{display:flex;align-items:center;gap:6px;}
 .tdot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
 .tnm{font-size:12px;font-weight:700;color:var(--ink-soft);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.sadj{background:none;border:none;color:var(--ink-ghost);font-size:20px;font-weight:900;cursor:pointer;padding:0 4px;line-height:1;}
+.sadj{background:none;border:none;color:var(--ghosttext);font-size:20px;font-weight:900;cursor:pointer;padding:0 4px;line-height:1;}
 .sadj:active{color:var(--ink);}
 .snum{font-size:30px;font-weight:900;font-family:var(--bebas);color:var(--ink);letter-spacing:4px;}
 
 /* Clock */
 .clock-row{display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 0 5px;}
 .clock{font-size:36px;font-weight:900;font-family:var(--bebas);color:var(--ink);letter-spacing:4px;}
-.clock.inj{color:var(--red);}
-.pbadge{font-family:var(--bebas);font-size:11px;letter-spacing:1.5px;color:var(--glt);background:rgba(200,146,26,.15);padding:3px 8px;border-radius:20px;}
+.clock.inj{color:var(--badtext);}
+.pbadge{font-family:var(--bebas);font-size:11px;letter-spacing:1.5px;color:var(--goldtext);background:rgba(200,146,26,.15);padding:3px 8px;border-radius:20px;}
 .clk-ctrl{display:flex;gap:6px;padding:6px 0 10px;}
 .bclk{flex:1;padding:9px 4px;border-radius:8px;border:none;font-size:11px;font-weight:800;cursor:pointer;font-family:var(--font);transition:all .12s;}
 .bclk:active{transform:scale(.95);}
@@ -395,7 +399,7 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 .btn-foul{width:100%;background:linear-gradient(135deg,#1e3a6e,var(--nv));border:2px solid rgba(200,146,26,.4);border-radius:14px;display:flex;align-items:center;gap:10px;padding:16px;cursor:pointer;transition:all .12s;margin-bottom:10px;}
 .btn-foul:active{transform:scale(.97);border-color:var(--gold);}
 .bf-icon{font-size:26px;}
-.bf-main{font-family:var(--bebas);font-size:26px;color:var(--glt);letter-spacing:.06em;}
+.bf-main{font-family:var(--bebas);font-size:26px;color:var(--goldtext);letter-spacing:.06em;}
 .bf-sub{font-size:11px;color:var(--ink-faint);font-weight:600;margin-top:2px;}
 .fdir-bar{display:none;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
 .fdir-bar.show{display:grid;animation:fi .15s ease;}
@@ -406,33 +410,33 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 .fdir-team{font-size:16px;font-weight:800;color:var(--ink);text-align:center;}
 .fdir-hint{font-size:12px;line-height:1.3;color:var(--g6);text-align:center;}
 .fdir-hint b{font-size:13px;color:inherit;}
-.fdir-sub{font-size:12px;line-height:1.35;color:var(--gold);font-weight:700;text-align:center;}
+.fdir-sub{font-size:12px;line-height:1.35;color:var(--goldtext);font-weight:700;text-align:center;}
 .fdir-sub b{font-size:14px;}
 .os-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
 .btn-os{background:rgba(200,146,26,.07);border:1.5px solid rgba(200,146,26,.25);border-radius:12px;padding:13px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;transition:all .12s;}
 .btn-os:active{transform:scale(.95);}
 .os-icon{font-size:19px;}
-.os-code{font-size:14px;font-weight:900;color:var(--glt);}
-.os-sub{font-size:10px;color:var(--ink-ghost);font-weight:600;}
-.os-hint{font-size:10px;color:var(--gold);font-weight:700;opacity:.85;min-height:14px;}
+.os-code{font-size:14px;font-weight:900;color:var(--goldtext);}
+.os-sub{font-size:10px;color:var(--ghosttext);font-weight:600;}
+.os-hint{font-size:10px;color:var(--goldtext);font-weight:700;opacity:.85;min-height:14px;}
 .mid-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;}
 .btn-mid{border-radius:12px;padding:13px 10px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;transition:all .12s;border:1.5px solid;}
 .btn-mid:active{transform:scale(.95);}
 .bm-icon{font-size:20px;}
 .bm-code{font-family:var(--bebas);font-size:16px;letter-spacing:.04em;}
-.bm-sub{font-size:10px;color:var(--ink-ghost);font-weight:600;}
+.bm-sub{font-size:10px;color:var(--ghosttext);font-weight:600;}
 .btn-misc{background:rgba(245,200,66,.07);border-color:rgba(245,200,66,.3);}
-.btn-misc .bm-code{color:var(--glt);}
+.btn-misc .bm-code{color:var(--goldtext);}
 .btn-goal{background:rgba(200,146,26,.08);border-color:rgba(200,146,26,.3);}
-.btn-goal .bm-code{color:var(--gold);}
+.btn-goal .bm-code{color:var(--goldtext);}
 .sm-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:6px;}
 .btn-sm2{border-radius:10px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;background:var(--fill);border:1px solid var(--edge);transition:all .12s;}
 .btn-sm2:active{transform:scale(.95);}
 .bs-icon{font-size:15px;}
 .bs-code{font-size:12px;font-weight:800;color:var(--g4);}
-.bs-sub{font-size:9px;color:var(--ink-ghost);}
+.bs-sub{font-size:9px;color:var(--ghosttext);}
 .inj-wrap{text-align:center;padding:2px 0 8px;}
-.btn-inj{background:none;border:1px dashed var(--edge);border-radius:8px;color:var(--ink-ghost);font-size:10px;font-weight:700;padding:5px 16px;cursor:pointer;font-family:var(--font);}
+.btn-inj{background:none;border:1px dashed var(--edge);border-radius:8px;color:var(--ghosttext);font-size:10px;font-weight:700;padding:5px 16px;cursor:pointer;font-family:var(--font);}
 .btn-inj:active{border-color:rgba(255,100,100,.4);color:rgba(255,100,100,.55);}
 
 /* ── EVENT LOG ── */
@@ -452,11 +456,11 @@ body{font-family:var(--font);background:var(--nv3);color:var(--ink);min-height:1
 .lo{font-size:10px;color:var(--g6);font-weight:700;}
 .lfl{margin-left:auto;font-size:10px;font-weight:800;padding:1px 6px;border-radius:20px;white-space:nowrap;}
 .lfl.a{background:rgba(244,162,97,.15);color:var(--amber);}
-.lfl.r{background:rgba(230,57,70,.15);color:var(--red);}
+.lfl.r{background:rgba(230,57,70,.15);color:var(--badtext);}
 .ld{font-size:11px;color:var(--g6);margin:3px 0 0 45px;line-height:1.4;}
 /* Delete X button on log item */
-.log-del{background:none;border:none;color:var(--ink-ghost);font-size:16px;font-weight:900;cursor:pointer;padding:2px 4px;line-height:1;flex-shrink:0;border-radius:4px;font-family:var(--font);}
-.log-del:active{color:var(--red);background:rgba(230,57,70,.15);}
+.log-del{background:none;border:none;color:var(--ghosttext);font-size:16px;font-weight:900;cursor:pointer;padding:2px 4px;line-height:1;flex-shrink:0;border-radius:4px;font-family:var(--font);}
+.log-del:active{color:var(--badtext);background:rgba(230,57,70,.15);}
 .flag-hint{font-size:12px;color:var(--ink-soft);text-align:center;padding:4px 0 2px;font-style:italic;}
 select option{background:#FFFFFF;color:#1B1F2A;}
 .mtin{width:64px;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--ink);font-family:inherit;font-size:15px;font-weight:700;padding:6px;text-align:center;}
@@ -488,7 +492,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .aassign{background:rgba(200,146,26,.1);border:1px solid rgba(200,146,26,.25);border-radius:8px;padding:10px 14px;margin-bottom:4px;display:flex;align-items:center;gap:10px;}
 .aa-dot{width:13px;height:13px;border-radius:50%;flex-shrink:0;}
 .aa-name{font-size:14px;font-weight:800;color:var(--ink);}
-.aa-lbl{font-size:10px;color:var(--gold);font-weight:700;margin-left:auto;}
+.aa-lbl{font-size:10px;color:var(--goldtext);font-weight:700;margin-left:auto;}
 .sdiv{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--g6);background:var(--fill);padding:6px 10px;border-radius:6px;margin:14px 0 8px;display:block;}
 .mb-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;}
 .bmo{padding:13px;border-radius:10px;border:none;font-size:14px;font-weight:800;cursor:pointer;transition:all .12s;font-family:var(--font);}
@@ -497,8 +501,8 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .bmo.save{background:var(--gold);color:var(--nv);}
 /* Foul+Misc inline */
 .fml-toggle{display:flex;align-items:center;gap:8px;padding:10px 12px;background:rgba(245,200,66,.07);border:1px solid rgba(245,200,66,.25);border-radius:10px;cursor:pointer;margin-top:14px;}
-.fml-toggle span{font-size:13px;font-weight:800;color:var(--glt);}
-.fml-arrow{margin-left:auto;color:var(--glt);font-size:14px;}
+.fml-toggle span{font-size:13px;font-weight:800;color:var(--goldtext);}
+.fml-arrow{margin-left:auto;color:var(--goldtext);font-size:14px;}
 .fml-body{display:none;padding:12px;background:rgba(245,200,66,.04);border:1px solid rgba(245,200,66,.15);border-top:none;border-radius:0 0 10px 10px;}
 .fml-body.open{display:block;}
 .twoc{display:none;margin:8px 0 4px;padding:9px 11px;border:1px solid #F5C842;border-radius:9px;background:rgba(245,200,66,.08);font-size:12.5px;line-height:1.4;}
@@ -509,17 +513,17 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 /* ── HALFTIME OVERLAY ── */
 .ht-ov{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:600;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow-y:auto;}
 .ht-ov.open{display:flex;}
-.ht-crest{font-family:var(--bebas);font-size:10px;letter-spacing:.2em;color:var(--glt);margin-bottom:6px;}
+.ht-crest{font-family:var(--bebas);font-size:10px;letter-spacing:.2em;color:var(--goldtext);margin-bottom:6px;}
 .ht-badge{background:var(--gold);color:var(--nv);font-family:var(--bebas);font-size:15px;letter-spacing:.12em;padding:6px 20px;border-radius:20px;margin-bottom:10px;}
 .ht-score{font-family:var(--bebas);font-size:52px;color:var(--ink);margin-bottom:16px;letter-spacing:6px;}
 .ht-nb{width:100%;max-width:400px;background:var(--fill2);border:1px solid var(--edge);border-radius:var(--r);padding:12px;margin-bottom:14px;}
 .ht-nb label{font-size:10px;color:var(--amber);font-weight:800;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:6px;}
 .ht-nb textarea{width:100%;background:none;border:none;color:var(--ink);font-size:13px;font-family:var(--font);resize:none;outline:none;min-height:60px;}
 .ht-dir-box{width:100%;max-width:400px;background:rgba(200,146,26,.1);border:1px solid rgba(200,146,26,.3);border-radius:var(--r);padding:14px;margin-bottom:14px;text-align:center;}
-.ht-dir-box h3{font-size:13px;font-weight:800;color:var(--gold);margin-bottom:8px;}
+.ht-dir-box h3{font-size:13px;font-weight:800;color:var(--goldtext);margin-bottom:8px;}
 .ht-dir-row{display:flex;justify-content:space-around;font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px;}
-.ht-timer{font-family:var(--bebas);font-size:44px;color:var(--gold);text-align:center;margin-bottom:4px;}
-.ht-timer-lbl{font-size:10px;letter-spacing:1.5px;color:var(--gold);font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:14px;}
+.ht-timer{font-family:var(--bebas);font-size:44px;color:var(--goldtext);text-align:center;margin-bottom:4px;}
+.ht-timer-lbl{font-size:10px;letter-spacing:1.5px;color:var(--goldtext);font-weight:700;text-transform:uppercase;text-align:center;margin-bottom:14px;}
 .btn-2nd{background:var(--gold);color:var(--nv);font-family:var(--bebas);font-size:18px;letter-spacing:.06em;padding:14px 36px;border-radius:var(--r);border:none;cursor:pointer;}
 
 /* ── POST-MATCH ── */
@@ -527,10 +531,10 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .pm-hdr{background:var(--nv);position:sticky;top:0;z-index:100;flex-shrink:0;}
 .pm-hdr-inner{padding:10px 16px 8px;}
 .pm-hdr-title{font-family:var(--bebas);font-size:22px;letter-spacing:.04em;}
-.pm-hdr-sub{font-size:11px;color:var(--glt);margin-top:2px;}
+.pm-hdr-sub{font-size:11px;color:var(--goldtext);margin-top:2px;}
 .pm-tabs{display:flex;border-bottom:1px solid var(--edge);overflow-x:auto;background:var(--nv2);flex-shrink:0;}
 .pm-tab{padding:12px 16px;font-size:11px;font-weight:800;color:var(--g6);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all .15s;letter-spacing:.5px;text-transform:uppercase;font-family:var(--font);}
-.pm-tab.active{color:var(--glt);border-bottom-color:var(--gold);}
+.pm-tab.active{color:var(--goldtext);border-bottom-color:var(--gold);}
 .pm-c{padding:14px 14px 80px;display:none;overflow-y:auto;flex:1;}
 .pm-c.active{display:block;}
 .slbl{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--g6);margin:16px 0 8px;}
@@ -539,8 +543,8 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 /* Score field */
 .score-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;}
 .score-field{background:rgba(200,146,26,.1);border:1px solid rgba(200,146,26,.3);border-radius:var(--r);padding:12px;}
-.score-field label{font-size:10px;color:var(--gold);font-weight:800;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:6px;}
-.score-field input{width:100%;background:none;border:none;color:var(--glt);font-family:var(--bebas);font-size:32px;letter-spacing:.04em;outline:none;text-align:center;}
+.score-field label{font-size:10px;color:var(--goldtext);font-weight:800;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:6px;}
+.score-field input{width:100%;background:none;border:none;color:var(--goldtext);font-family:var(--bebas);font-size:32px;letter-spacing:.04em;outline:none;text-align:center;}
 /* 9-band grid */
 .sbgrid{display:grid;grid-template-columns:repeat(9,1fr);gap:3px;margin-top:6px;}
 .sb{padding:7px 2px;border-radius:6px;border:1px solid var(--edge);text-align:center;cursor:pointer;font-size:9px;font-weight:700;color:var(--g6);background:var(--fill);transition:all .12s;line-height:1.3;}
@@ -553,19 +557,19 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .yn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
 .ynb{padding:10px;border-radius:8px;border:1px solid var(--edge);background:var(--fill);color:var(--g6);font-size:13px;font-weight:800;cursor:pointer;text-align:center;transition:all .12s;font-family:var(--font);}
 .ynb:active{transform:scale(.95);}
-.ynb.y{background:rgba(200,146,26,.15);color:var(--gold);border-color:var(--gold);}
-.ynb.n{background:rgba(230,57,70,.12);color:var(--red);border-color:var(--red);}
+.ynb.y{background:rgba(200,146,26,.15);color:var(--goldtext);border-color:var(--gold);}
+.ynb.n{background:rgba(230,57,70,.12);color:var(--badtext);border-color:var(--red);}
 /* Event metrics */
 .metric-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:4px;}
 .metric-box{background:var(--fill);border:1px solid var(--edge);border-radius:8px;padding:8px 6px;text-align:center;}
-.metric-val{font-family:var(--bebas);font-size:28px;color:var(--glt);}
+.metric-val{font-family:var(--bebas);font-size:28px;color:var(--goldtext);}
 .metric-lbl{font-size:9px;color:var(--g6);font-weight:700;letter-spacing:.5px;text-transform:uppercase;line-height:1.2;margin-top:2px;}
 /* CMI / CRE items */
 .incident-item{background:var(--fill);border:1px solid var(--edge);border-radius:10px;padding:12px;margin-bottom:8px;position:relative;}
 .incident-item.auto{border-color:rgba(200,146,26,.3);background:rgba(200,146,26,.05);}
-.incident-item.auto::before{content:'AUTO';position:absolute;top:8px;right:8px;font-size:8px;font-weight:800;color:var(--gold);letter-spacing:.1em;}
-.inc-del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--ink-ghost);font-size:16px;cursor:pointer;padding:0;line-height:1;font-family:var(--font);}
-.inc-del:active{color:var(--red);}
+.incident-item.auto::before{content:'AUTO';position:absolute;top:8px;right:8px;font-size:8px;font-weight:800;color:var(--goldtext);letter-spacing:.1em;}
+.inc-del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--ghosttext);font-size:16px;cursor:pointer;padding:0;line-height:1;font-family:var(--font);}
+.inc-del:active{color:var(--badtext);}
 .inc-del.auto-del{right:50px;}
 .inc-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;}
 .inc-row.one{grid-template-columns:1fr;}
@@ -574,7 +578,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .inc-field select:focus,.inc-field input:focus,.inc-field textarea:focus{border-color:var(--gold);}
 .inc-field select option{background:var(--surface);}
 .inc-field textarea{resize:vertical;min-height:50px;}
-.btn-add-inc{width:100%;background:none;border:1px dashed rgba(200,146,26,.3);border-radius:8px;color:var(--gold);font-size:12px;font-weight:700;padding:10px;cursor:pointer;margin-top:6px;font-family:var(--font);}
+.btn-add-inc{width:100%;background:none;border:1px dashed rgba(200,146,26,.3);border-radius:8px;color:var(--goldtext);font-size:12px;font-weight:700;padding:10px;cursor:pointer;margin-top:6px;font-family:var(--font);}
 .btn-add-inc:active{background:rgba(200,146,26,.08);}
 /* tev for linked events */
 .tev{background:var(--fill);border-radius:6px;padding:6px 9px;font-size:11px;color:var(--g6);font-family:'Courier New',monospace;margin-bottom:4px;border-left:3px solid var(--edge);}
@@ -593,7 +597,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 #screen-export{background:var(--nv3);overflow-y:auto;}
 .exp-hero{background:var(--nv);padding:20px 18px 14px;position:relative;overflow:hidden;flex-shrink:0;}
 .exp-hero::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,transparent,transparent 20px,var(--fill) 20px,var(--fill) 21px);pointer-events:none;}
-.exp-hero-eye{font-size:9px;font-weight:700;letter-spacing:.2em;color:var(--glt);margin-bottom:6px;position:relative;}
+.exp-hero-eye{font-size:9px;font-weight:700;letter-spacing:.2em;color:var(--goldtext);margin-bottom:6px;position:relative;}
 .exp-hero-title{font-family:var(--bebas);font-size:28px;letter-spacing:.04em;color:var(--ink);position:relative;}
 .exp-body{padding:16px;}
 .xcard{background:var(--fill);border:1px solid var(--edge);border-radius:var(--r);padding:14px;margin-bottom:12px;}
@@ -611,17 +615,17 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 /* ── BOTTOM NAV ── */
 .bnav{position:sticky;bottom:0;background:var(--surface);border-top:1px solid rgba(200,146,26,.35);display:flex;padding:8px 0 env(safe-area-inset-bottom,16px);z-index:200;flex-shrink:0;}
 .nb{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;background:none;border:none;cursor:pointer;color:var(--g6);font-family:var(--font);}
-.nb.active{color:var(--glt);}
+.nb.active{color:var(--goldtext);}
 .ni{font-size:20px;line-height:1;}
 .nl{font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;}
 
 /* ── RESUME BANNER ── */
 .resume-banner{display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:var(--nv);border-bottom:3px solid var(--gold);padding:14px 16px;box-shadow:0 4px 20px rgba(0,0,0,.5);}
 .resume-banner.show{display:block;}
-.rb-title{font-family:var(--bebas);font-size:16px;letter-spacing:.06em;color:var(--glt);margin-bottom:3px;}
+.rb-title{font-family:var(--bebas);font-size:16px;letter-spacing:.06em;color:var(--goldtext);margin-bottom:3px;}
 .rb-info{font-size:12px;color:var(--ink-soft);margin-bottom:10px;}
 .rb-min-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;}
-.rb-min-row label{font-size:10px;color:var(--gold);font-weight:700;white-space:nowrap;}
+.rb-min-row label{font-size:10px;color:var(--goldtext);font-weight:700;white-space:nowrap;}
 .rb-min-row input{width:70px;background:var(--edge2);border:1px solid var(--ink-ghost);border-radius:7px;padding:7px 10px;font-size:15px;font-weight:800;color:var(--ink);text-align:center;outline:none;font-family:var(--font);}
 .rb-min-row span{font-size:11px;color:var(--ink-faint);}
 .rb-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
@@ -641,7 +645,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
   align-items:center; justify-content:center; padding:40px; text-align:center;
 }
 #landscape-warn .lw-icon { font-size:60px; margin-bottom:16px; }
-#landscape-warn .lw-title { font-family:var(--bebas); font-size:28px; color:var(--glt); letter-spacing:.06em; margin-bottom:8px; }
+#landscape-warn .lw-title { font-family:var(--bebas); font-size:28px; color:var(--goldtext); letter-spacing:.06em; margin-bottom:8px; }
 #landscape-warn .lw-sub { font-size:13px; color:var(--g4); }
 
 
@@ -649,7 +653,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 
 /* Feeling Score */
 .feeling-block { background:rgba(230,57,70,.08);border:1px solid rgba(230,57,70,.3);border-radius:var(--r);padding:16px;margin-bottom:12px; }
-.feeling-block label { font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--red);display:block;margin-bottom:8px; }
+.feeling-block label { font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--badtext);display:block;margin-bottom:8px; }
 .feeling-sel { width:100%;background:var(--fill2);border:1px solid rgba(230,57,70,.3);border-radius:8px;padding:12px;font-size:15px;font-weight:700;color:var(--ink);outline:none;font-family:var(--font);-webkit-appearance:none; }
 .feeling-sel:focus { border-color:var(--red); }
 .feeling-sel option { background:var(--surface); }
@@ -659,7 +663,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .ja-logo-row { display:flex;align-items:center;gap:14px;margin-bottom:10px;position:relative; }
 .ja-logo-img { width:56px;height:56px;object-fit:contain;flex-shrink:0; }
 .ja-title { font-family:var(--bebas);font-size:32px;line-height:.92;color:var(--ink);letter-spacing:.04em; }
-.ja-title span { color:var(--glt); }
+.ja-title span { color:var(--goldtext); }
 .ja-sub { font-size:10px;color:var(--ink-faint);margin-top:3px; }
 .ja-red-bar { height:3px;background:linear-gradient(90deg,#F5C842,#FFD24A 60%,transparent); }
 .ja-tagline-strip { background:var(--gold);padding:5px 20px;display:flex;justify-content:space-between;align-items:center; }
@@ -681,7 +685,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .ot-len-row{display:flex;align-items:center;justify-content:center;gap:14px;}
 .ot-len-adj{background:var(--edge);border:none;color:var(--ink);font-size:24px;font-weight:900;width:44px;height:44px;border-radius:50%;cursor:pointer;font-family:var(--font);line-height:1;}
 .ot-len-adj:active{background:var(--ink-ghost);}
-.ot-len-val{font-family:var(--bebas);font-size:40px;color:var(--glt);letter-spacing:.04em;min-width:60px;}
+.ot-len-val{font-family:var(--bebas);font-size:40px;color:var(--goldtext);letter-spacing:.04em;min-width:60px;}
 .ot-btns{display:flex;flex-direction:column;gap:10px;width:100%;max-width:380px;}
 .btn-ot-yes{background:var(--amber);color:var(--nv);font-family:var(--bebas);font-size:18px;letter-spacing:.06em;padding:14px;border-radius:var(--r);border:none;cursor:pointer;}
 .btn-ot-no{background:var(--edge);color:var(--g4);font-size:14px;font-weight:700;padding:13px;border-radius:var(--r);border:1px solid var(--edge);cursor:pointer;font-family:var(--font);}
@@ -690,24 +694,25 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .kftm-hdr{background:var(--nv);position:sticky;top:0;z-index:100;flex-shrink:0;}
 .kftm-strip{background:var(--red);padding:4px 14px;display:flex;justify-content:space-between;align-items:center;}
 .kftm-strip-l{font-family:var(--bebas);font-size:12px;letter-spacing:.14em;color:var(--ink);}
-.kftm-strip-r{font-size:9px;font-weight:700;color:var(--ink-soft);}
+.kftm-strip-r{font-size:9px;font-weight:700;color:var(--ink);}
 .kftm-inner{padding:16px 16px 80px;}
 .kftm-scoreboard{background:var(--fill);border:1px solid var(--edge);border-radius:16px;padding:16px;margin-bottom:14px;text-align:center;}
 .kftm-score-lbl{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--g6);margin-bottom:6px;}
 .kftm-score{font-family:var(--bebas);font-size:52px;color:var(--ink);letter-spacing:6px;}
-.kftm-round-badge{font-family:var(--bebas);font-size:13px;letter-spacing:.1em;color:var(--glt);background:rgba(200,146,26,.15);padding:3px 12px;border-radius:20px;display:inline-block;margin-top:6px;}
+.kftm-round-badge{font-family:var(--bebas);font-size:13px;letter-spacing:.1em;color:var(--goldtext);background:rgba(200,146,26,.15);padding:3px 12px;border-radius:20px;display:inline-block;margin-top:6px;}
 .kftm-turn{background:rgba(200,146,26,.1);border:1px solid rgba(200,146,26,.25);border-radius:12px;padding:14px;margin-bottom:14px;text-align:center;}
-.kftm-turn-lbl{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+.kftm-turn-lbl{font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--goldtext);margin-bottom:6px;}
 .kftm-turn-team{font-family:var(--bebas);font-size:26px;letter-spacing:.04em;color:var(--ink);}
 .kftm-turn-sub{font-size:11px;color:var(--g4);margin-top:3px;}
 .kftm-kick-btns{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
-.btn-kftm-goal{background:linear-gradient(135deg,#2d6a4f,#40916c);border:2px solid #40916c;border-radius:14px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:all .12s;}
+.btn-kftm-goal{background:linear-gradient(135deg,#2d6a4f,#2f7354);border:2px solid #40916c;border-radius:14px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:all .12s;}
 .btn-kftm-goal:active{transform:scale(.95);}
 .btn-kftm-miss{background:rgba(230,57,70,.1);border:2px solid rgba(230,57,70,.35);border-radius:14px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;transition:all .12s;}
 .btn-kftm-miss:active{transform:scale(.95);}
 .kftm-btn-icon{font-size:32px;}
 .kftm-btn-lbl{font-family:var(--bebas);font-size:18px;letter-spacing:.06em;color:var(--ink);}
 .kftm-btn-sub{font-size:10px;color:var(--ink-faint);}
+.btn-kftm-goal .kftm-btn-sub{color:#fff;}
 .kftm-tally{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
 .kftm-team-col{background:var(--fill);border:1px solid var(--fill2);border-radius:12px;padding:12px 10px;}
 .kftm-team-nm{font-size:11px;font-weight:800;color:var(--g4);margin-bottom:8px;text-align:center;}
@@ -731,7 +736,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .kftm-winner-team{font-family:var(--bebas);font-size:clamp(36px,10vw,56px);letter-spacing:.06em;margin-bottom:6px;}
 .kftm-winner-sub{font-size:14px;color:var(--ink-faint);font-weight:600;margin-bottom:20px;letter-spacing:.08em;text-transform:uppercase;}
 .kftm-winner-score{font-family:var(--bebas);font-size:clamp(20px,5vw,28px);color:var(--ink);letter-spacing:.04em;margin-bottom:8px;}
-.kftm-winner-phase{font-size:12px;color:var(--ink-ghost);margin-bottom:32px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;}
+.kftm-winner-phase{font-size:12px;color:var(--ghosttext);margin-bottom:32px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;}
 .kftm-winner-tally{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px;margin-bottom:28px;}
 .kftm-winner-col{background:var(--fill);border:1px solid var(--edge);border-radius:10px;padding:10px 8px;}
 .kftm-winner-col-nm{font-size:10px;font-weight:800;color:var(--ink-faint);letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;}
@@ -748,9 +753,13 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .hubtop .langbtn { background: var(--edge2); color: var(--ink); border: 1px solid var(--ink-ghost); border-radius: 999px; padding: 0 12px; min-height: 32px; font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .gate { padding: 40px 20px; color: inherit; text-align: center; font-family: var(--font); }
 .gate a { color: inherit; font-weight: 700; }
-.saved-pill { position: fixed; bottom: 14px; left: 14px; z-index: 40; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: rgba(61,186,99,.2); color: #3DBA63; border: 1px solid #3DBA63; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.saved-pill { position: fixed; bottom: 14px; left: 14px; z-index: 40; font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: var(--surface); color: var(--green); border: 1px solid #3DBA63; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .saved-pill.on { opacity: 1; }
 
+/* The keyboard hint is for laptops; it was showing on phones and
+   stretching the row of tabs (2026.12.23-c). */
+.pm-keys { display: none; }
+.pmdot[hidden] { display: none; }
 /* ── Wide screens: keep the work in a column; outdoor sizes (2026.10.21-h) ── */
 @media (min-width: 820px) {
   #screen-live .live-hdr, #screen-live .ev-wrap, #screen-live .log-wrap, #screen-live > :not(.crest-strip) { max-width: 920px; margin-left: auto; margin-right: auto; width: 100%; }
@@ -776,7 +785,7 @@ select option{background:#FFFFFF;color:#1B1F2A;}
 .taf{font-size:16px;line-height:1.45;padding:12px 14px;min-height:120px;}
 .taf.short{min-height:72px;}
 .talkrow{display:flex;justify-content:flex-end;margin-top:6px;}
-.talkbtn{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--gold);background:transparent;color:var(--gold);font:800 13px/1 inherit;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+.talkbtn{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--gold);background:transparent;color:var(--goldtext);font:800 13px/1 inherit;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
 .talkbtn.on{background:var(--red);border-color:var(--red);color:#fff;animation:pulse-border 1s infinite;}
 .metric-val{font-size:26px;}
 .metric-lbl{font-size:10px;}
@@ -804,15 +813,38 @@ EV_T.en.kftm_undo = 'Undo last kick'; EV_T.es.kftm_undo = 'Deshacer el último t
 EV_T.en.kftm_swap = 'Swap the teams'; EV_T.es.kftm_swap = 'Intercambiar equipos';
 EV_T.en.kftm_restart = 'Start kicks over'; EV_T.es.kftm_restart = 'Reiniciar los tiros';
 EV_T.en.kftm_restart_q = 'Clear every kick and start the kicks again?'; EV_T.es.kftm_restart_q = '¿Borrar todos los tiros y empezar de nuevo?';
+EV_T.en.dir_prev_left = '{t} will attack \u2190 LEFT'; EV_T.es.dir_prev_left = '{t} atacará \u2190 IZQUIERDA';
+EV_T.en.dir_prev_right = '{t} will attack RIGHT \u2192'; EV_T.es.dir_prev_right = '{t} atacará DERECHA \u2192';
+EV_T.en.vid_time_name = 'Video time'; EV_T.es.vid_time_name = 'Tiempo del video';
 function T(k) { var d = EV_T[LANG] || {}; return (d[k] != null ? d[k] : (EV_T.en[k] != null ? EV_T.en[k] : k)); }
 // Display label for a stored English value (incident types, reasons, involvement, difficulty).
 function L(v) { if (LANG === 'en') return v; var m = EV_T.es_values || {}; return m[v] || v; }
+// A screen reader says what each box is for: the words already on the
+// screen above it, in the language that is on.
+function nameFields() {
+  document.querySelectorAll('.screen input, .screen select, .screen textarea, .mo input, .mo select, .mo textarea, .ht-ov textarea, .resume-banner input').forEach(function (el) {
+    if (el.type === 'hidden' || (el.labels && el.labels.length) || el.hasAttribute('data-t-aria-label')) return;
+    var lab = el.parentElement && el.parentElement.querySelector('label'), up = el, tx = '';
+    if (lab) tx = lab.textContent;
+    while (!tx && up && !up.matches('.screen, .mo, .ht-ov, .resume-banner')) {
+      var pr = up.previousElementSibling;
+      while (pr && !tx) { if (pr.matches('.slbl, .mlbl, h3, label') && pr.textContent.trim()) tx = pr.textContent; pr = pr.previousElementSibling; }
+      if (el.placeholder && !tx) break;
+      up = up.parentElement;
+    }
+    if (el.placeholder && !/^[\d.:]+$/.test(el.placeholder)) tx = tx ? tx.trim() + ', ' + el.placeholder : el.placeholder;
+    if (!tx && el.options && el.options[0]) tx = el.options[0].textContent;
+    tx = String(tx || el.placeholder || '').replace(/\s+/g, ' ').trim();
+    if (tx) el.setAttribute('aria-label', tx);
+  });
+}
 function applyLang() {
   document.documentElement.lang = LANG;
   document.querySelectorAll('[data-t]').forEach(function(el) { var k = el.getAttribute('data-t'); if (EV_T.en[k] != null) el.innerHTML = T(k); });
   ['placeholder','title','aria-label'].forEach(function(a) {
     document.querySelectorAll('[data-t-' + a + ']').forEach(function(el) { el.setAttribute(a, T(el.getAttribute('data-t-' + a))); });
   });
+  nameFields();
   var b = document.getElementById('langBtn'); if (b) b.textContent = LANG === 'es' ? 'English' : 'Español';
   var tb = document.getElementById('themeBtn'); if (tb) tb.textContent = document.body.classList.contains('light') ? '\u263E' : '\u2600';
 }
@@ -1003,11 +1035,11 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
         <button class="dir-toggle-btn" id="dir-left-btn" onclick="setDirInline('left')" data-t="left">&#8592; Left</button>
         <button class="dir-toggle-btn" id="dir-right-btn" onclick="setDirInline('right')" data-t="right">Right &#8594;</button>
         <span style="color:rgba(255,255,255,.2)">|</span>
-        <span class="dsc" id="ds-r" style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;border:1px solid rgba(200,146,26,.35);color:var(--glt)"></span>
+        <span class="dsc" id="ds-r" style="font-size:10px;font-weight:800;padding:2px 7px;border-radius:10px;border:1px solid rgba(200,146,26,.35);color:var(--goldtext)"></span>
       </div>
       <div class="clock-row"><div class="clock" id="main-clock" onclick="openClockSet()" style="cursor:pointer">00:00</div><span class="pbadge" id="pbadge" data-t="1st_half">1ST HALF</span></div>
       <div id="inj-tracker" style="display:none;text-align:center;padding:2px 0 4px">
-        <span style="font-family:var(--bebas);font-size:13px;letter-spacing:.1em;color:var(--red);background:rgba(230,57,70,.15);border:1px solid rgba(230,57,70,.3);padding:3px 12px;border-radius:20px" id="inj-display" data-t="inj_0">INJ +0'</span>
+        <span style="font-family:var(--bebas);font-size:13px;letter-spacing:.1em;color:var(--badtext);background:rgba(230,57,70,.15);border:1px solid rgba(230,57,70,.3);padding:3px 12px;border-radius:20px" id="inj-display" data-t="inj_0">INJ +0'</span>
       </div>
       <div class="clk-ctrl">
         <button class="bclk go" id="btn-ss" onclick="toggleClock()" data-t="start">START</button>
@@ -1121,7 +1153,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
       <div id="vid-inc"></div>
       <div id="vid-list"></div>
       <div style="display:flex;gap:6px;margin-top:6px">
-        <input id="vid-time" data-t-placeholder="vid_time_ph" placeholder="12:34" style="width:76px;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--ink);font-family:inherit;font-size:14px;padding:8px;text-align:center">
+        <input id="vid-time" data-t-aria-label="vid_time_name" data-t-placeholder="vid_time_ph" placeholder="12:34" style="width:76px;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--ink);font-family:inherit;font-size:14px;padding:8px;text-align:center">
         <select id="vid-cat" style="width:132px;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--ink);font-family:inherit;font-size:13px;padding:8px"><option>Match Control</option><option>Interaction with Participants</option><option>Match Administration</option><option>Teamwork</option><option>Positioning</option><option>Movement</option><option>Offside</option><option>Involvement and Assistance</option><option>Management of the Technical Area</option></select>
         <input id="vid-note" data-t-placeholder="vid_note_ph" placeholder="What happened..." style="flex:1;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--ink);font-family:inherit;font-size:14px;padding:8px">
       </div>
@@ -1146,10 +1178,10 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
       <select class="feeling-sel" id="ref-score"><option value="" data-t="select_feeling_score">Select feeling score...</option><option data-t="7_0_below_standard">&lt; 7.0 - Below Expectation</option><option data-t="7_0_7_4_developing">7.0 - 7.4 - Below Expectation</option><option data-t="7_5_7_9_meets_standard">7.5 - 7.9 - Below Expectation</option><option data-t="8_0_8_2_solid_performance">8.0 - 8.2 - Satisfactory</option><option data-t="8_3_8_4_good_performance">8.3 - 8.4 - Good on a Normal match</option><option data-t="8_5_strong_performance">8.5 - One named difficult decision, Normal only</option><option data-t="8_6_8_7_very_good">8.6 - 8.7 - Good on a Difficult match</option><option data-t="8_8_9_0_excellent">8.8 - 9.0 - Top of Difficult, into Very Difficult</option><option data-t="9_0_exceptional">&gt; 9.0 - Exceptional, Very Difficult only</option></select>
     </div>
     <div style="display:flex;gap:10px;margin:10px 0 2px">
-      <div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ref-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
-      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ref-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ref-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ref-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
       <div class="score-field" style="flex:1"><label data-t="game_difficulty">Game Difficulty</label>
-        <select class="mi" id="ref-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
+        <select class="mi" id="ref-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
           <option value="" data-t="select_2">Select</option><option value="Normal" data-t="normal">Normal</option><option value="Difficult" data-t="difficult">Difficult</option><option value="Very Difficult" data-t="very_difficult">Very Difficult</option>
         </select>
       </div>
@@ -1191,10 +1223,10 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
       <select class="feeling-sel" id="ar1-score"><option value="" data-t="select_feeling_score">Select feeling score...</option><option data-t="7_0_below_standard">&lt; 7.0 - Below Expectation</option><option data-t="7_0_7_4_developing">7.0 - 7.4 - Below Expectation</option><option data-t="7_5_7_9_meets_standard">7.5 - 7.9 - Below Expectation</option><option data-t="8_0_8_2_solid_performance">8.0 - 8.2 - Satisfactory</option><option data-t="8_3_8_4_good_performance">8.3 - 8.4 - Good on a Normal match</option><option data-t="8_5_strong_performance">8.5 - One named difficult decision, Normal only</option><option data-t="8_6_8_7_very_good">8.6 - 8.7 - Good on a Difficult match</option><option data-t="8_8_9_0_excellent">8.8 - 9.0 - Top of Difficult, into Very Difficult</option><option data-t="9_0_exceptional">&gt; 9.0 - Exceptional, Very Difficult only</option></select>
     </div>
     <div style="display:flex;gap:10px;margin:10px 0 2px">
-      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="ar1-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ar1-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
-      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ar1-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="ar1-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ar1-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ar1-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
       <div class="score-field" style="flex:1"><label data-t="game_difficulty">Game Difficulty</label>
-        <select class="mi" id="ar1-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
+        <select class="mi" id="ar1-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
           <option value="" data-t="select_2">Select</option><option value="Normal" data-t="normal">Normal</option><option value="Difficult" data-t="difficult">Difficult</option><option value="Very Difficult" data-t="very_difficult">Very Difficult</option>
         </select>
       </div>
@@ -1235,10 +1267,10 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
       <select class="feeling-sel" id="ar2-score"><option value="" data-t="select_feeling_score">Select feeling score...</option><option data-t="7_0_below_standard">&lt; 7.0 - Below Expectation</option><option data-t="7_0_7_4_developing">7.0 - 7.4 - Below Expectation</option><option data-t="7_5_7_9_meets_standard">7.5 - 7.9 - Below Expectation</option><option data-t="8_0_8_2_solid_performance">8.0 - 8.2 - Satisfactory</option><option data-t="8_3_8_4_good_performance">8.3 - 8.4 - Good on a Normal match</option><option data-t="8_5_strong_performance">8.5 - One named difficult decision, Normal only</option><option data-t="8_6_8_7_very_good">8.6 - 8.7 - Good on a Difficult match</option><option data-t="8_8_9_0_excellent">8.8 - 9.0 - Top of Difficult, into Very Difficult</option><option data-t="9_0_exceptional">&gt; 9.0 - Exceptional, Very Difficult only</option></select>
     </div>
     <div style="display:flex;gap:10px;margin:10px 0 2px">
-      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="ar2-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ar2-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
-      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ar2-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="ar2-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="ar2-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="ar2-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
       <div class="score-field" style="flex:1"><label data-t="game_difficulty">Game Difficulty</label>
-        <select class="mi" id="ar2-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
+        <select class="mi" id="ar2-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
           <option value="" data-t="select_2">Select</option><option value="Normal" data-t="normal">Normal</option><option value="Difficult" data-t="difficult">Difficult</option><option value="Very Difficult" data-t="very_difficult">Very Difficult</option>
         </select>
       </div>
@@ -1279,10 +1311,10 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
       <select class="feeling-sel" id="fourth-score"><option value="" data-t="select_feeling_score">Select feeling score...</option><option data-t="7_0_below_standard">&lt; 7.0 - Below Expectation</option><option data-t="7_0_7_4_developing">7.0 - 7.4 - Below Expectation</option><option data-t="7_5_7_9_meets_standard">7.5 - 7.9 - Below Expectation</option><option data-t="8_0_8_2_solid_performance">8.0 - 8.2 - Satisfactory</option><option data-t="8_3_8_4_good_performance">8.3 - 8.4 - Good on a Normal match</option><option data-t="8_5_strong_performance">8.5 - One named difficult decision, Normal only</option><option data-t="8_6_8_7_very_good">8.6 - 8.7 - Good on a Difficult match</option><option data-t="8_8_9_0_excellent">8.8 - 9.0 - Top of Difficult, into Very Difficult</option><option data-t="9_0_exceptional">&gt; 9.0 - Exceptional, Very Difficult only</option></select>
     </div>
     <div style="display:flex;gap:10px;margin:10px 0 2px">
-      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="fourth-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="fourth-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
-      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="fourth-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="purpose">Purpose</label><select class="mi" id="fourth-purpose" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()"><option value="Development" data-t="development">Development</option><option value="Upgrade" data-t="upgrade">Upgrade</option><option value="Maintenance" data-t="maintenance">Maintenance</option></select></div><div class="score-field" style="flex:1"><label data-t="score_before">Score Before</label><input type="number" id="fourth-score-before" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
+      <div class="score-field" style="flex:1"><label data-t="final_score">Final Score</label><input type="number" id="fourth-score-hidden" placeholder="8.4" step="0.1" min="0" max="10" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:22px;text-align:center;padding:6px 4px" oninput="saveState()"></div>
       <div class="score-field" style="flex:1"><label data-t="game_difficulty">Game Difficulty</label>
-        <select class="mi" id="fourth-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--glt);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
+        <select class="mi" id="fourth-diff" style="width:100%;background:var(--fill2);border:1px solid var(--edge2);border-radius:8px;color:var(--goldtext);font-family:var(--bebas);font-size:20px;letter-spacing:.04em;padding:8px 4px;-webkit-appearance:none;text-align:center" onchange="saveState()">
           <option value="" data-t="select_2">Select</option><option value="Normal" data-t="normal">Normal</option><option value="Difficult" data-t="difficult">Difficult</option><option value="Very Difficult" data-t="very_difficult">Very Difficult</option>
         </select>
       </div>
@@ -1309,7 +1341,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 
   <!-- CREW TAB -->
   <div class="pm-c" id="pm-crew">
-    <button onclick="openMatchEdit()" style="width:100%;background:rgba(200,146,26,.08);border:1px solid rgba(200,146,26,.2);border-radius:var(--r);color:var(--gold);font-size:13px;font-weight:700;padding:12px;margin-bottom:12px;cursor:pointer;font-family:var(--font)" data-t="edit_match_info">&#9998; Edit Match Info</button>
+    <button onclick="openMatchEdit()" style="width:100%;background:rgba(200,146,26,.08);border:1px solid rgba(200,146,26,.2);border-radius:var(--r);color:var(--goldtext);font-size:13px;font-weight:700;padding:12px;margin-bottom:12px;cursor:pointer;font-family:var(--font)" data-t="edit_match_info">&#9998; Edit Match Info</button>
     <div class="slbl" data-t="match_summary">Match Summary</div><div class="sumbox" id="ov-sum"></div>
     <div class="slbl" data-t="crew_chemistry">Crew Chemistry</div><textarea class="taf" id="crew-chem" placeholder="Crew communication, teamwork, body language, pre-game..." data-t-placeholder="crew_communication_teamwork_"></textarea>
     <div class="slbl" data-t="halftime_notes">Halftime Notes</div><div class="rcard" id="ht-notes-disp" style="font-size:13px;color:var(--g6)" data-t="no_halftime_notes_recorded">No halftime notes recorded.</div>
@@ -1612,7 +1644,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
     <div class="chip" onclick="selC(this,'edit-flag')" data-t="review_video">Review Video</div>
   </div>
   <div class="mb-row"><button class="bmo cancel" onclick="closeMo('edit-mo')" data-t="cancel">Cancel</button><button class="bmo save" onclick="saveEdit()" data-t="save_changes">Save Changes</button></div>
-  <button onclick="deleteEvent()" style="width:100%;margin-top:8px;padding:11px;background:rgba(230,57,70,.15);color:var(--red);border:1px solid rgba(230,57,70,.3);border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font)" data-t="delete_this_event">Delete This Event</button>
+  <button onclick="deleteEvent()" style="width:100%;margin-top:8px;padding:11px;background:rgba(230,57,70,.15);color:var(--badtext);border:1px solid rgba(230,57,70,.3);border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:var(--font)" data-t="delete_this_event">Delete This Event</button>
 </div></div>
 
 <!-- MATCH EDIT -->
@@ -1637,13 +1669,13 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
     <div><span class="mlbl" style="margin-top:0;display:block" data-t="ref_coach">Ref Coach</span><input class="mi" type="text" id="me-coach"></div>
   </div>
   <span class="mlbl">Coin Toss <span style="font-size:10px;color:var(--g6);font-weight:500;text-transform:none;letter-spacing:0" data-t="optional">(optional)</span></span>
-  <div style="font-size:10px;color:rgba(255,255,255,.5);margin-bottom:4px" data-t="toss_won_by">Toss won by</div>
+  <div style="font-size:10px;color:var(--ink-faint);margin-bottom:4px" data-t="toss_won_by">Toss won by</div>
   <div class="toss-chips">
     <div class="toss-chip" id="me-toss-home" onclick="setMETToss('winner','home',this)" data-t="home">Home</div>
     <div class="toss-chip" id="me-toss-away" onclick="setMETToss('winner','away',this)" data-t="away">Away</div>
     <div class="toss-chip" id="me-toss-skip" onclick="setMETToss('winner','',this)" data-t="skip">Skip</div>
   </div>
-  <div style="font-size:10px;color:rgba(255,255,255,.5);margin:8px 0 4px" data-t="chose_to">Chose to</div>
+  <div style="font-size:10px;color:var(--ink-faint);margin:8px 0 4px" data-t="chose_to">Chose to</div>
   <div class="toss-chips" style="grid-template-columns:1fr 1fr">
     <div class="toss-chip" id="me-toss-kickoff" onclick="setMETToss('choice','kickoff',this)" data-t="kick_off">Kick off</div>
     <div class="toss-chip" id="me-toss-end" onclick="setMETToss('choice','end',this)" data-t="pick_end">Pick end</div>
@@ -1694,8 +1726,8 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 <div class="mo" id="clock-set-mo"><div class="ms"><div class="mh"></div>
   <div class="mt" data-t="clk_set_title">Set the clock</div>
   <div class="msub" id="clk-set-hint" data-t="clk_set_match">Type the match time, to the second. The clock keeps its state, running or stopped.</div>
-  <input class="mi" type="text" id="clk-set-in" inputmode="numeric" placeholder="40:47" autocomplete="off" style="font-family:'Courier New',monospace;font-weight:800;font-size:28px;text-align:center;letter-spacing:2px" onkeydown="if(event.key==='Enter')saveClockSet()">
-  <div class="msub" id="clk-set-err" style="color:var(--red);display:none"></div>
+  <input class="mi" type="text" id="clk-set-in" data-t-aria-label="clk_set_tip" inputmode="numeric" placeholder="40:47" autocomplete="off" style="font-family:'Courier New',monospace;font-weight:800;font-size:28px;text-align:center;letter-spacing:2px" onkeydown="if(event.key==='Enter')saveClockSet()">
+  <div class="msub" id="clk-set-err" style="color:var(--badtext);display:none"></div>
   <div class="mb-row"><button class="bmo cancel" onclick="closeMo('clock-set-mo')" data-t="cancel">Cancel</button><button class="bmo save" onclick="saveClockSet()" data-t="save">Save</button></div>
 </div></div>
 <div class="mo" id="score-edit-mo"><div class="ms"><div class="mh"></div>
@@ -1719,7 +1751,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 <div class="mo" id="dir-confirm-mo"><div class="ms"><div class="mh"></div>
   <div class="mt" data-t="switch_direction">Switch Direction?</div>
   <div class="msub" id="dir-confirm-msub" data-t="this_changes_which_team_atta">This changes which team attacks which way.</div>
-  <div id="dir-confirm-preview" style="margin:14px 0;padding:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;font-size:13px;color:#fff;line-height:1.6;text-align:center"></div>
+  <div id="dir-confirm-preview" style="margin:14px 0;padding:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:10px;font-size:13px;color:var(--ink);line-height:1.6;text-align:center"></div>
   <div class="mb-row"><button class="bmo cancel" onclick="closeMo('dir-confirm-mo')" data-t="cancel">Cancel</button><button class="bmo save" onclick="confirmDirSwapYes()" data-t="yes_switch">Yes &mdash; Switch</button></div>
 </div></div>
 
@@ -1730,16 +1762,16 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
   <div class="msub" data-t="long_press_any_event_to_flag">Long-press any event to flag it for follow-up</div>
 
   <div style="margin:12px 0;padding:11px 13px;background:rgba(245,200,66,.10);border:1px solid rgba(245,200,66,.30);border-radius:10px;">
-    <div style="font-size:11px;font-weight:800;color:#F5C842;letter-spacing:.8px;margin-bottom:4px" data-t="discuss_2">&#9888; DISCUSS</div>
-    <div style="font-size:12px;color:#fff;line-height:1.45" data-t="worth_bringing_up_in_the_deb">Worth bringing up in the debrief. Maybe a coaching point, a question, or a moment you want the official to reflect on. Not necessarily wrong &mdash; just notable.</div>
+    <div style="font-size:11px;font-weight:800;color:var(--goldtext);letter-spacing:.8px;margin-bottom:4px" data-t="discuss_2">&#9888; DISCUSS</div>
+    <div style="font-size:12px;color:var(--ink);line-height:1.45" data-t="worth_bringing_up_in_the_deb">Worth bringing up in the debrief. Maybe a coaching point, a question, or a moment you want the official to reflect on. Not necessarily wrong &mdash; just notable.</div>
   </div>
 
   <div style="margin:10px 0;padding:11px 13px;background:rgba(230,57,70,.10);border:1px solid rgba(230,57,70,.30);border-radius:10px;">
-    <div style="font-size:11px;font-weight:800;color:#ff5a6a;letter-spacing:.8px;margin-bottom:4px" data-t="review_warn">&#9888;&#9888; REVIEW</div>
-    <div style="font-size:12px;color:#fff;line-height:1.45" data-t="stronger_flag_an_incident_th">Stronger flag &mdash; an incident that may rise to CMI/CRE level or needs video review. The kind of moment that defines the score on the official\'s evaluation.</div>
+    <div style="font-size:11px;font-weight:800;color:var(--badtext);letter-spacing:.8px;margin-bottom:4px" data-t="review_warn">&#9888;&#9888; REVIEW</div>
+    <div style="font-size:12px;color:var(--ink);line-height:1.45" data-t="stronger_flag_an_incident_th">Stronger flag &mdash; an incident that may rise to CMI/CRE level or needs video review. The kind of moment that defines the score on the official\'s evaluation.</div>
   </div>
 
-  <div style="margin-top:14px;padding:10px;font-size:11px;color:rgba(255,255,255,.5);line-height:1.5;text-align:center">
+  <div style="margin-top:14px;padding:10px;font-size:11px;color:var(--ink-faint);line-height:1.5;text-align:center">
     Long-press once &rarr; DISCUSS<br>
     Long-press again &rarr; REVIEW<br>
     Long-press a third time &rarr; clear
@@ -1780,7 +1812,7 @@ function setLang(l) { LANG = l; try { localStorage.setItem('hub-lang', l); } cat
 // ═══════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════
-var EVAL_VERSION = '2026.12.23-b';
+var EVAL_VERSION = '2026.12.23-c';
 document.querySelectorAll('.ver').forEach(function (el) { el.textContent = 'v' + EVAL_VERSION; });
 var MD = {};
 var OT = { active:false, half:0, len:10, otStarted:false };
@@ -2675,8 +2707,8 @@ function confirmDirSwap() {
   var newAway = newHome === 'left' ? 'right' : 'left';
   var hn = (MD.hName || T("home")).toUpperCase();
   var an = (MD.aName || T("away")).toUpperCase();
-  var preview = hn + ' will attack ' + (newHome === 'left' ? '\u2190 LEFT' : 'RIGHT \u2192') +
-                '<br>' + an + ' will attack ' + (newAway === 'left' ? '\u2190 LEFT' : 'RIGHT \u2192');
+  var line = function (n, d) { return T(d === 'left' ? 'dir_prev_left' : 'dir_prev_right').replace('{t}', function () { return n.replace(/</g, '&lt;'); }); };
+  var preview = line(hn, newHome) + '<br>' + line(an, newAway);
   document.getElementById('dir-confirm-preview').innerHTML = preview;
   document.getElementById('dir-confirm-mo').classList.add('open');
 }
@@ -3797,7 +3829,7 @@ function populateFlagged() {
   var el = document.getElementById('flagged-ov');
   el.innerHTML = flagged.length ? flagged.map(function(e){
     return '<div class="tev" style="border-left-color:'+(e.flag===1?'var(--amber)':'var(--red)')+'">'+
-      '<span style="color:'+(e.flag===1?'var(--amber)':'var(--red)')+';font-weight:800">'+(e.flag===1?T("discuss"):T("review"))+'</span> '+
+      '<span style="color:'+(e.flag===1?'var(--goldtext)':'var(--badtext)')+';font-weight:800">'+(e.flag===1?T("discuss"):T("review"))+'</span> '+
       [e.time,e.code,e.official,e.team,e.reason,e.notes].filter(Boolean).join(' ')+'</div>';
   }).join('') : '<div style="font-size:12px;color:var(--g6);padding:6px 0">'+T("no_flagged")+'</div>';
 }
@@ -3887,7 +3919,7 @@ function renderDebrief() {
   document.getElementById('deb-ev').innerHTML = flagged.length ? flagged.map(function(e){
     return '<div class="tev" style="border-left-color:var(--amber)">'+[e.time,e.code,e.official,e.team,e.reason,e.notes].filter(Boolean).join(' ')+'</div>';
   }).join('') : '<div style="font-size:12px;color:var(--g6);padding:6px 0">'+T("none_flagged")+'</div>';
-  var c = document.getElementById('deb-count'); c.textContent = n + ' ' + T("picked"); c.style.color = n > 3 ? 'var(--red)' : 'var(--gold)';
+  var c = document.getElementById('deb-count'); c.textContent = n + ' ' + T("picked"); c.style.color = n > 3 ? 'var(--badtext)' : 'var(--goldtext)';
   var dev = '';
   scored.forEach(function (o) {
     var d = real(val(o + '-dev'));
@@ -4784,7 +4816,7 @@ checkResumeOnLoad();
       <div style="display:flex;gap:8px;justify-content:center">
         <button class="kftm-coin-btn sel" id="coin-home" onclick="setCoinToss('home',this)" style="flex:1;max-width:140px;padding:8px 10px">
           <div id="coin-home-name" style="font-size:12px" data-t="home">Home</div>
-          <div style="font-size:9px;color:var(--gold);margin-top:2px;font-weight:700" data-t="kicks_first">KICKS FIRST</div>
+          <div style="font-size:9px;color:var(--goldtext);margin-top:2px;font-weight:700" data-t="kicks_first">KICKS FIRST</div>
         </button>
         <button class="kftm-coin-btn" id="coin-away" onclick="setCoinToss('away',this)" style="flex:1;max-width:140px;padding:8px 10px">
           <div id="coin-away-name" style="font-size:12px" data-t="away">Away</div>
@@ -4855,7 +4887,7 @@ checkResumeOnLoad();
   <div class="ot-sub" data-t="kftm_level_ot">Match still level after overtime</div>
   <div class="ot-score" id="kftm-prompt-score">0 &mdash; 0</div>
   <div class="ot-btns">
-    <button class="btn-ot-yes" style="background:var(--red)" onclick="startKFTM()" data-t="kftm_yes">&#127919; Yes &mdash; Start Kicks from the Mark</button>
+    <button class="btn-ot-yes" style="background:var(--red);color:#fff" onclick="startKFTM()" data-t="kftm_yes">&#127919; Yes &mdash; Start Kicks from the Mark</button>
     <button class="btn-ot-no" onclick="skipKFTM()" data-t="ot_no">&#10003; No &mdash; Go to Post-Match</button>
   </div>
 </div>
@@ -5106,7 +5138,7 @@ checkResumeOnLoad();
         d.id = 'lt-' + slot;
         d.style.cssText = 'border:1.5px solid var(--gold);border-radius:12px;padding:12px 14px;margin:0 0 12px;background:var(--fill,rgba(255,255,255,.04))';
         var esc2 = function (x) { return String(x).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
-        d.innerHTML = '<div style="font-weight:800;color:var(--gold);font-size:13px;letter-spacing:.04em;margin-bottom:4px">' +
+        d.innerHTML = '<div style="font-weight:800;color:var(--goldtext);font-size:13px;letter-spacing:.04em;margin-bottom:4px">' +
           esc2(T('lt_title').replace('{name}', names[slot])) + (prior.gnum && prior.gnum !== '1' ? ' \u00b7 ' + esc2(prior.gnum) : '') +
           ' \u00b7 ' + esc2(T('lt_as').replace('{r}', role2)) +
           (prior.score != null ? ' \u00b7 ' + esc2(T('lt_final').replace('{s}', prior.score)) : '') + '</div>' +

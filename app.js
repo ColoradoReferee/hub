@@ -1,6 +1,11 @@
 // app.js · Colorado Referees Hub · 2026-12-23
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (23 Dec b: on a training game for the coaches meeting (competition Coach
+// (23 Dec c: words in gold and red read on every background, day and dark.
+// The dates on the finance screens fit a small phone. Sign out is a real
+// button size. Search boxes and file boxes have a name for a screen reader.
+// incident.html: the File report button can be seen again, and a report
+// sent twice is one report (277).
+// 23 Dec b: on a training game for the coaches meeting (competition Coach
 // Class) any coach who may write evaluations can open the Evaluator; real
 // games still need the assignment. Two hints said My notes, the screen is
 // My notebook.
@@ -228,7 +233,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.23-b';
+  var VERSION = '2026.12.23-c';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1275,7 +1280,7 @@
         (r.notes ? '<div class="hint">' + esc(r.notes) + '</div>' : '') +
         (r.recorded_by ? '<div class="hint">' + esc(r.recorded_by) + '</div>' : '') + '</div>' +
         '<span class="pill ok" style="white-space:nowrap;flex-shrink:0">' + esc(String(Number(r.units))) + '</span>' +
-        (canW ? '<button class="linkbtn" style="color:var(--red)" data-ceu-del="' + r.id + '">' + esc(t('remove')) + '</button>' : '') + '</div>';
+        (canW ? '<button class="linkbtn" style="color:var(--badtext)" data-ceu-del="' + r.id + '">' + esc(t('remove')) + '</button>' : '') + '</div>';
     };
     var inp = 'style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"';
     var cats = ['clinic', 'classroom', 'video', 'field', 'fitness', 'other'];
@@ -1416,12 +1421,12 @@
     var evs = d.evals || [], upEvs = evs.filter(function (e) { return (e.purpose || '').indexOf('upgrade') === 0; });
     var coachesOk = Number(d.eval_coaches) >= 3, avgOk = d.eval_avg != null && Number(d.eval_avg) >= 8, mixOk = Number(d.eval_adult) >= 2 && Number(d.eval_youth) >= 1;
     var nextOk = d.last_fail ? shiftDate(d.last_fail, 30) : null, waitOn = nextOk && nextOk > todayStr();
-    var evalDetail = esc(t('upEvalDetail').replace('{c}', d.eval_coaches).replace('{a}', d.eval_adult).replace('{y}', d.eval_youth).replace('{avg}', d.eval_avg == null ? '–' : d.eval_avg)) + (waitOn ? '<br><span style="color:var(--red);font-weight:700">' + esc(t('upWait').replace('{d}', dayLong(nextOk))) + '</span>' : '');
-    var evList = evs.length ? '<div class="list">' + evs.map(function (e) { return '<a class="item" href="' + (iCan('evaluations') || iCan('review') ? '#eval/' + e.id : '#upgrade') + '"><div><b>' + esc(dayLong(e.date)) + '</b> ' + (e.score != null ? '<span class="pill' + (Number(e.score) >= 8 ? ' ok' : ' bad') + '">' + esc(e.score) + '</span>' : '<span class="pill">' + esc(t('upNoScore')) + '</span>') + '<br><span class="hint">' + esc(e.coach || '') + ', ' + esc(t('upLevel.' + (e.level || 'other'))) + (e.competition ? ', ' + esc(e.competition) : '') + ', ' + esc(t('evalPurpose.' + e.purpose) || e.purpose) + '</span></div></a>'; }).join('') + '</div>' : '<div class="pad hint">' + esc(t('upNoEvals')) + '</div>';
+    var evalDetail = esc(t('upEvalDetail').replace('{c}', d.eval_coaches).replace('{a}', d.eval_adult).replace('{y}', d.eval_youth).replace('{avg}', d.eval_avg == null ? '–' : d.eval_avg)) + (waitOn ? '<br><span style="color:var(--badtext);font-weight:700">' + esc(t('upWait').replace('{d}', dayLong(nextOk))) + '</span>' : '');
+    var evList = evs.length ? '<div class="list">' + evs.map(function (e) { return '<a class="item" href="' + (iCan('review') || (!mine && iCan('evaluations') && key(e.coach) === key(S.me.first_name + ' ' + S.me.last_name)) ? '#eval/' + e.id : '#upgrade') + '"><div><b>' + esc(dayLong(e.date)) + '</b> ' + (e.score != null ? '<span class="pill' + (Number(e.score) >= 8 ? ' ok' : ' bad') + '">' + esc(e.score) + '</span>' : '<span class="pill">' + esc(t('upNoScore')) + '</span>') + '<br><span class="hint">' + esc(e.coach || '') + ', ' + esc(t('upLevel.' + (e.level || 'other'))) + (e.competition ? ', ' + esc(e.competition) : '') + ', ' + esc(t('evalPurpose.' + e.purpose) || e.purpose) + '</span></div></a>'; }).join('') + '</div>' : '<div class="pad hint">' + esc(t('upNoEvals')) + '</div>';
     var logAll = d.log || [];
     var logShown = UP.role ? logAll.filter(function (g) { return g.role === UP.role; }) : logAll;
     var roleChips = '<div class="chips" style="padding:4px 0">' + [['', t('upRoleAll')], ['cr', t('upRoleCr')], ['ar', t('upRoleAr')]].map(function (x) { return '<button class="chip-btn small' + (UP.role === x[0] ? ' on' : '') + '" data-uprole="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>' + (UP.role ? '<div class="hint">' + esc(t('upFiltered').replace('{n}', logShown.length).replace('{all}', logAll.length)) + '</div>' : '');
-    var logRows = logShown.map(function (g) { return '<div class="rowline"><div><b>' + esc(dayLong(g.date)) + '</b>, ' + esc(g.role === 'ar' ? t('upRoleAr') : t('upRoleCr')) + ', ' + esc(t('upLevel.' + g.level)) + (g.verified ? ' <span class="pill ok">' + esc(t('upVerified')) + '</span>' : '') + '<div class="hint">' + esc([g.league, g.home && g.away ? g.home + ' v ' + g.away : '', g.venue, g.crew].filter(Boolean).join('. ')) + '</div></div>' + (iCan('review') && !g.verified ? '<button class="linkbtn" data-up-verify="' + g.id + '">' + esc(t('upVerify')) + '</button>' : '') + (canEdit && !g.verified ? '<button class="linkbtn" style="color:var(--red)" data-up-del="' + g.id + '">' + esc(t('remove')) + '</button>' : '') + '</div>'; }).join('');
+    var logRows = logShown.map(function (g) { return '<div class="rowline"><div><b>' + esc(dayLong(g.date)) + '</b>, ' + esc(g.role === 'ar' ? t('upRoleAr') : t('upRoleCr')) + ', ' + esc(t('upLevel.' + g.level)) + (g.verified ? ' <span class="pill ok">' + esc(t('upVerified')) + '</span>' : '') + '<div class="hint">' + esc([g.league, g.home && g.away ? g.home + ' v ' + g.away : '', g.venue, g.crew].filter(Boolean).join('. ')) + '</div></div>' + (iCan('review') && !g.verified ? '<button class="linkbtn" data-up-verify="' + g.id + '">' + esc(t('upVerify')) + '</button>' : '') + (canEdit && !g.verified ? '<button class="linkbtn" style="color:var(--badtext)" data-up-del="' + g.id + '">' + esc(t('remove')) + '</button>' : '') + '</div>'; }).join('');
     var LEAGUES = ['Colorado Premier League', 'Mountain Premier League', 'Boulder Soccer League', 'Arsenal Colorado adult', 'Colorado Adult Soccer League', 'USL-2', 'USL W', 'WPSL', 'League of Clubs', 'USCCS'];
     var inp = 'style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"';
     var addForm = !canEdit ? '' : (UP.add ? '<div class="card" style="gap:8px">' +
@@ -1865,7 +1870,7 @@
       (m.fitness_date ? '<div class="pad" style="padding-top:6px">' + fitBadgeHtml({ date: m.fitness_date, standard: m.fitness_standard }) + '</div>' : '') +
       (m.first_game ? '<div class="pad hint" style="padding-top:6px">' + esc(t('refFirst')) + ' ' + esc(dayLong(m.first_game)) + ', ' + esc(t('refLast')) + ' ' + esc(dayLong(m.last_game)) + '.</div>' : '<div class="pad hint">' + esc(t('wrapNoGames')) + '</div>') +
       (YEAR[y] && Number(YEAR[y].games) > 0 ? '<div class="pad" style="padding-top:10px"><a class="btn primary" href="#year/' + y + '">' + esc(t('yearOpen').replace('{y}', y)) + '</a></div>' : '');
-    var board = '<div class="pad" style="padding-top:10px"><div class="go"><input id="wrapClub" type="search" value="' + esc(WRAP.club) + '" placeholder="' + esc(t('wrapClubPh')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline small" id="wrapGo">' + esc(t('go')) + '</button></div></div>' +
+    var board = '<div class="pad" style="padding-top:10px"><div class="go"><input id="wrapClub" type="search" aria-label="' + esc(t('wrapClubPh')) + '" value="' + esc(WRAP.club) + '" placeholder="' + esc(t('wrapClubPh')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline small" id="wrapGo">' + esc(t('go')) + '</button></div></div>' +
       (WRAP.board.length ? '<table class="dt" style="margin:8px 20px 0;width:calc(100% - 40px)"><thead><tr><th class="n">#</th><th>' + esc(t('fitName')) + '</th><th class="n">' + esc(t('wrapGames')) + '</th><th class="n">' + esc(t('refCenter')) + '</th></tr></thead><tbody>' + WRAP.board.map(function (r, i) { return '<tr' + (r.is_me ? ' class="mine"' : '') + '><td class="n">' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td class="n">' + esc(String(r.games)) + '</td><td class="n">' + esc(String(r.as_center)) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="pad hint">' + esc(t('wrapNobody')) + '</div>') +
       '<div class="pad hint" style="padding-top:8px">' + esc(t('wrapBoardHint')) + '</div>';
     var chips = '<div class="pad" style="padding-top:6px;display:flex;gap:8px;flex-wrap:wrap">' + years.map(function (yy2) { return '<button class="btn small ' + (yy2 === y ? 'primary' : 'outline') + '" data-wy="' + yy2 + '" style="flex-grow:0;min-height:36px;font-size:' + (yy2 === y ? '18px' : '14px') + '">' + yy2 + '</button>'; }).join('') + '</div>';
@@ -1928,7 +1933,7 @@
     var people = 0, seen = {};
     (LC.rows || []).forEach(function (x) { if (!seen[x.ussf_id]) { seen[x.ussf_id] = 1; people++; } });
     var inner = '<div class="hint">' + esc(t('lcImpHint')) + '</div>' +
-      '<div style="margin-top:8px"><input type="file" id="lcFile" accept=".csv,text/csv" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></div>' +
+      '<div style="margin-top:8px"><input type="file" id="lcFile" aria-label="' + esc(t('lcImpTitle')) + '" accept=".csv,text/csv" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></div>' +
       (LC.rows ? '<div style="margin-top:8px"><b>' + esc(t('lcImpReady').replace('{n}', LC.rows.length).replace('{p}', people).replace('{f}', LC.file)) + '</b>' +
         (LC.skipped ? '<br><span class="hint">' + esc(t('lcImpSkipped').replace('{n}', LC.skipped)) + '</span>' : '') +
         '<br><span class="hint">' + esc(t('lcImpAgain')) + '</span></div>' +
@@ -1989,7 +1994,7 @@
     var last = all.slice().sort(function (a, b) { return String(b.synced_at || '') < String(a.synced_at || '') ? -1 : 1; })[0];
     var bad = rows.filter(function (r) { return r.error; }).length + hist.filter(function (r) { return r.error; }).length;
     var stale = rows.filter(function (r) { return !r.synced_at || Date.now() - Date.parse(r.synced_at) > 14 * 3600000; }).length;
-    var cell = function (r, wk) { return '<tr' + (r.error ? ' class="failed"' : '') + '><td>' + esc(sites[String(r.site_id)] || r.site_id) + '</td><td>' + wk + '</td><td class="n">' + esc(r.games == null ? '' : String(r.games)) + '</td><td>' + (r.error ? '<span style="color:var(--red)">' + esc(r.error.slice(0, 80)) + '</span>' : (r.synced_at ? esc(ago(r.synced_at)) : '')) + '</td></tr>'; };
+    var cell = function (r, wk) { return '<tr' + (r.error ? ' class="failed"' : '') + '><td>' + esc(sites[String(r.site_id)] || r.site_id) + '</td><td>' + wk + '</td><td class="n">' + esc(r.games == null ? '' : String(r.games)) + '</td><td>' + (r.error ? '<span style="color:var(--badtext)">' + esc(r.error.slice(0, 80)) + '</span>' : (r.synced_at ? esc(ago(r.synced_at)) : '')) + '</td></tr>'; };
     var inner = '<div class="hint">' + esc(t('syncHint')) + '</div><table class="dt" style="margin-top:8px;width:100%"><thead><tr><th>' + esc(t('syncGroup')) + '</th><th>' + esc(t('syncWeek')) + '</th><th class="n">' + esc(t('stGames')) + '</th><th>' + esc(t('syncWhen')) + '</th></tr></thead><tbody>' +
       rows.map(function (r) { return cell(r, esc(String(r.from_date).slice(5)) + ' to ' + esc(String(r.to_date).slice(5))); }).join('') +
       hist.map(function (r) { return cell(r, esc(r.from_date == null ? t('syncHistDone') : t('syncHistTo').replace('{d}', String(r.from_date)))); }).join('') + '</tbody></table>';
@@ -2327,7 +2332,7 @@
     if (!live.length) return '<div class="card"><div class="hint">' + esc(t('sesNobody')) + '</div></div>';
     var num = function (cls, attrs, val, extra) { return '<input type="number" inputmode="decimal" class="fit-t' + (cls ? ' ' + cls : '') + '" ' + attrs + ' value="' + (val == null ? '' : esc(val)) + '"' + (extra || '') + '>'; };
     var th = function (l, n) { return '<th' + (n ? ' class="n"' : '') + '>' + esc(l) + '</th>'; };
-    var rowHead = function (r) { return '<td class="n">' + num('', 'min="1" max="999" step="1" data-fit-bib="' + r.id + '" aria-label="' + esc(t('fitBib')) + '"', r.bib) + '</td><td><b>' + refLink(r.name) + '</b>' + (r.waiver_at ? '' : '<div class="hint" style="color:var(--red)">' + esc(t('fitNoWaiver')) + '</div>') + '</td>'; };
+    var rowHead = function (r) { return '<td class="n">' + num('', 'min="1" max="999" step="1" data-fit-bib="' + r.id + '" aria-label="' + esc(t('fitBib')) + '"', r.bib) + '</td><td><b>' + refLink(r.name) + '</b>' + (r.waiver_at ? '' : '<div class="hint" style="color:var(--badtext)">' + esc(t('fitNoWaiver')) + '</div>') + '</td>'; };
     // Part 1: sprints
     var rows1 = live.map(function (r) {
       var times = r.rsa || [], v = rsaVerdict(times, std.rsa), off = r.status === 'no_show';
@@ -3195,7 +3200,7 @@
           var ma = milesTo(a.zip), mb = milesTo(b.zip);
           return (ma == null ? 9999 : ma) - (mb == null ? 9999 : mb);
         }).map(function (x) { return '<button class="chip-btn small' + (ASG.sel && ASG.sel.person_id === x.person_id ? ' on' : '') + '" data-asg-cand="' + x.person_id + '" data-asg-nm="' + esc(x.name) + '">' + esc(x.name) + (x.minor ? ' ●' : '') + esc(licTag(x)) + esc(here(x.person_id) || far(x.zip)) + (x.cleared === false ? ' ⚠' : '') + '</button>'; }).join('') + '</div>' +
-        (ASG.sel ? '<div style="padding-top:6px">' + (warns && warns.length ? warns.map(function (w) { return '<div class="hint" style="color:var(--gold)">⚠ ' + esc(t('asgWarn.' + w)) + '</div>'; }).join('') : '<div class="hint" style="color:var(--green, #3DBA63)">' + esc(t('asgNoWarn')) + '</div>') +
+        (ASG.sel ? '<div style="padding-top:6px">' + (warns && warns.length ? warns.map(function (w) { return '<div class="hint" style="color:var(--goldtext)">⚠ ' + esc(t('asgWarn.' + w)) + '</div>'; }).join('') : '<div class="hint" style="color:var(--green, #3DBA63)">' + esc(t('asgNoWarn')) + '</div>') +
           '<div class="actions" style="padding:8px 0 0;flex-wrap:wrap"><button class="btn primary small" id="asgSend">' + esc(t(ASG.draftMode ? 'asgHold' : 'asgSend').replace('{name}', ASG.sel.name)) + '</button><button class="chip-btn small' + (ASG.draftMode ? ' on' : '') + '" id="asgDraftTog">' + esc(t('asgDraftMode')) + '</button></div></div>' : '') +
         '<div class="msg" id="asgPickMsg" hidden></div></div>';
     };
@@ -3278,7 +3283,7 @@
             }).join('') + '</div>';
             if (ASG.brPick && opens.some(function (p) { return p.g.game_id === ASG.brPick.game_id && p.s === ASG.brPick.slot; })) {
               var warns = (ASG.brPick.warns && ASG.brPick.warns.warnings) || [];
-              h += '<div style="padding-top:6px">' + (warns.length ? warns.map(function (w) { return '<div class="hint" style="color:var(--gold)">⚠ ' + esc(t('asgWarn.' + w)) + '</div>'; }).join('') : '<div class="hint" style="color:var(--green, #3DBA63)">' + esc(t('asgNoWarn')) + '</div>') +
+              h += '<div style="padding-top:6px">' + (warns.length ? warns.map(function (w) { return '<div class="hint" style="color:var(--goldtext)">⚠ ' + esc(t('asgWarn.' + w)) + '</div>'; }).join('') : '<div class="hint" style="color:var(--green, #3DBA63)">' + esc(t('asgNoWarn')) + '</div>') +
                 '<div class="actions" style="padding:6px 0 0"><button class="btn primary small" id="asgBrOffer">' + esc(t('asgBrOffer')) + '</button><button class="btn outline small" id="asgBrDraft">' + esc(t('asgBrDraft')) + '</button></div></div>';
             }
           }
@@ -3307,7 +3312,7 @@
         '<div><label class="hint">' + esc(t('eodVenue')) + '</label>' + sel('bcVenue', vens, bc.venue, t('asgFiltAll')) + '</div></div>' +
         '<label class="hint" for="bcWhy" style="display:block;padding-top:8px">' + esc(t('asgBatchWhy')) + '</label>' +
         '<input id="bcWhy" value="' + esc(bc.why) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' +
-        '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" id="bcGo" style="border-color:var(--red);color:var(--red)"' + (n ? '' : ' disabled') + '>' + esc(t('asgBatchBtn').replace('{n}', n)) + '</button></div>' +
+        '<div class="actions" style="padding:8px 0 0"><button class="btn outline small" id="bcGo" style="border-color:var(--red);color:var(--badtext)"' + (n ? '' : ' disabled') + '>' + esc(t('asgBatchBtn').replace('{n}', n)) + '</button></div>' +
         '<div class="msg" id="bcMsg" hidden></div>';
       return fold('asgbatch', t('asgBatchTitle'), '', inner, false);
     };
@@ -3952,7 +3957,7 @@
     }).join('');
     $('bulletins').querySelectorAll('[data-bul-ses]').forEach(function (bt) { bt.onclick = function () { FOLD.signup = true; $('sessionsLine').innerHTML = signupCardHtml(); wireSignup($('sessionsLine')); $('sessionsLine').scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     $('coachEntry').innerHTML = iCan('coaching') ? '<a class="rowbtn" href="#coach" style="margin-top:14px"><span><span class="t">' + esc(t('coachingEntry')) + '</span><br><span class="s">' + esc(t('coachingEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
-    $('findRefEntry').innerHTML = canSeeRef() ? '<div class="card" style="gap:8px"><b>' + esc(t('findRefTitle')) + '</b><div class="hint">' + esc(t('findRefHint')) + '</div><div class="go"><input id="findRefQ" type="search" placeholder="' + esc(t('coachSearch')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="findRefGo">' + esc(t('go')) + '</button></div><div class="chips" id="findRefPicks" style="padding:0"></div><div class="msg" id="findRefMsg" hidden></div></div>' : '';
+    $('findRefEntry').innerHTML = canSeeRef() ? '<div class="card" style="gap:8px"><b>' + esc(t('findRefTitle')) + '</b><div class="hint">' + esc(t('findRefHint')) + '</div><div class="go"><input id="findRefQ" type="search" aria-label="' + esc(t('findRefTitle')) + '" placeholder="' + esc(t('coachSearch')) + '" autocomplete="off" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="findRefGo">' + esc(t('go')) + '</button></div><div class="chips" id="findRefPicks" style="padding:0"></div><div class="msg" id="findRefMsg" hidden></div></div>' : '';
     var fq = $('findRefQ');
     if (fq) {
       var ft = null;
@@ -3977,7 +3982,7 @@
     var pb = $('previewBar');
     if (S.me.previewing) { pb.style.display = 'flex'; $('previewText').textContent = t('previewing').replace('{name}', S.me.first_name + ' ' + S.me.last_name) + ' ' + t('previewNoWrite'); $('previewStop').textContent = t('previewStop'); $('previewStop').onclick = async function () { await sb.rpc('clear_preview'); location.hash = ''; start(); }; }
     else pb.style.display = 'none';
-    $('viewAsEntry').innerHTML = S.me.real_admin && !S.me.previewing ? '<div class="card" style="gap:8px;margin-top:8px"><div class="hint" style="font-weight:700">' + esc(t('viewAs')) + '</div><div class="hint">' + esc(t('viewAsHint')) + '</div><div class="go"><input id="viewAsQ" placeholder="' + esc(t('coachSearch')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="viewAsGo">' + esc(t('go')) + '</button></div><div class="chips" id="viewAsPicks"></div><div class="msg" id="viewAsMsg" hidden></div></div>' : '';
+    $('viewAsEntry').innerHTML = S.me.real_admin && !S.me.previewing ? '<div class="card" style="gap:8px;margin-top:8px"><div class="hint" style="font-weight:700">' + esc(t('viewAs')) + '</div><div class="hint">' + esc(t('viewAsHint')) + '</div><div class="go"><input id="viewAsQ" aria-label="' + esc(t('viewAs')) + '" placeholder="' + esc(t('coachSearch')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="viewAsGo">' + esc(t('go')) + '</button></div><div class="chips" id="viewAsPicks"></div><div class="msg" id="viewAsMsg" hidden></div></div>' : '';
     var vq = $('viewAsQ');
     if (vq) {
       var vt = null;
@@ -4397,7 +4402,7 @@
   }
   function seenLine(name) {
     var arr = (S.coach.seen || {})[key(name)] || [];
-    if (!arr.length) return '<span style="color:var(--red);font-weight:700">' + esc(t('notSeen')) + '</span>';
+    if (!arr.length) return '<span style="color:var(--badtext);font-weight:700">' + esc(t('notSeen')) + '</span>';
     return esc(t(arr.length === 1 ? 'seenOnce' : 'seenTimes').replace('{n}', arr.length)) + ' ' + esc(dayLong(arr[0].date));
   }
   // The national deadline: a completed evaluation is submitted within 10
@@ -4463,7 +4468,7 @@
         var none = !((S.coach.seen || {})[key(g[k])] || []).length;
         // Plain names here: the whole row opens the game, and a link inside a
         // link breaks the row into pieces. Names are tappable on the next screen.
-        return (none ? '<span style="color:var(--red);font-weight:700">' : '<span>') + esc(g[k]) + '</span>';
+        return (none ? '<span style="color:var(--badtext);font-weight:700">' : '<span>') + esc(g[k]) + '</span>';
       }).join(', ');
       return '<a class="item' + (isMyField(g) ? ' mine' : '') + '" href="#coach/game/' + esc(g.game_id) + '"><div><div class="when"><div class="disp">' + esc(clock(g.kickoff)) + '</div><div class="sub">' + esc(g.field || '') + ', ' + esc(g.age_group || '') + (isMyField(g) ? ', <b>' + esc(t('yours')) + '</b>' : '') + '</div></div><div class="hint">' + crew + '</div></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>';
     };
@@ -4981,7 +4986,7 @@
   }
   function priorNotesHtml(name) {
     var arr = ((S.coach.seen || {})[key(name)] || []).slice(0, 3);
-    if (!arr.length) return '<div class="note"><div class="text hint" style="color:var(--red)">' + esc(t('notSeenLong')) + '</div></div>';
+    if (!arr.length) return '<div class="note"><div class="text hint" style="color:var(--badtext)">' + esc(t('notSeenLong')) + '</div></div>';
     return '<div class="note"><div class="who">' + esc(t('alreadySaid').replace('{n}', ((S.coach.seen || {})[key(name)] || []).length)) + '</div>' + arr.map(function (o) {
       return '<div class="text" style="font-size:15px"><span class="hint">' + esc(dayLong(o.date)) + ', ' + esc(o.observer || '') + (o.rater_role ? ', ' + esc(o.rater_role) : '') + ':</span> ' + minTag(o.match_minute, o.topic) + esc(o.final_note || o.cleaned_note || '') + '</div>';
     }).join('') + '</div>';
@@ -5302,7 +5307,7 @@
       return '<div class="card' + (n.flagged ? ' flagged' : '') + '" style="gap:8px" id="rev-' + n.rowNum + '">' +
         '<div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><div><b>' + refLink(n.refName) + '</b><br><span class="hint">' + esc(n.observer || '') + (n.raterRole ? ', ' + esc(n.raterRole) : '') + '. ' + esc(n.date ? dayLong(n.date) : '') + (n.field ? ', ' + esc(n.field) : '') + (n.officialRole ? ', ' + esc(n.officialRole) : '') + '</span></div>' +
         (st === 'approved' ? '<span class="pill ok">' + esc(t('approved')) + (n.reviewedBy ? ' ' + esc(t('approvedBy')) + ' ' + esc(n.reviewedBy) : '') + '</span>' : '') + '</div>' +
-        (n.flagged ? '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('flaggedNote')) + '</div>' : '') +
+        (n.flagged ? '<div class="hint" style="color:var(--badtext);font-weight:700">' + esc(t('flaggedNote')) + '</div>' : '') +
         '<div class="side three"><div class="col"><b>' + esc(t('rawLabel')) + '</b>' + minTag(n.minute, n.topic) + esc(n.notesPublic || '') + '</div><div class="col"><b>' + esc(t('aiLabel')) + '</b>' + (n.cleanedNote ? esc(n.cleanedNote) : '<span class="hint">' + esc(t('notCleaned')) + '</span>') + '</div><div class="col"><b>' + esc(t('releasedLabel')) + '</b>' + (st === 'approved' ? minTag(n.minute, n.topic) + esc(n.finalNote || n.cleanedNote || '') : '<span class="hint">' + esc(t('notReleased')) + '</span>') + '</div></div>' + momsHtml(n.moments) +
         (REV.editing === n.rowNum ? '<label class="hint" style="font-weight:700" for="revEdit">' + esc(t('editLabel')) + '</label><textarea id="revEdit" style="min-height:140px">' + esc(REV.draft || n.finalNote || (n.flagged ? n.notesPublic : n.cleanedNote) || n.notesPublic || '') + '</textarea><div class="actions" style="padding:0"><button class="btn go small" data-release-edit="' + n.rowNum + '">' + esc(t('releaseEdited')) + '</button><button class="btn outline small" data-cancel-edit="1">' + esc(t('neverMind')) + '</button></div>' :
           (st !== 'approved' ? '<div class="actions" style="padding:0;flex-wrap:wrap">' +
@@ -5310,7 +5315,7 @@
             (st === 'cleaned' && !n.flagged ? '<button class="btn go small" data-approve="' + n.rowNum + '">' + esc(t('releaseCleaned')) + '</button>' : '') +
             '<button class="btn outline small" data-approve-raw="' + n.rowNum + '">' + esc(t('releaseRaw')) + '</button>' +
             '<button class="btn outline small" data-edit="' + n.rowNum + '">' + esc(t('editRelease')) + '</button>' +
-            '<button class="linkbtn" style="color:var(--red)" data-reject="' + n.rowNum + '">' + esc(t('rejectNote')) + '</button>' +
+            '<button class="linkbtn" style="color:var(--badtext)" data-reject="' + n.rowNum + '">' + esc(t('rejectNote')) + '</button>' +
           '</div>' : '')) +
         (n.coachIssue ? '<div class="hint" style="border:1px solid var(--gold);border-radius:8px;padding:8px"><b>' + esc(t('revCoachFlag').replace('{by}', n.coachIssueBy || n.observer)) + '</b> ' + esc(n.coachIssue) + (n.coachIssueAt ? ' <span class="hint">(' + esc(String(n.coachIssueAt).slice(0, 10)) + ')</span>' : '') + '</div>' : '') +
         (REV.fbOn ? (function () {
@@ -5364,7 +5369,7 @@
       catch (e) { if (/already/i.test(e.message || '')) already++; else failed.push(nm + ': ' + (e.message || '')); }
     }
     REV.busy = false; btn.disabled = false;
-    if (prog) prog.innerHTML = esc(t('emailDone').replace('{sent}', sent).replace('{already}', already)) + (held ? ' ' + esc(t('emailHeld').replace('{n}', held)) : '') + (failed.length ? '<br><span style="color:var(--red)">' + esc(failed.join('; ')) + '</span>' : '');
+    if (prog) prog.innerHTML = esc(t('emailDone').replace('{sent}', sent).replace('{already}', already)) + (held ? ' ' + esc(t('emailHeld').replace('{n}', held)) : '') + (failed.length ? '<br><span style="color:var(--badtext)">' + esc(failed.join('; ')) + '</span>' : '');
   }
   async function runOn(notes, what, btn) {
     notes = notes.filter(Boolean);
@@ -5505,14 +5510,14 @@
         (picking ? coSearchHtml() : '');
     };
     var members = (g.members || []).map(function (m) {
-      return '<div class="rowline"><div>' + refLink(m.name || '') + '<br><span class="hint' + (m.notes ? '' : '" style="color:var(--red)') + '">' + m.notes + ' ' + esc(t('co90Notes')) + (m.last_seen ? ', ' + esc(dayShort(m.last_seen)) : '') + '</span></div>' +
+      return '<div class="rowline"><div>' + refLink(m.name || '') + '<br><span class="hint' + (m.notes ? '' : '" style="color:var(--badtext)') + '">' + m.notes + ' ' + esc(t('co90Notes')) + (m.last_seen ? ', ' + esc(dayShort(m.last_seen)) : '') + '</span></div>' +
         '<button class="linkbtn" data-codel="' + g.id + '|' + m.person_id + '">' + esc(t('remove')) + '</button></div>';
     }).join('');
     var addPicking = CC.coPick && CC.coPick.g === g.id && CC.coPick.kind === 'member';
     var note = g.last_note;
     return '<div class="card" style="gap:8px;border-color:' + (amber ? 'var(--gold)' : 'var(--line)') + '">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:17px">' + esc(g.name) + '</b><span class="hint">' + esc(String(g.season)) + (g.region ? ' \u00b7 ' + esc(g.region) : '') + (g.status !== 'active' ? ' \u00b7 ' + esc(t('co90Retired')) : '') + '</span></div>' +
-      (amber ? '<div class="hint" style="color:var(--gold);font-weight:700">' + esc(t('co90Amber')) + '</div>' : '') +
+      (amber ? '<div class="hint" style="color:var(--goldtext);font-weight:700">' + esc(t('co90Amber')) + '</div>' : '') +
       pickRow('mentor', t('co90Mentor'), g.mentor) +
       pickRow('national', t('co90National'), g.national) +
       '<div class="hint" style="font-weight:700;padding-top:4px">' + esc(t('co90MembersTitle').replace('{n}', (g.members || []).length)) + '</div>' + members +
@@ -5583,7 +5588,7 @@
           return r.purpose !== 'upgrade_national' || /national|fifa|admin/i.test(tt);
         });
         var q = (CC.evalQ || '').toLowerCase();
-        return '<div class="card" style="gap:8px;border-color:' + (isOpen(r) ? 'var(--gold)' : 'var(--line)') + '"><div><b>' + refLink(r.ref_name) + '</b> <span class="hint">' + esc(t('evalPurpose.' + r.purpose)) + '</span>' + (owes(r) ? ' <span class="pill" style="border-color:var(--red);color:var(--red)">' + esc(t('evalPendingPay')) + ' · ' + money(r.fee_cents) + '</span>' : '') + '<br><span class="hint">' + esc(dayLong(r.game_date)) + ', ' + esc(r.venue || '') + (r.note ? '. ' + esc(r.note) : '') + '</span></div>' +
+        return '<div class="card" style="gap:8px;border-color:' + (isOpen(r) ? 'var(--gold)' : 'var(--line)') + '"><div><b>' + refLink(r.ref_name) + '</b> <span class="hint">' + esc(t('evalPurpose.' + r.purpose)) + '</span>' + (owes(r) ? ' <span class="pill" style="border-color:var(--red);color:var(--badtext)">' + esc(t('evalPendingPay')) + ' · ' + money(r.fee_cents) + '</span>' : '') + '<br><span class="hint">' + esc(dayLong(r.game_date)) + ', ' + esc(r.venue || '') + (r.note ? '. ' + esc(r.note) : '') + '</span></div>' +
           (c ? '<div>' + esc(t('evalCoach')) + ' <b>' + esc(c.first_name + ' ' + c.last_name) + '</b> <span class="hint">' + esc(c.coaching_title || '') + '</span></div>' : '') +
           (isOpen(r) ? (picking ? '<input id="evalQ" placeholder="' + esc(t('coachSearch')) + '" value="' + esc(CC.evalQ || '') + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><div class="chips">' + eligible.filter(function (x) { return !q || (x.first_name + ' ' + x.last_name).toLowerCase().indexOf(q) >= 0; }).sort(function (a, b) { var fa = (CC.evalAvail[r.game_date] || {})[String(a.person_id)] ? 0 : 1, fb = (CC.evalAvail[r.game_date] || {})[String(b.person_id)] ? 0 : 1; return fa - fb || (a.last_name || '').localeCompare(b.last_name || ''); }).slice(0, 12).map(function (x) { var fr = (CC.evalAvail[r.game_date] || {})[String(x.person_id)]; return '<button class="chip-btn' + (fr ? ' avail' : '') + '" data-evalassign="' + x.person_id + '" data-req="' + r.id + '">' + (fr ? '\u2713 ' : '') + esc(x.first_name + ' ' + x.last_name) + ' <small>' + esc(x.coaching_title || '') + '</small></button>'; }).join('') + '</div><div class="hint">' + esc(t(r.purpose === 'upgrade_national' ? 'evalNationalOnly' : 'evalCoachOnly')) + '</div>' : '<div class="actions" style="padding:0"><button class="btn go small" data-evalpick="' + r.id + '">' + esc(t('evalAssign')) + '</button><button class="btn outline small" data-evaldecline="' + r.id + '">' + esc(t('evalDecline')) + '</button></div>') : '') +
           (owes(r) ? '<button class="btn outline small" data-evalpaid="' + r.id + '">' + esc(t('evalMarkPaid')) + '</button>' : '') +
@@ -5745,7 +5750,7 @@
     if (CC.drafts === null) return '';
     if (!CC.drafts.length) return '<div class="card"><div class="hint">' + esc(t('aiNone')) + '</div></div>';
     return CC.drafts.map(function (d, i) {
-      return '<div class="card" style="gap:8px"><div><b>' + esc(d.coach) + '</b>' + (d.grade ? ' <span class="pill">' + esc(d.grade) + '</span>' : '') + (d.email ? '<br><span class="hint">' + esc(d.email) + '</span>' : '<br><span class="hint" style="color:var(--red)">' + esc(t('aiNoEmail')) + '</span>') + '</div><div class="draft">' + esc(d.draft || '') + '</div>' + (d.email ? '<button class="btn outline small" data-send="' + i + '">' + esc(t('aiSend')) + ' ' + esc(d.coach) + '</button>' : '') + '</div>';
+      return '<div class="card" style="gap:8px"><div><b>' + esc(d.coach) + '</b>' + (d.grade ? ' <span class="pill">' + esc(d.grade) + '</span>' : '') + (d.email ? '<br><span class="hint">' + esc(d.email) + '</span>' : '<br><span class="hint" style="color:var(--badtext)">' + esc(t('aiNoEmail')) + '</span>') + '</div><div class="draft">' + esc(d.draft || '') + '</div>' + (d.email ? '<button class="btn outline small" data-send="' + i + '">' + esc(t('aiSend')) + ' ' + esc(d.coach) + '</button>' : '') + '</div>';
     }).join('');
   }
 
@@ -5844,7 +5849,7 @@
         var dots = crew.map(function (x) { var n = g[x]; var tbd = /^(tbd|open|none)$/i.test(n); return '<span class="dot' + (tbd ? ' none' : ins[key(n)] ? ' in' : '') + '"></span>'; }).join('');
         var body = !open ? '' : '<div style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px;display:flex;flex-direction:column;gap:6px">' +
           '<div class="hint">' + esc(g.age_group || '') + (g.game_num ? ', ' + esc(g.game_num) : '') + (g.home ? '. ' + esc(g.home) + ' v ' + esc(g.away || '') : '') + '</div>' +
-          crew.map(function (x) { var n = g[x], at = ins[key(n)]; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b' + (OPS.seen && !OPS.seen[key(n)] && !/^(tbd|open|none)$/i.test(n) ? ' style="color:var(--red)"' : '') + '>' + refLink(n) + '</b> <span class="hint">' + esc(t('role.' + x)) + '</span></span>' + (at ? '<span class="state in">' + esc(clock(at)) + '</span>' : (iCan('scheduling') || iCan('command_center') ? '<button class="btn outline small" data-checkin="' + esc(n) + '" data-gid="' + esc(g.game_id) + '">' + esc(t('staffCheckin')) + '</button>' : '<span class="state out">' + esc(t('notIn')) + '</span>')) + '</div>'; }).join('') +
+          crew.map(function (x) { var n = g[x], at = ins[key(n)]; return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b' + (OPS.seen && !OPS.seen[key(n)] && !/^(tbd|open|none)$/i.test(n) ? ' style="color:var(--badtext)"' : '') + '>' + refLink(n) + '</b> <span class="hint">' + esc(t('role.' + x)) + '</span></span>' + (at ? '<span class="state in">' + esc(clock(at)) + '</span>' : (iCan('scheduling') || iCan('command_center') ? '<button class="btn outline small" data-checkin="' + esc(n) + '" data-gid="' + esc(g.game_id) + '">' + esc(t('staffCheckin')) + '</button>' : '<span class="state out">' + esc(t('notIn')) + '</span>')) + '</div>'; }).join('') +
           (iCan('scheduling') ? '<button class="btn outline small" data-switch="' + esc(g.game_id) + '">' + esc(t('change')) + '</button>' : '') + '</div>';
         return '<div class="fcard' + (st === 'live' ? ' live' : '') + (open ? ' open' : '') + '" data-fcard="' + esc(g.game_id) + '"><div class="fname">' + esc(g.field || '') + '</div><div class="dots">' + dots + '</div><div class="fstate' + (st === 'live' ? ' live' : '') + '">' + esc(t('state_' + st)) + '</div>' + body + '</div>';
       }).join('') + '</div>';
@@ -6062,7 +6067,7 @@
         var games = OPS.games.filter(function (g) { return g.venue === OPS.venue; });
         var helps = OPS.help.filter(function (h) { return h.venue === OPS.venue; });
         body += '<div class="pad" style="padding-top:12px;display:flex;gap:8px"><button class="btn outline small" data-venue="">' + esc(t('allVenues')) + '</button><a class="btn outline small" href="#map/' + encodeURIComponent(OPS.venue) + '/">' + esc(t('map')) + '</a></div><div class="disp h2">' + esc(OPS.venue) + '</div>' +
-          (helps.length ? helps.map(function (h) { return '<div class="card" style="border-color:' + (h.status === 'open' ? 'var(--red)' : 'var(--line)') + '"><b>' + esc(h.reason || '') + '</b><div class="hint">' + esc(h.ref_name || '') + ', ' + esc(h.field || '') + ', ' + esc(clock(h.created_at)) + (h.status !== 'open' ? ', ' + esc(h.status) + (h.ack_by ? ' ' + esc(h.ack_by) : '') : '') + '</div>' + (h.status === 'open' && iCan('scheduling') ? '<div class="actions" style="padding:0"><button class="btn outline small" data-ack="enroute" data-key="' + h.id + '">' + esc(t('ackEnroute')) + '</button><button class="btn go small" data-ack="handled" data-key="' + h.id + '">' + esc(t('ackHandled')) + '</button></div>' : (h.status === 'open' ? '<div class="hint" style="color:var(--red)">' + esc(t('ackInOld')) + '</div>' : '')) + '</div>'; }).join('') : '') +
+          (helps.length ? helps.map(function (h) { return '<div class="card" style="border-color:' + (h.status === 'open' ? 'var(--red)' : 'var(--line)') + '"><b>' + esc(h.reason || '') + '</b><div class="hint">' + esc(h.ref_name || '') + ', ' + esc(h.field || '') + ', ' + esc(clock(h.created_at)) + (h.status !== 'open' ? ', ' + esc(h.status) + (h.ack_by ? ' ' + esc(h.ack_by) : '') : '') + '</div>' + (h.status === 'open' && iCan('scheduling') ? '<div class="actions" style="padding:0"><button class="btn outline small" data-ack="enroute" data-key="' + h.id + '">' + esc(t('ackEnroute')) + '</button><button class="btn go small" data-ack="handled" data-key="' + h.id + '">' + esc(t('ackHandled')) + '</button></div>' : (h.status === 'open' ? '<div class="hint" style="color:var(--badtext)">' + esc(t('ackInOld')) + '</div>' : '')) + '</div>'; }).join('') : '') +
           hqCardHtml(games) + searchHtml() + slotsHtml(games, ins) +
           '<div class="list" style="display:' + (OPS.editForm ? '' : 'none') + '">' + games.filter(function (g) { return !OPS.editForm || String(g.game_id) === String(OPS.edit); }).map(function (g) {
             var crew = ['cr', 'ar1', 'ar2', 'fourth'].filter(function (k) { return g[k]; }).map(function (k) { var at = ins[key(g[k])]; return '<span class="' + (at ? 'in' : 'out') + '">' + esc(g[k]) + (at ? ' ' + esc(clock(at)) : (iCan('scheduling') || iCan('command_center') ? ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 4px;color:var(--green);text-decoration:underline" data-checkin="' + esc(g[k]) + '" data-gid="' + esc(g.game_id) + '">' + esc(t('staffCheckin')) + '</button>' : '')) + '</span>'; }).join(', ');
@@ -6125,17 +6130,17 @@
         '<div class="chips pad" style="padding-top:8px">' + [['season', 'mxSeason'], ['30', 'mx30']].map(function (p2) { return '<button class="chip-btn small' + (mr === p2[0] ? ' on' : '') + '" data-mxrange="' + p2[0] + '">' + esc(t(p2[1])) + '</button>'; }).join('') + '</div>' +
         (mx == null ? '<div class="pad hint">' + esc(t('loadingReview')) + '</div>' :
          !gk.length ? '<div class="card"><div class="hint">' + esc(t('mxNone')) + '</div></div>' :
-         '<div class="pad" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="padding:6px;text-align:left">' + esc(t('mxLeague')) + '</th><th style="' + cell9 + '">' + esc(t('mxGames')) + '</th><th style="' + cell9 + '">3</th><th style="' + cell9 + '">2</th><th style="' + cell9 + '">1</th><th style="' + cell9 + ';color:var(--red)">0</th><th style="' + cell9 + '">' + esc(t('mxReq')) + '</th><th style="' + cell9 + ';color:var(--red)">' + esc(t('mxShort')) + '</th></tr></thead><tbody>' +
+         '<div class="pad" style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr><th style="padding:6px;text-align:left">' + esc(t('mxLeague')) + '</th><th style="' + cell9 + '">' + esc(t('mxGames')) + '</th><th style="' + cell9 + '">3</th><th style="' + cell9 + '">2</th><th style="' + cell9 + '">1</th><th style="' + cell9 + ';color:var(--badtext)">0</th><th style="' + cell9 + '">' + esc(t('mxReq')) + '</th><th style="' + cell9 + ';color:var(--badtext)">' + esc(t('mxShort')) + '</th></tr></thead><tbody>' +
          gk.map(function (g3) {
            var open = !!OPS.mxOpen[g3.comp], tt = g3.tot;
            var lead = '<tr style="border-top:2px solid var(--line);cursor:pointer" data-mxfold="' + esc(g3.comp) + '"><td style="padding:8px 6px"><b>' + (open ? '\u2212' : '+') + ' ' + esc(g3.comp || '?') + '</b> <span class="hint">' + g3.rows.length + '</span></td>' +
-             '<td style="' + cell9 + ';font-weight:700">' + tt.games + '</td><td style="' + cell9 + '">' + tt.with3 + '</td><td style="' + cell9 + '">' + tt.with2 + '</td><td style="' + cell9 + ';color:var(--gold)">' + tt.with1 + '</td><td style="' + cell9 + ';font-weight:800;color:' + (tt.with0 > 0 ? 'var(--red)' : 'var(--muted)') + '">' + tt.with0 + '</td>' +
+             '<td style="' + cell9 + ';font-weight:700">' + tt.games + '</td><td style="' + cell9 + '">' + tt.with3 + '</td><td style="' + cell9 + '">' + tt.with2 + '</td><td style="' + cell9 + ';color:var(--goldtext)">' + tt.with1 + '</td><td style="' + cell9 + ';font-weight:800;color:' + (tt.with0 > 0 ? 'var(--badtext)' : 'var(--muted)') + '">' + tt.with0 + '</td>' +
              '<td style="' + cell9 + '">' + reqInp('data-mxreqall data-comp="' + esc(g3.comp) + '"', tt.oneReq, tt.mixed ? t('mxMixed') : '') + '</td>' +
-             '<td style="' + cell9 + ';font-weight:800;color:' + (tt.anyReq && tt.short > 0 ? 'var(--red)' : 'var(--muted)') + '">' + (tt.anyReq ? tt.short : '') + '</td></tr>';
+             '<td style="' + cell9 + ';font-weight:800;color:' + (tt.anyReq && tt.short > 0 ? 'var(--badtext)' : 'var(--muted)') + '">' + (tt.anyReq ? tt.short : '') + '</td></tr>';
            var kids = open ? g3.rows.map(function (r2) {
-             return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 6px 6px 22px"><span class="hint">' + esc(r2.age_group || '?') + '</span></td><td style="' + cell9 + '">' + r2.games + '</td><td style="' + cell9 + '">' + r2.with3 + '</td><td style="' + cell9 + '">' + r2.with2 + '</td><td style="' + cell9 + ';color:var(--gold)">' + r2.with1 + '</td><td style="' + cell9 + ';font-weight:800;color:' + (r2.with0 > 0 ? 'var(--red)' : 'var(--muted)') + '">' + r2.with0 + '</td>' +
+             return '<tr style="border-top:1px solid var(--line)"><td style="padding:6px 6px 6px 22px"><span class="hint">' + esc(r2.age_group || '?') + '</span></td><td style="' + cell9 + '">' + r2.games + '</td><td style="' + cell9 + '">' + r2.with3 + '</td><td style="' + cell9 + '">' + r2.with2 + '</td><td style="' + cell9 + ';color:var(--goldtext)">' + r2.with1 + '</td><td style="' + cell9 + ';font-weight:800;color:' + (r2.with0 > 0 ? 'var(--badtext)' : 'var(--muted)') + '">' + r2.with0 + '</td>' +
                '<td style="' + cell9 + '">' + reqInp('data-mxreq data-comp="' + esc(r2.competition || '') + '" data-age="' + esc(r2.age_group || '') + '"', r2.required) + '</td>' +
-               '<td style="' + cell9 + ';font-weight:800;color:' + (r2.short > 0 ? 'var(--red)' : 'var(--muted)') + '">' + (r2.required == null ? '' : r2.short) + '</td></tr>';
+               '<td style="' + cell9 + ';font-weight:800;color:' + (r2.short > 0 ? 'var(--badtext)' : 'var(--muted)') + '">' + (r2.required == null ? '' : r2.short) + '</td></tr>';
            }).join('') : '';
            return lead + kids;
          }).join('') + '</tbody></table></div>' +
@@ -6672,7 +6677,7 @@
       if (SES.open) { $('setupBody').innerHTML = sessionsSetupHtml(); wireSessionsSetup($('setupBody')); return; }
       if (VE.open != null) { $('setupBody').innerHTML = venueEditorHtml(); wireVenueEditor($('setupBody')); return; }
       var tdy = todayStr(), evDone = SU.events.filter(function (e) { return (e.end_date || e.start_date || '') < tdy; }), evOff = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && !e.active; }), evLive = SU.events.filter(function (e) { return evDone.indexOf(e) < 0 && e.active; }).sort(function (a, b) { return String(a.start_date || '').localeCompare(String(b.start_date || '')); });
-      var evPick = '<div class="pad" style="padding-top:10px"><select id="evJump" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('evJump')) + '</option>' + [[t('evCurrent'), evLive], [t('evOffTitle'), evOff], [t('evCompleted'), evDone]].map(function (grp) { return grp[1].length ? '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.id) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></div>';
+      var evPick = '<div class="pad" style="padding-top:10px"><select id="evJump" aria-label="' + esc(t('evJump')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('evJump')) + '</option>' + [[t('evCurrent'), evLive], [t('evOffTitle'), evOff], [t('evCompleted'), evDone]].map(function (grp) { return grp[1].length ? '<optgroup label="' + esc(grp[0]) + '">' + grp[1].map(function (e) { return '<option value="' + esc(e.id) + '">' + esc(e.name || e.id) + '</option>'; }).join('') + '</optgroup>' : ''; }).join('') + '</select></div>';
       var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues'), suPay = !suFull && iCan('payments');
       $('setupBody').innerHTML = (suFull || suPay ? financeFoldHtml() : '') + (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
         (evOff.length ? fold('evoff', t('evOffTitle'), evOff.length, '<div class="list">' + evOff.map(evItem).join('') + '</div>', false) : '') +
@@ -6707,7 +6712,7 @@
       '<label class="hint" style="font-weight:700" for="evBlurb">' + esc(t('evBlurb')) + '</label>' + inp('evBlurb', ev.blurb) +
       '<label class="hint" style="font-weight:700" for="evRules">' + esc(t('evRules')) + '</label>' + inp('evRules', ev.rules_url, 'text', 'placeholder="rules-uchealth.html or https://..."') + '<div class="hint">' + esc(t('evRulesHint')) + '</div>' +
       '<div class="chips"><button class="chip-btn' + (ev.active ? ' on' : '') + '" data-active="1">' + esc(t('evActive')) + '</button></div></div>' +
-      '<div class="pad" style="padding-top:12px">' + (missing.length ? '<div class="hint" style="color:var(--red);font-weight:700;padding-bottom:8px">' + esc(t('evMissing')) + ' ' + esc(missing.join(', ')) + '</div>' : '') + '<button class="btn primary" id="evSave" style="width:100%"' + (missing.length ? ' disabled' : '') + '>' + esc(t('evSave')) + '</button><div class="msg" id="evMsg" hidden></div></div>';
+      '<div class="pad" style="padding-top:12px">' + (missing.length ? '<div class="hint" style="color:var(--badtext);font-weight:700;padding-bottom:8px">' + esc(t('evMissing')) + ' ' + esc(missing.join(', ')) + '</div>' : '') + '<button class="btn primary" id="evSave" style="width:100%"' + (missing.length ? ' disabled' : '') + '>' + esc(t('evSave')) + '</button><div class="msg" id="evMsg" hidden></div></div>';
     var read = function () {
       ev.name = $('evName').value.trim(); if (ev.isNew) ev.id = slug($('evId').value || ev.name);
       ev.start_date = $('evStart').value; ev.end_date = $('evEnd').value || ev.start_date;
@@ -6796,7 +6801,7 @@
     var rows = EOD.all.filter(function (r) { return !EOD.vfilter || r.venue === EOD.vfilter; });
     var days = {}, order = [];
     rows.forEach(function (r) { var d = r.date || ''; if (!days[d]) { days[d] = []; order.push(d); } days[d].push(r); });
-    return '<div class="pad no-print" style="padding-top:8px;display:flex;gap:8px"><select id="eodVenueFilter" style="font:inherit;width:100%;padding:10px;border:2px solid var(--navy);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('allVenuesPick')) + '</option>' + vlist.map(function (v) { return '<option value="' + esc(v) + '"' + (EOD.vfilter === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select><button class="btn outline small" id="eodPrint">' + esc(t('print')) + '</button></div><div class="pad no-print" style="padding-top:8px"><button class="btn primary small" id="eodPayAll" style="width:100%">' + esc(t('eodPayroll')) + '</button></div>' +
+    return '<div class="pad no-print" style="padding-top:8px;display:flex;gap:8px"><select id="eodVenueFilter" aria-label="' + esc(t('allVenuesPick')) + '" style="font:inherit;width:100%;padding:10px;border:2px solid var(--navy);border-radius:8px;background:var(--surface);color:var(--ink)"><option value="">' + esc(t('allVenuesPick')) + '</option>' + vlist.map(function (v) { return '<option value="' + esc(v) + '"' + (EOD.vfilter === v ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('') + '</select><button class="btn outline small" id="eodPrint">' + esc(t('print')) + '</button></div><div class="pad no-print" style="padding-top:8px"><button class="btn primary small" id="eodPayAll" style="width:100%">' + esc(t('eodPayroll')) + '</button></div>' +
       (order.length ? order.map(function (d) {
         var list = days[d], hours = 0; list.forEach(function (r) { hours += Number(r.hours || 0); });
         var open = EOD.open === d;
@@ -6896,7 +6901,7 @@
     var canEditAny = !!S.me.real_admin && !S.me.previewing;
     var row = function (r) {
       var mine = (S.me.nameKeys || []).indexOf(key(r.staff_name)) >= 0, editable = mine || canEditAny;
-      var body = '<div><b>' + esc(r.staff_name) + '</b> <span class="hint">' + esc(roleLabel(r.role)) + '</span><br><span class="hint">' + esc(dayLong(r.date)) + ', ' + esc(r.venue || '') + ', ' + esc(hhmm(r.time_in)) + ' to ' + esc(hhmm(r.time_out)) + (r.notes ? '. ' + esc(r.notes) : '') + '</span>' + (EOD.approvalCol && iCan('command_center') ? '<br><span class="hint" style="color:var(--' + (r.approved_at ? 'green' : 'gold') + ');font-weight:700">' + esc(r.approved_at ? t('eodApprovedBy').replace('{by}', r.approved_by || '') : t('eodAwait')) + '</span>' : '') + (editable ? '<br><span class="hint no-print" style="color:var(--navy);font-weight:700">' + esc(t('eodTapEdit')) + '</span>' : '') + '</div><div class="n">' + esc(r.hours != null ? r.hours : '') + '</div>';
+      var body = '<div><b>' + esc(r.staff_name) + '</b> <span class="hint">' + esc(roleLabel(r.role)) + '</span><br><span class="hint">' + esc(dayLong(r.date)) + ', ' + esc(r.venue || '') + ', ' + esc(hhmm(r.time_in)) + ' to ' + esc(hhmm(r.time_out)) + (r.notes ? '. ' + esc(r.notes) : '') + '</span>' + (EOD.approvalCol && iCan('command_center') ? '<br><span class="hint" style="color:var(--' + (r.approved_at ? 'green' : 'goldtext') + ');font-weight:700">' + esc(r.approved_at ? t('eodApprovedBy').replace('{by}', r.approved_by || '') : t('eodAwait')) + '</span>' : '') + (editable ? '<br><span class="hint no-print" style="color:var(--navy);font-weight:700">' + esc(t('eodTapEdit')) + '</span>' : '') + '</div><div class="n">' + esc(r.hours != null ? r.hours : '') + '</div>';
       return editable ? '<button class="rowline rowbtn" style="width:100%;text-align:left" data-eodedit="' + r.id + '">' + body + '</button>' : '<div class="rowline">' + body + '</div>';
     };
     $('eodBody').innerHTML = (EOD.error ? '<div class="msg bad" style="margin:10px 20px 0">' + esc(t('loadFailed')) + ' ' + esc(EOD.error) + '</div>' : '') +
@@ -7415,7 +7420,7 @@
     if (ct.minor) {
       h += ct.guardian_ok
         ? '<span class="pill ok" style="align-self:flex-start">' + esc(t('opsGuardianOk')) + (ct.guardian_at && !isNaN(new Date(String(ct.guardian_at).length === 10 ? ct.guardian_at + 'T12:00:00' : ct.guardian_at)) ? ', ' + esc((function (d) { return isNaN(d) ? '' : d.toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }); })(new Date(String(ct.guardian_at).length === 10 ? ct.guardian_at + 'T12:00:00' : ct.guardian_at))) : '') + '</span>'
-        : '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('opsNeedGuardian')) + '</div>' +
+        : '<div class="hint" style="color:var(--badtext);font-weight:700">' + esc(t('opsNeedGuardian')) + '</div>' +
           (iCan('people') ? '<button class="btn outline small" id="opsConsent">' + esc(t('opsConsentBtn')) + '</button>' : '');
     }
     if (ok && iCan('command_center')) {
@@ -7455,7 +7460,7 @@
       (ct.phone ? '<div class="actions" style="padding:0"><a class="btn primary" href="sms:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '?&body=' + encodeURIComponent(t('smsBody').replace('{venue}', REF.venue || '').replace('{who}', S.me.first_name)) + '">' + esc(t('contactText')) + '</a><a class="btn outline" href="tel:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '">' + esc(t('contactCall')) + '</a></div><div class="hint">' + esc(ct.phone) + '</div>' : '<div class="hint">' + esc(t('contactNoPhone')) + '</div>') +
       (ct.email ? '<div class="hint"><a href="mailto:' + esc(ct.email) + '">' + esc(ct.email) + '</a></div>' : '') +
       (ct.guardian_email ? '<div class="hint">' + esc(t('contactGuardian')) + ' <a href="mailto:' + esc(ct.guardian_email) + '">' + esc(ct.guardian_email) + '</a></div>' : '') +
-      (ct.minor ? '<div class="hint" style="color:var(--red);font-weight:700">' + esc(t('contactMinorRule')) + '</div>' : '') + opsTextHtml(ct) + '</div>';
+      (ct.minor ? '<div class="hint" style="color:var(--badtext);font-weight:700">' + esc(t('contactMinorRule')) + '</div>' : '') + opsTextHtml(ct) + '</div>';
     if (!c) { $('refBody').innerHTML = '<div class="pad" style="padding-top:16px"><div class="disp" style="font-size:40px">' + esc(name) + '</div></div><div class="card"><div class="hint">' + esc(t('refNoRecord')) + '</div></div>'; return; }
     var titles = titlePills(c.titles);
     var stat = function (n, l, cls) { return '<div class="stat' + (cls ? ' ' + cls : '') + '"><b>' + (n == null ? '0' : esc(n)) + '</b><i>' + esc(l) + '</i></div>'; };
@@ -7652,7 +7657,7 @@
     var all = REG.rows, cnt = function (fn) { return all.filter(fn).length; };
     personCardHome().innerHTML = '';
     $('peopleResults').innerHTML = '<div class="pad" style="padding-top:12px"><div class="chips"><button class="chip-btn small' + (!REG.lapsed ? ' on' : '') + '" data-reg-mode="next">' + esc(t('regModeNext').replace('{y}', regSeason())) + '</button><button class="chip-btn small' + (REG.lapsed ? ' on' : '') + '" data-reg-mode="lapsed">' + esc(t('regModeLapsed').replace('{y}', regSeason() - 1)) + '</button></div>' +
-      '<div class="disp" style="font-size:30px;margin-top:10px">' + esc((REG.lapsed ? t('regLapsedTitle') : t('regListTitle')).replace('{y}', REG.season)) + '</div><div class="disp" style="font-size:44px;color:var(--red)">' + fmtN(all.length) + '</div><div class="hint">' + esc((REG.lapsed ? t('regLapsedLead') : t('regListLead')).replace('{prev}', REG.season - 1).replace('{y}', REG.season)) + '</div>' +
+      '<div class="disp" style="font-size:30px;margin-top:10px">' + esc((REG.lapsed ? t('regLapsedTitle') : t('regListTitle')).replace('{y}', REG.season)) + '</div><div class="disp" style="font-size:44px;color:var(--badtext)">' + fmtN(all.length) + '</div><div class="hint">' + esc((REG.lapsed ? t('regLapsedLead') : t('regListLead')).replace('{prev}', REG.season - 1).replace('{y}', REG.season)) + '</div>' +
       '<div class="chips" style="margin-top:8px">' + chip('all', t('regAll'), all.length) + chip('first', t('regFirstYear'), cnt(function (p) { return p.first_year; })) + chip('u18', t('regU18'), cnt(function (p) { return p.age_band === 'u18'; })) + chip('20_24', t('reg2024'), cnt(function (p) { return p.age_band === '20_24'; })) + chip('upgrade', t('regUpgrade'), cnt(function (p) { return p.level !== 'grassroots'; })) + '</div></div>' +
       '<div class="card" style="gap:8px"><b>' + esc(t('regEmailTitle').replace('{n}', fmtN(emails.length))) + '</b><div class="hint">' + esc(t('regEmailHint')) + '</div>' +
       '<div class="actions" style="padding:0;flex-wrap:wrap"><button class="btn primary small" id="regCopy">' + esc(nb > 1 ? t('regCopyBatch').replace('{i}', REG.batch + 1).replace('{n}', nb) : t('regCopy')) + '</button>' + (nb > 1 ? '<button class="btn outline small" id="regNext">' + esc(t('regNextBatch')) + '</button>' : '') + '<button class="btn outline small" id="regCsv">' + esc(t('regCsv')) + '</button></div><div class="msg" id="regMsg" hidden></div></div>' +
@@ -7825,7 +7830,7 @@
       // webhook, or an admin marking it settled by hand).
       var owes = req.fee_cents && !req.paid_at && (req.status === 'requested' || req.status === 'assigned');
       var pill = '<span class="pill ok">' + esc(t('evalReqShort')) + ': ' + esc(t('evalPurpose.' + req.purpose)) + ', ' + esc(t('evalStatus.' + req.status)) + '</span>' +
-        (owes ? ' <span class="pill" style="border-color:var(--red);color:var(--red)">' + esc(t('evalPendingPay')) + '</span>' : '');
+        (owes ? ' <span class="pill" style="border-color:var(--red);color:var(--badtext)">' + esc(t('evalPendingPay')) + '</span>' : '');
       if (!owes) return '<div class="pad" style="padding-top:10px">' + pill + '</div>';
       return '<div class="pad" style="padding-top:10px">' + pill +
         '<button class="btn go small" id="evalPayNow" style="margin-top:10px;width:100%">' + esc(t('evalPayBtn')) + ' · ' + money(req.fee_cents) + '</button>' +

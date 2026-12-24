@@ -21,7 +21,7 @@ jobs:
         run: npm install --no-save --no-audit --no-fund jsdom@31.0.1 acorn@8.19.0 acorn-walk@8.3.5 playwright@1.63.0
       - name: Syntax
         run: |
-          for f in app.js lang.js sw.js tools/sim.js tools/lint-args.js tools/passkey-test.js tools/signout-test.js tools/nosignal-test.js vendor/supabase.js; do node --check "$f"; done
+          for f in app.js lang.js sw.js tools/sim.js tools/lint-args.js tools/passkey-test.js tools/signout-test.js tools/nosignal-test.js tools/incident-test.js vendor/supabase.js; do node --check "$f"; done
       - name: Argument lint
         run: node tools/lint-args.js app.js
       - name: Five personas, every screen
@@ -34,3 +34,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: No signal, in a real browser
         run: node tools/nosignal-test.js .
+      - name: The incident report, in a real browser
+        run: node tools/incident-test.js .

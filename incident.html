@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- incident.html v2026.12.21-a · 2026-12-21 · Incident report. The game comes from the Hub's database and the report is filed there (269); the old backend is the fallback. Labels follow the Hub's language; the report text stays in English. The done screen is back (it had fallen inside the form it hides). -->
+<!-- incident.html v2026.12.23-c · 2026-12-23 · The File report button shows again: the bottom bar shared a class name with a progress bar in app.css, which cut it to a few pixels. A report sent twice is one report (277). Incident report. The game comes from the Hub's database and the report is filed there (269); the old backend is the fallback. Labels follow the Hub's language; the report text stays in English. The done screen is back (it had fallen inside the form it hides). -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Incident report · Colorado Referees</title>
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="app.css?v=2026.10.09-a">
+<link rel="stylesheet" href="app.css?v=2026.12.23-c">
 <style>
 /* The incident report, on the app's tokens. Class names kept from the
    generator so its logic is untouched. */
@@ -58,7 +58,7 @@ textarea { min-height: 160px; line-height: 1.45; resize: vertical; }
 .fill-in input { flex-grow: 1; font: inherit; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .fills-done { font-size: 14px; color: var(--green); font-weight: 700; }
 .narr-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
-.blanks { color: var(--red); }
+.blanks { color: var(--badtext); }
 .blanks.done { color: var(--green); }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.4; margin: 6px 0 0; }
 .prev { margin-top: 12px; }
@@ -72,13 +72,13 @@ body[data-mode="full"] .full-only { display: block; }
 .cond { display: none; margin-top: 10px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 2px solid var(--red); }
 .cond.on { display: block; }
 .cond h3 { font-size: 15px; margin: 0 0 8px; }
-.err { color: var(--red); font-weight: 700; font-size: 14px; margin-top: 12px; min-height: 1.2em; }
+.err { color: var(--badtext); font-weight: 700; font-size: 14px; margin-top: 12px; min-height: 1.2em; }
 .file { width: 100%; min-height: 58px; border: 0; border-radius: 10px; background: var(--red); color: #fff; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 26px; letter-spacing: .02em; cursor: pointer; margin-top: 10px; }
 .file[disabled] { opacity: .6; }
-.bar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
-.bar-in { max-width: 480px; margin: 0 auto; }
-.bar #barMode { font-weight: 700; font-size: 14px; }
-.bar #barSub { font-size: 13px; color: var(--muted); font-style: normal; display: block; }
+.filebar { position: sticky; bottom: 0; background: var(--bg); padding: 10px 20px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+.filebar-in { max-width: 480px; margin: 0 auto; }
+.filebar #barMode { font-weight: 700; font-size: 14px; }
+.filebar #barSub { font-size: 13px; color: var(--muted); font-style: normal; display: block; }
 .raphand { display: none; }
 .raphand.on { display: block; }
 .jaref { display: none; }
@@ -187,7 +187,7 @@ body[data-mode="short"] #form .full-only { display: none; }
       <span>Narrative</span>
       <span class="blanks" id="blankCount">0 blanks left</span>
     </div>
-    <textarea id="narr" oninput="onNarrInput()" placeholder="Pick a code above and a template lands here."></textarea>
+    <textarea id="narr" aria-label="Report text" oninput="onNarrInput()" placeholder="Pick a code above and a template lands here."></textarea>
     <p class="hint">The narrative fills in as you answer above. You can also type
       straight into it, either works, and editing it by hand never
       loses what you have already answered.</p>
@@ -289,8 +289,8 @@ body[data-mode="short"] #form .full-only { display: none; }
   <p style="margin-top:18px"><a class="btn outline" href="index.html" id="doneBack">Back to the Hub</a></p>
 </div>
 
-<div class="bar" id="bar">
-  <div class="bar-in">
+<div class="filebar" id="bar">
+  <div class="filebar-in">
     <div class="meta"><b id="barMode">Short report</b><i id="barSub">Goes to the referee department</i></div>
     <button class="file" id="fileBtn" onclick="submitIncident()">File report</button>
   </div>
@@ -598,6 +598,7 @@ function applySpanish(){
     var raw=t.nodeValue, key=raw.replace(/\s+/g,' ').trim();
     if(key&&Object.prototype.hasOwnProperty.call(ES_WORDS,key)) t.nodeValue=raw.replace(raw.trim(),ES_WORDS[key]);
   });
+  var na=document.getElementById('narr'); if(na) na.setAttribute('aria-label','Texto del reporte');
   document.querySelectorAll('[placeholder]').forEach(function(el){ var k=el.getAttribute('placeholder'); if(Object.prototype.hasOwnProperty.call(ES_WORDS,k)) el.setAttribute('placeholder',ES_WORDS[k]); });
 }
 var SB=null, SESSION=false;
@@ -672,6 +673,17 @@ function showDone(ref, sitOut, team, viaHub){
   } else msg.textContent=TR('The referee department has it.');
   window.scrollTo(0,0);
 }
+
+/* One mark per report (277): a second press after a lost answer updates
+   the report that did arrive instead of making another. */
+var REPORT_KEY='', REPORT_TRY=0;
+function reportKey(){
+  if(!REPORT_KEY){ try{ REPORT_KEY=crypto.randomUUID(); }catch(e){ REPORT_KEY=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,12); } }
+  return REPORT_KEY;
+}
+/* An answer that never comes leaves the button on Sending…: after 25
+   seconds the referee can press again. */
+function inTime(pr,ms){ return Promise.race([pr,new Promise(function(_,no){ setTimeout(function(){ no(new Error('timeout')); },ms); })]); }
 
 function submitIncident(){
   var err=document.getElementById('err'); err.textContent='';
@@ -760,11 +772,12 @@ function submitIncident(){
   var p={ game_id:S.game?String(S.gameId||''):'', type:S.type==='abandon'?'abandoned':S.type, code:body.code, mode:S.mode,
           person_name:body.personName, person_num:body.personNum, person_pass:body.personId,
           team_side:S.game?(ti===0?'home':ti===1?'away':''):'', person_team:body.personTeam,
-          minute:body.minute, half:body.half, narrative:body.narrative, witnesses:body.witnesses, extra:extra };
-  SB.rpc('incident_file',{p:p}).then(function(r){
+          minute:body.minute, half:body.half, narrative:body.narrative, witnesses:body.witnesses, extra:extra, client_key:reportKey(), client_try:++REPORT_TRY };
+  inTime(SB.rpc('incident_file',{p:p}),25000).then(function(r){
     if(r&&r.error){
       // The database does not have incident reports yet: the old way.
       if(String(r.error.code||'')==='PGRST202'||/incident_file/.test(String(r.error.message||''))){ old(); return; }
+      if(/fetch|network|load failed/i.test(String(r.error.message||''))){ back(TR('No signal. Stay on this page and try again in a moment.')); return; }
       back(TR('Could not send the report.')+' ('+String(r.error.message||'').slice(0,120)+')'); return;
     }
     var d=(r&&r.data)||{};
@@ -791,18 +804,12 @@ try{ jarBrand('Incident report');
    cached one from three deploys ago. Printed in the console and shown in
    the footer. If this does not match what was last shipped, the page is
    stale -- hard refresh before reporting a bug. */
-var PAGE_VERSION='2026.12.21-a';
+var PAGE_VERSION='2026.12.23-c';
 try{
   console.log('page '+PAGE_VERSION);
-  var _v=document.createElement('div');
-  _v.textContent='v'+PAGE_VERSION;
-  _v.style.cssText='position:relative;z-index:1;text-align:center;padding:14px 0 20px;'+
-    'font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:.1em;'+
-    'color:rgba(142,155,169,.55)';
-  document.body.appendChild(_v);
 }catch(e){}
 </script>
-<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.21-a</span></div>
+<div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.23-c</span></div>
 </div>
 </body>
 </html>

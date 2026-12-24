@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- library.html v2026.12.23-a · 2026-12-23 · Colorado Referees Library (23 Dec: What is this screen is a small question mark in the top bar. 19 Dec: canceled games, the weekend notice is 2 hours, not 3, and the 6:30 am line is gone, as Referee Operations asked. 18 Dec: Canceled games, when you are paid, for referees, English and Spanish) -->
+<!-- library.html v2026.12.23-c · 2026-12-23 · Colorado Referees Library (23 Dec c: small words and category colors read in both themes. 23 Dec: What is this screen is a small question mark in the top bar. 19 Dec: canceled games, the weekend notice is 2 hours, not 3, and the 6:30 am line is gone, as Referee Operations asked. 18 Dec: Canceled games, when you are paid, for referees, English and Spanish) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -17,11 +17,11 @@
   /* the Hub's tokens: paper by default, navy in dark mode, same as app.css */
   --bg:#F6F3EC;--surface:#FFFFFF;--ink:#1B1F2A;--muted:#4A5060;--line:#DDD8CC;
   --navy:#1B2F55;--title:#1B2F55;--onnavy:#FFFFFF;
-  --ov:rgba(30,58,115,.06);--ov2:rgba(30,58,115,.12);--faint:rgba(27,31,42,.5);
-  --gold:#C8921A;--red:#C8102E;--grn:#2E8B4E;
+  --ov:rgba(30,58,115,.06);--ov2:rgba(30,58,115,.12);--faint:rgba(27,31,42,.74);
+  --gold:#C8921A;--red:#C8102E;--grn:#1E7B3A;--goldtext:#7F5C0A;--badtext:#C8102E;
   --bebas:"Barlow Condensed",sans-serif;--font:"Atkinson Hyperlegible",system-ui,sans-serif;
-  --c-guide:#D9A400;--c-laws:#2F7FD6;--c-gameday:#2E8B4E;
-  --c-career:#D9731A;--c-policy:#C8102E;--c-contacts:#7E57C2;--c-hub:#1B2F55;--c-usrw:#4A5FC1;
+  --c-guide:#7F5C0A;--c-laws:#1F62AE;--c-gameday:#1E7B3A;
+  --c-career:#9A4C08;--c-policy:#C8102E;--c-contacts:#7E57C2;--c-hub:#1B2F55;--c-usrw:#4A5FC1;
 }
 /* What is this screen: the glance card, same as the Hub (v2026.11.09-c) */
 .sbx-guide{max-width:1060px;margin:10px auto 0;padding:0 16px}
@@ -34,17 +34,17 @@
   :root:not([data-theme="light"]){
     --bg:#0D1525;--surface:#1B2F55;--ink:#FFFFFF;--muted:#BFC9E0;--line:rgba(255,255,255,.08);
     --navy:#FFFFFF;--gold:#F5C842;--title:#F5C842;--onnavy:#1B2F55;
-    --ov:rgba(255,255,255,.06);--ov2:rgba(255,255,255,.14);--faint:rgba(255,255,255,.45);
-    --red:#E24B5A;--grn:#3DBA63;
-    --c-guide:#F5C842;--c-laws:#64b4ff;--c-gameday:#2ecc71;--c-career:#e67e22;--c-policy:#e63946;--c-contacts:#b39ddb;--c-hub:#FFD24A;--c-usrw:#93a8ff;
+    --ov:rgba(255,255,255,.06);--ov2:rgba(255,255,255,.14);--faint:rgba(255,255,255,.72);
+    --red:#E24B5A;--grn:#5FE093;--goldtext:#F5C842;--badtext:#FF98A3;
+    --c-guide:#F5C842;--c-laws:#64b4ff;--c-gameday:#5FE093;--c-career:#F5A25D;--c-policy:#FF98A3;--c-contacts:#b39ddb;--c-hub:#FFD24A;--c-usrw:#93a8ff;
   }
 }
 :root[data-theme="dark"]{
   --bg:#0D1525;--surface:#1B2F55;--ink:#FFFFFF;--muted:#BFC9E0;--line:rgba(255,255,255,.08);
   --navy:#FFFFFF;--gold:#F5C842;--title:#F5C842;--onnavy:#1B2F55;
-  --ov:rgba(255,255,255,.06);--ov2:rgba(255,255,255,.14);--faint:rgba(255,255,255,.45);
-  --red:#E24B5A;--grn:#3DBA63;
-  --c-guide:#F5C842;--c-laws:#64b4ff;--c-gameday:#2ecc71;--c-career:#e67e22;--c-policy:#e63946;--c-contacts:#b39ddb;--c-hub:#FFD24A;--c-usrw:#93a8ff;
+  --ov:rgba(255,255,255,.06);--ov2:rgba(255,255,255,.14);--faint:rgba(255,255,255,.72);
+  --red:#E24B5A;--grn:#5FE093;--goldtext:#F5C842;--badtext:#FF98A3;
+  --c-guide:#F5C842;--c-laws:#64b4ff;--c-gameday:#5FE093;--c-career:#F5A25D;--c-policy:#FF98A3;--c-contacts:#b39ddb;--c-hub:#FFD24A;--c-usrw:#93a8ff;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 [style*="--bebas"],.header-title,.sec-title,.mod-title,.hero-title,.cat-title,.law-num,.page-title,h1,h2{font-family:var(--bebas);font-style:italic;font-weight:800;}
@@ -161,7 +161,7 @@ a{color:inherit;text-decoration:none;}
 .section-title{
   font-family:var(--bebas);font-size:16px;
   letter-spacing:.14em;text-transform:uppercase;
-  color:var(--gold);
+  color:var(--goldtext);
 }
 .section-header::after{
   content:'';flex:1;height:1px;
@@ -213,7 +213,7 @@ a{color:inherit;text-decoration:none;}
   font-size:18px;color:var(--faint);flex-shrink:0;
   transition:color .15s,transform .15s;
 }
-.mod-card:hover .mod-arrow{color:var(--gold);transform:translateX(2px);}
+.mod-card:hover .mod-arrow{color:var(--goldtext);transform:translateX(2px);}
 
 /* Category accent on left border */
 .mod-card[data-cat="guide"]{border-left:3px solid rgba(245,200,66,.4);}
@@ -281,7 +281,7 @@ a{color:inherit;text-decoration:none;}
 .detail-eyebrow{
   font-size:10px;font-weight:700;
   letter-spacing:.16em;text-transform:uppercase;
-  color:var(--gold);margin-bottom:4px;
+  color:var(--goldtext);margin-bottom:4px;
 }
 .detail-title{
   font-family:var(--bebas);font-size:28px;
@@ -296,7 +296,7 @@ a{color:inherit;text-decoration:none;}
 .detail-section-title{
   font-size:12px;font-weight:700;
   letter-spacing:.16em;text-transform:uppercase;
-  color:var(--gold);margin-bottom:10px;
+  color:var(--goldtext);margin-bottom:10px;
   padding-bottom:6px;
   border-bottom:1px solid var(--line);
 }
@@ -323,7 +323,7 @@ a{color:inherit;text-decoration:none;}
 .footer-text{
   font-size:11px;color:var(--muted);line-height:1.6;
 }
-.footer-link{color:var(--gold);}
+.footer-link{color:var(--goldtext);}
 
 @keyframes slideUp{
   from{opacity:0;transform:translateY(10px);}
@@ -391,7 +391,7 @@ a{color:inherit;text-decoration:none;}
   <div class="search-inner">
     <div class="search-wrap">
       <span class="search-icon">&#128269;</span>
-      <input class="search-input" id="searchInput" type="search"
+      <input class="search-input" id="searchInput" type="search" aria-label="Search the Library"
         placeholder="Search the Library" data-l="search" autocomplete="off" spellcheck="false">
       <button class="search-clear" id="searchClear" onclick="clearSearch()">&#10005;</button>
     </div>
@@ -483,7 +483,7 @@ a{color:inherit;text-decoration:none;}
       <img src="assets/co-referee-program.png" alt="Colorado Soccer Referee Program">
     </div>
     <div class="footer-text">
-      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.23-a<br>
+      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.23-c<br>
       <a href="https://coloradosoccer.org" class="footer-link">ColoradoSoccer.org</a> &middot;
       <span data-l="questions">Questions:</span> <a href="mailto:refeducation@coloradoreferees.com" class="footer-link">refeducation@coloradoreferees.com</a> &middot; 303.888.6863
     </div>
@@ -517,11 +517,11 @@ function ds(title, html) {
   return "<div class=\"detail-section\"><div class=\"detail-section-title\">" + title + "</div>" + html + "</div>";
 }
 function dt(t) { return "<p class=\"detail-text\">" + t + "</p>"; }
-function bul(t) { return "<div style=\"display:flex;gap:8px;padding:4px 0;font-size:13px;color:var(--ink)\"><span style=\"color:var(--gold);flex-shrink:0\">&#8226;</span><span>" + t + "</span></div>"; }
+function bul(t) { return "<div style=\"display:flex;gap:8px;padding:4px 0;font-size:13px;color:var(--ink)\"><span style=\"color:var(--goldtext);flex-shrink:0\">&#8226;</span><span>" + t + "</span></div>"; }
 function chk(t) { return "<div style=\"display:flex;gap:8px;padding:5px 0;font-size:13px;color:var(--ink)\"><span style=\"color:var(--grn);flex-shrink:0\">&#10003;</span><span>" + t + "</span></div>"; }
 function stp(n,t) {
   return "<div style=\"display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)\">" +
-    "<span style=\"font-family:var(--bebas);font-size:18px;color:var(--gold);width:22px;flex-shrink:0\">" + n + "</span>" +
+    "<span style=\"font-family:var(--bebas);font-size:18px;color:var(--goldtext);width:22px;flex-shrink:0\">" + n + "</span>" +
     "<span style=\"font-size:13px;color:var(--ink);line-height:1.6\">" + t + "</span></div>";
 }
 function callout(color, icon, text) {
@@ -547,7 +547,7 @@ var UI = {
 };
 function applyLang() {
   document.documentElement.lang = LANG;
-  document.querySelectorAll('[data-l]').forEach(function (el) { var k = el.getAttribute('data-l'), v = UI[LANG][k]; if (v == null) return; if (el.tagName === 'INPUT') el.placeholder = v.replace(/&[a-z#0-9]+;/g, ''); else el.innerHTML = v; });
+  document.querySelectorAll('[data-l]').forEach(function (el) { var k = el.getAttribute('data-l'), v = UI[LANG][k]; if (v == null) return; if (el.tagName === 'INPUT') { el.setAttribute('aria-label', v.replace(/&#8230;|…/g, '')); } if (el.tagName === 'INPUT') el.placeholder = v.replace(/&[a-z#0-9]+;/g, ''); else el.innerHTML = v; });
   document.title = (LANG === 'es' ? 'Biblioteca' : 'Library') + ' · Colorado Referees';
 }
 function setLang(l) {
@@ -1963,7 +1963,7 @@ var MODULES = [
           return "<div style=\"border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px\">" +
             "<div style=\"display:flex;justify-content:space-between;margin-bottom:4px\">" +
             "<span style=\"font-size:11px;font-weight:700;color:var(--grn)\">" + row[0] + "</span>" +
-            "<span style=\"font-size:11px;font-weight:700;color:var(--gold)\">" + row[1] + "</span></div>" +
+            "<span style=\"font-size:11px;font-weight:700;color:var(--goldtext)\">" + row[1] + "</span></div>" +
             "<div style=\"font-size:13px;color:var(--ink)\">" + row[2] + "</div></div>";
         }).join("") +
         dt("<strong>Which games pay it?</strong> Colorado Advanced League and MRL games, plus tournaments that opt in. FRL, in-house, recreational, and interbranch leagues do not participate. Check with your tournament assignor whether an event uses the premium pay scale.") +
@@ -2063,10 +2063,10 @@ var MODULES = [
         levels.map(function(row) {
           return "<div style=\"border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px\">" +
             "<div style=\"display:flex;justify-content:space-between;margin-bottom:4px\">" +
-            "<span style=\"font-size:11px;font-weight:700;color:var(--red)\">" + row[0] + "</span>" +
+            "<span style=\"font-size:11px;font-weight:700;color:var(--badtext)\">" + row[0] + "</span>" +
             "<span style=\"font-size:10px;color:var(--muted)\">" + row[1] + "</span></div>" +
             "<div style=\"font-size:13px;color:var(--ink);margin-bottom:4px\">" + row[2] + "</div>" +
-            "<div style=\"font-size:11px;font-weight:700;color:var(--gold)\">" + row[3] + "</div></div>";
+            "<div style=\"font-size:11px;font-weight:700;color:var(--goldtext)\">" + row[3] + "</div></div>";
         }).join("")) +
       ds("Penalty Multipliers",
         bul("<strong>Second offense</strong> = double the minimum punishment") +
@@ -2130,8 +2130,8 @@ var MODULES = [
             "<div style=\"font-size:22px;width:32px;text-align:center;flex-shrink:0;margin-top:2px\">" + c[0] + "</div>" +
             "<div><div style=\"font-size:14px;font-weight:700;color:var(--ink);margin-bottom:2px\">" + c[1] + "</div>" +
             "<div style=\"font-size:11px;color:var(--muted);margin-bottom:4px\">" + c[2] + "</div>" +
-            (c[3] ? "<div style=\"font-size:12px;color:var(--gold)\">" + c[3] + "</div>" : "") +
-            (c[4] ? "<div style=\"font-size:12px;color:var(--gold)\">" + c[4] + "</div>" : "") +
+            (c[3] ? "<div style=\"font-size:12px;color:var(--goldtext)\">" + c[3] + "</div>" : "") +
+            (c[4] ? "<div style=\"font-size:12px;color:var(--goldtext)\">" + c[4] + "</div>" : "") +
             "</div></div>";
         }).join("")) +
       ds("Essential Websites",
@@ -3429,7 +3429,7 @@ var ES = {
           return "<div style=\"border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px\">" +
             "<div style=\"display:flex;justify-content:space-between;margin-bottom:4px\">" +
             "<span style=\"font-size:11px;font-weight:700;color:var(--grn)\">" + row[0] + "</span>" +
-            "<span style=\"font-size:11px;font-weight:700;color:var(--gold)\">" + row[1] + "</span></div>" +
+            "<span style=\"font-size:11px;font-weight:700;color:var(--goldtext)\">" + row[1] + "</span></div>" +
             "<div style=\"font-size:13px;color:var(--ink)\">" + row[2] + "</div></div>";
         }).join("") +
         dt("<strong>¿Qué partidos lo pagan?</strong> Los partidos de la Colorado Advanced League y de MRL, más los torneos que decidan participar. FRL, las ligas internas, recreativas e interbranch no participan. Pregunta al asignador de tu torneo si el evento usa la escala de pago premium.") +
@@ -3522,10 +3522,10 @@ var ES = {
         levels.map(function(row) {
           return "<div style=\"border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px\">" +
             "<div style=\"display:flex;justify-content:space-between;margin-bottom:4px\">" +
-            "<span style=\"font-size:11px;font-weight:700;color:var(--red)\">" + row[0] + "</span>" +
+            "<span style=\"font-size:11px;font-weight:700;color:var(--badtext)\">" + row[0] + "</span>" +
             "<span style=\"font-size:10px;color:var(--muted)\">" + row[1] + "</span></div>" +
             "<div style=\"font-size:13px;color:var(--ink);margin-bottom:4px\">" + row[2] + "</div>" +
-            "<div style=\"font-size:11px;font-weight:700;color:var(--gold)\">" + row[3] + "</div></div>";
+            "<div style=\"font-size:11px;font-weight:700;color:var(--goldtext)\">" + row[3] + "</div></div>";
         }).join("")) +
       ds("Multiplicadores de sanción",
         bul("<strong>Segunda infracción</strong> = el doble de la sanción mínima") +
@@ -3585,8 +3585,8 @@ var ES = {
             "<div style=\"font-size:22px;width:32px;text-align:center;flex-shrink:0;margin-top:2px\">" + c[0] + "</div>" +
             "<div><div style=\"font-size:14px;font-weight:700;color:var(--ink);margin-bottom:2px\">" + c[1] + "</div>" +
             "<div style=\"font-size:11px;color:var(--muted);margin-bottom:4px\">" + c[2] + "</div>" +
-            (c[3] ? "<div style=\"font-size:12px;color:var(--gold)\">" + c[3] + "</div>" : "") +
-            (c[4] ? "<div style=\"font-size:12px;color:var(--gold)\">" + c[4] + "</div>" : "") +
+            (c[3] ? "<div style=\"font-size:12px;color:var(--goldtext)\">" + c[3] + "</div>" : "") +
+            (c[4] ? "<div style=\"font-size:12px;color:var(--goldtext)\">" + c[4] + "</div>" : "") +
             "</div></div>";
         }).join("")) +
       ds("Sitios web esenciales",
