@@ -1,6 +1,10 @@
 // app.js · Colorado Referees Hub · 2026-12-23
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (23 Dec c: words in gold and red read on every background, day and dark.
+// (28 Dec a: a session that is canceled stays in Setup, marked Canceled,
+// where it can be reopened; its bulletin comes down with it. Before, it
+// left Setup too and could not be found again. Setup has What changed for
+// ADMIN: who changed what, and when (279).
+// 23 Dec c: words in gold and red read on every background, day and dark.
 // The dates on the finance screens fit a small phone. Sign out is a real
 // button size. Search boxes and file boxes have a name for a screen reader.
 // incident.html: the File report button can be seen again, and a report
@@ -233,7 +237,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.23-c';
+  var VERSION = '2026.12.28-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -701,6 +705,7 @@
     // Students' names never stay behind on a shared computer.
     classReset(); ['classHome', 'homeSwitch'].forEach(function (id) { if ($(id)) $(id).remove(); }); $('s-day').classList.remove('class-side');
     S.games = []; S.checkins = {}; S.checkinsAll = {}; S.notes = []; S.bulletins = []; S.scores = {}; S.staffMsgs = []; S.coachedVenues = []; S.late = []; S.lateOpen = []; S.evalWaiting = [];
+    CHG = { rows: null, q: '', msg: '' };
     S.co90 = null; S.asg = null; S.prem = null; S.unreadN = 0; S.unreadIds = []; S.myEvalsOpenN = 0; S.game = null; ER.mine = []; ER.prog = undefined; $('dayUpcoming').innerHTML = '';
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
     AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
@@ -2128,8 +2133,11 @@
       sb.from('session_signups').select('status,sessions!inner(kind,date,standard)').eq('person_id', S.me.person_id).eq('status', 'passed').eq('sessions.kind', 'fitness').gte('sessions.date', today.slice(0, 4) + '-01-01'),
       sb.from('licenses').select('license,season,expiration_date').eq('person_id', S.me.person_id).order('season', { ascending: false }),
       runsSessions() ? sesQuery(function (sel) { return sb.from('sessions').select(sel).lt('date', today).gte('date', todayStr(back)).order('date', { ascending: false }); }) : Promise.resolve({ data: [] }),
-      sb.from('payments').select('id,kind,session_id,amount_cents,status,created_at').eq('person_id', S.me.person_id).eq('kind', 'session').in('status', ['paid', 'refunded']).order('created_at', { ascending: false }).limit(50)
+      sb.from('payments').select('id,kind,session_id,amount_cents,status,created_at').eq('person_id', S.me.person_id).eq('kind', 'session').in('status', ['paid', 'refunded']).order('created_at', { ascending: false }).limit(50),
+      // Canceled and still ahead: only whoever runs sessions sees them, to reopen.
+      runsSessions() ? sesQuery(function (sel) { return sb.from('sessions').select(sel).gte('date', today).eq('active', false).order('date'); }) : Promise.resolve({ data: [] })
     ]);
+    SES.off = (r[7] && r[7].data) || [];
     REFS.myPays = (r[6] && r[6].data) || [];
     // Titles of paid sessions that are no longer in the list, for their refund lines.
     REFS.titles = {};
@@ -2166,7 +2174,16 @@
     var m = new Date(2024, i, 15).toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'long' });
     return m.charAt(0).toUpperCase() + m.slice(1);
   }
-  function sessionById(id) { return SES.list.concat(SES.past).filter(function (y) { return y.id === id; })[0]; }
+  function sessionById(id) { return SES.list.concat(SES.past, SES.off || []).filter(function (y) { return y.id === id; })[0]; }
+  // Take down the bulletin the Hub wrote for a session. False when one is
+  // still up: some people who run sessions may not touch bulletins.
+  async function sesBulClear(x) {
+    var r = await sb.from('announcements').select('id,body').in('title', [sesBulText(x, 'en').title, sesBulText(x, 'es').title]).eq('active', true).eq('end_date', x.date);
+    var own = ((r && r.data) || []).filter(function (b) { return sesBulAuto(b.body); });
+    var ok = !!r && !r.error;
+    for (var i = 0; i < own.length; i++) { var c = await sb.rpc('clear_bulletin', { p_id: own[i].id }); if (!c || c.error || !c.data || c.data.ok === false) ok = false; }
+    return ok;
+  }
 
   // ── Verdicts. The test is two parts (three for assistant referees); every part must pass.
   // Sprints: 'pass', 'fail', 'seventh' (one miss, 7th still to run) or '' (not finished).
@@ -2682,6 +2699,61 @@
     var seal = x.kind === 'fitness' ? '' : '<div class="card no-print" style="gap:8px"><label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesSeal"' + (x.earns_title ? ' checked' : '') + ' style="width:22px;height:22px;flex:none"> <span><b>' + esc(t('sesSeal')) + '</b><br><span class="hint">' + esc(t('sesSealHint')) + '</span></span></label><div class="msg" id="sesSealMsg" hidden></div></div>';
     return ck + imp + seal;
   }
+  // ── What changed (279): who changed what in the Hub, for ADMIN holders.
+  // The list is asked for only when the fold is opened.
+  var CHG = { rows: null, q: '', msg: '' };
+  function chgWord(ns, k) { var w = (L[S.lang] || {})[ns] || {}, e = (L.en || {})[ns] || {}; return w[k] || e[k] || String(k || '').replace(/_/g, ' '); }
+  function chgVal(v) {
+    if (v == null || v === '') return t('chgNone');
+    if (v === true) return t('chgYes'); if (v === false) return t('chgNo');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return dayYear(v);
+    if (typeof v === 'object') return JSON.stringify(v).slice(0, 120);
+    return String(v).slice(0, 160);
+  }
+  function chgLine(r) {
+    var c = r.changes || {}, act;
+    if (r.tbl === 'audit') return { act: chgWord('chgAct', r.op), what: r.label || '', more: Object.keys(c).filter(function (k) { return c[k] != null && c[k] !== ''; }).map(function (k) { return chgWord('chgField', k) + ': ' + chgVal(c[k]); }) };
+    var on = c.active;
+    act = r.op === 'update' && on ? (on[1] === false ? 'off' : 'on') : r.op;
+    var more = r.op === 'insert' ? [] : Object.keys(c).filter(function (k) { return !(k === 'active' && r.op === 'update'); }).map(function (k) {
+      var a = c[k][0], b = c[k][1], nm = chgWord('chgField', k);
+      if (k === 'signed_up') return nm + ': ' + ((a || []).length ? a.length + ' (' + a.map(function (x) { return x.name; }).join(', ') + ')' : 0);
+      if (r.op !== 'delete' && a != null && JSON.stringify(a) === JSON.stringify(b)) return nm + ': ' + t('chgNew');
+      if (r.op === 'delete') return a == null || a === '' ? '' : nm + ': ' + chgVal(a);
+      if (Array.isArray(a) || Array.isArray(b)) { a = Array.isArray(a) ? a : []; b = Array.isArray(b) ? b : []; var add = b.filter(function (x) { return a.indexOf(x) < 0; }), out = a.filter(function (x) { return b.indexOf(x) < 0; }); return nm + ': ' + (add.length ? '+ ' + add.join(', ') : '') + (add.length && out.length ? ' ' : '') + (out.length ? '- ' + out.join(', ') : ''); }
+      if (k === 'amount_cents' || k === 'fee_cents') return nm + ': ' + (a == null ? t('chgNone') : money(a)) + ' \u2192 ' + (b == null ? t('chgNone') : money(b));
+      return nm + ': ' + chgVal(a) + ' \u2192 ' + chgVal(b);
+    }).filter(Boolean);
+    return { act: chgWord('chgOp', act), what: chgWord('chgTbl', r.tbl) + (r.label ? ': ' + r.label : ''), more: more };
+  }
+  function chgListHtml() {
+    if (CHG.msg) return '<div class="hint">' + esc(CHG.msg) + '</div>';
+    if (!CHG.rows) return '<div class="hint">' + esc(t('loadingReview')) + '</div>';
+    var q = CHG.q.trim().toLowerCase(), rows = CHG.rows.map(function (r) { var l = chgLine(r), d = new Date(r.at); l.who = r.who || t(r.via === 'server' ? 'chgServer' : 'chgDatabase'); l.when = d.toLocaleString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/Denver' }); return l; })
+      .filter(function (l) { return !q || (l.who + ' ' + l.act + ' ' + l.what + ' ' + l.more.join(' ')).toLowerCase().indexOf(q) >= 0; });
+    if (!rows.length) return '<div class="hint">' + esc(t(q ? 'chgNoMatch' : 'chgEmpty')) + '</div>';
+    return rows.slice(0, 200).map(function (l) { return '<div style="padding:10px 0;border-top:1px solid var(--line)"><b>' + esc(l.act) + '</b> ' + esc(l.what) + '<br><span class="hint">' + esc(l.when + ', ' + l.who) + '</span>' + (l.more.length ? '<br><span class="hint">' + l.more.map(esc).join('<br>') + '</span>' : '') + '</div>'; }).join('') +
+      (rows.length > 200 ? '<div class="hint" style="padding-top:8px">' + esc(t('chgMore').replace('{n}', rows.length - 200)) + '</div>' : '');
+  }
+  function changesSetupHtml() {
+    if (!S.me.real_admin || S.me.previewing) return '';
+    return fold('chg', t('chgTitle'), '', '<div class="card" style="display:block"><div class="hint">' + esc(t('chgHint')) + '</div>' +
+      '<input id="chgQ" type="search" aria-label="' + esc(t('chgFind')) + '" placeholder="' + esc(t('chgFind')) + '" value="' + esc(CHG.q) + '" style="font:inherit;width:100%;margin:10px 0;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)">' +
+      '<div id="chgOut">' + chgListHtml() + '</div></div>', false);
+  }
+  function wireChanges() {
+    var q = $('chgQ'); if (!q) return;
+    var d = q.closest('details'), paint = function () { var o = $('chgOut'); if (o) o.innerHTML = chgListHtml(); };
+    q.oninput = function () { CHG.q = q.value; paint(); };
+    var load = async function () {
+      var me = S.me.person_id, r = null; try { r = await sb.rpc('change_log_list', { p_days: 90 }); } catch (e) {}
+      if (!S.me || S.me.person_id !== me) return;
+      CHG.msg = !r || r.error ? t(r && r.error && /PGRST202|42883/.test(r.error.code || '') ? 'chgOff' : 'chgFail') : '';
+      CHG.rows = (r && r.data) || []; paint();
+    };
+    d.addEventListener('toggle', function () { if (d.open) load(); });
+    if (d.open) load();
+  }
   function sessionsSetupHtml() {
     if (SES.open) {
       var x = sessionById(SES.open);
@@ -2711,8 +2783,9 @@
       '<label class="hint" for="sesNotes">' + esc(t('sesNotes')) + '</label><textarea id="sesNotes" style="min-height:70px">' + esc(f.notes || '') + '</textarea>' +
       (f.id ? '' : '<label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="sesBul"' + (f.bulletin ? ' checked' : '') + ' style="width:22px;height:22px"> ' + esc(t('sesBulletin')) + '</label><div class="hint">' + esc(t('sesInviteNoBul')) + '</div>') +
       '<div class="actions" style="padding:0"><button class="btn primary" id="sesSave">' + esc(t(f.id ? 'save' : 'sesSave')) + '</button><button class="btn outline" id="sesCancelForm">' + esc(t('neverMind')) + '</button></div><div class="msg" id="sesFormMsg" hidden></div></div>';
-    var item = function (x) { var n = SES.counts[String(x.id)] || 0; return '<a class="item" href="#" data-ses-open="' + x.id + '"><div><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b>' + (x.active ? '' : ' <span class="pill">' + esc(t('evOff')) + '</span>') + '<br><span class="hint">' + sessionLine(x) + '. ' + n + (x.capacity ? ' / ' + x.capacity : '') + ' ' + esc(t('sesSignedUp')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; };
+    var item = function (x) { var n = SES.counts[String(x.id)] || 0; return '<a class="item" href="#" data-ses-open="' + x.id + '"><div><b>' + esc(t('sesKind.' + x.kind)) + ': ' + esc(x.title) + '</b>' + (x.active ? '' : ' <span class="pill bad">' + esc(t('sesOff')) + '</span>') + '<br><span class="hint">' + sessionLine(x) + '. ' + n + (x.capacity ? ' / ' + x.capacity : '') + ' ' + esc(t('sesSignedUp')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; };
     return '<div class="disp h2">' + esc(t('sesSetupTitle')) + '</div>' + form + (SES.list.length ? '<div class="list">' + SES.list.map(item).join('') + '</div>' : '<div class="pad hint">' + esc(t('sesNone')) + '</div>') +
+      ((SES.off || []).length ? '<div class="pad hint" style="padding-top:12px">' + esc(t('sesOffHint')) + '</div><div class="list">' + SES.off.map(item).join('') + '</div>' : '') +
       (SES.past.length ? fold('sespast', t('sesPast'), SES.past.length, '<div class="list">' + SES.past.map(item).join('') + '</div>', false) : '') +
       '<div class="pad" style="padding-top:10px"><button class="btn outline small" id="sesExport">' + esc(t('fitExport')) + '</button><div class="hint" style="padding-top:6px">' + esc(t('fitExportHint')) + '</div><div class="msg" id="sesExpMsg" hidden></div></div>';
   }
@@ -2847,7 +2920,7 @@
       var r = await sb.from('sessions').update({ video_url: u || null }).eq('id', SES.open);
       vs.disabled = false;
       if (r.error) { say('sesVideoMsg', r.error.message, 'bad'); return; }
-      SES.list.concat(SES.past || []).forEach(function (y) { if (y.id === SES.open) y.video_url = u || null; });
+      var vx = sessionById(SES.open); if (vx) vx.video_url = u || null;
       say('sesVideoMsg', t('sesVideoSaved'), 'ok');
     };
     var bk = $('sesBack'); if (bk) bk.onclick = function () { SES.open = null; renderSetup(); };
@@ -2897,13 +2970,26 @@
     };
     var pr = $('sesPrint'); if (pr) pr.onclick = function () { window.print(); };
     var ex = $('sesExport'); if (ex) ex.onclick = function () { ex.disabled = true; exportFitnessSubmission().then(function () { ex.disabled = false; }); };
-    var cl = $('sesClose'); if (cl) cl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesCancelConfirm'))) return; await sb.from('sessions').update({ active: !x.active }).eq('id', x.id); SES.open = null; await loadSessions_(); renderSetup(); };
+    var cl = $('sesClose'); if (cl) cl.onclick = async function () {
+      var x = sessionById(SES.open); if (!x) return;
+      var n = (SES.roster || []).filter(function (r0) { return r0.status !== 'withdrawn' && r0.status !== 'waitlist'; }).length, off = x.active;
+      if (!window.confirm(t(off ? 'sesCancelConfirm' : 'sesReopenConfirm').replace('{title}', function () { return x.title; }).replace('{n}', n))) return;
+      cl.disabled = true;
+      var r = await sb.from('sessions').update({ active: !off }).eq('id', x.id).select('id');
+      if (r.error || !(r.data || []).length) { cl.disabled = false; window.alert((r.error && r.error.message) || t('sesEditFailed')); return; }
+      // Its bulletin goes with it, so nobody reads about a session that is not there.
+      if (off) { var down = false; try { down = await sesBulClear(x); } catch (e) {} if (!down) window.alert(t('sesBulStuck')); }
+      else if (x.open_to !== 'invite' && x.date >= todayStr() && window.confirm(t('sesReopenBul'))) {
+        try { await sesBulClear(x); var nb3 = sesBulText(x); var pb = await sb.rpc('post_bulletin', { p_title: nb3.title, p_body: nb3.body, p_start: todayStr(), p_end: x.date, p_severity: 'info' }); if (pb.error || !pb.data || pb.data.ok === false) throw 0; } catch (e) { window.alert(t('sesBulNot')); }
+      }
+      SES.open = null; await loadSessions_(); renderSetup();
+    };
     var sed = $('sesEdit'); if (sed) sed.onclick = function () {
       var x = sessionById(SES.open); if (!x) return;
       SES.form = { id: x.id, kind: x.kind, standard: x.standard, bulletin: false, title: x.title || '', date: x.date, capacity: x.capacity || '', start_time: hhmm(x.start_time), end_time: hhmm(x.end_time), venue: x.venue || '', address: x.address || '', open_to: x.open_to || 'all', notes: x.notes || '', fee: x.fee_cents ? String(x.fee_cents / 100) : '', join_code: '' };
       SES.open = null; renderSetup(); var st0 = $('sesTitle'); if (st0) st0.scrollIntoView({ block: 'center' });
     };
-    var dl = $('sesDelete'); if (dl) dl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesDeleteConfirm').replace('{title}', x.title))) return; var r = await sb.from('sessions').delete().eq('id', x.id); if (r.error) { say('fitMsg', r.error.message, 'bad'); return; } try { var db0 = await sb.from('announcements').select('id,body').in('title', [sesBulText(x, 'en').title, sesBulText(x, 'es').title]).eq('active', true).eq('end_date', x.date); ((db0 && db0.data) || []).filter(function (b) { return sesBulAuto(b.body); }).forEach(function (b) { sb.rpc('clear_bulletin', { p_id: b.id }); }); } catch (e) {} SES.open = null; await loadSessions_(); renderSetup(); };
+    var dl = $('sesDelete'); if (dl) dl.onclick = async function () { var x = sessionById(SES.open); if (!x || !window.confirm(t('sesDeleteConfirm').replace('{title}', x.title))) return; var r = await sb.from('sessions').delete().eq('id', x.id); if (r.error) { say('fitMsg', r.error.message, 'bad'); return; } var gone = false; try { gone = await sesBulClear(x); } catch (e) {} if (!gone) window.alert(t('sesBulStuck')); SES.open = null; await loadSessions_(); renderSetup(); };
     root.querySelectorAll('[data-ses-res]').forEach(function (b) { b.onclick = async function () {
       var id = parseInt(b.getAttribute('data-ses-res'), 10), st = b.getAttribute('data-res');
       var r = await sb.from('session_signups').update({ status: st, updated_at: new Date().toISOString() }).eq('id', id);
@@ -6681,7 +6767,8 @@
       var suFull = iCan('setup'), suEv = suFull || iCan('setup_events'), suVen = suFull || iCan('setup_venues'), suPay = !suFull && iCan('payments');
       $('setupBody').innerHTML = (suFull || suPay ? financeFoldHtml() : '') + (suEv ? rulesCard : '') + (suFull ? feesSetupHtml() : '') + (suEv ? sessionsSetupHtml() : '') + (!suEv ? '' : '<div class="disp h2">' + esc(t('setupEventsTitle')) + '</div><div class="pad" style="padding-top:12px"><button class="btn primary" id="evNew" style="width:100%">' + esc(t('newEvent')) + '</button></div>' + evPick + '<div class="list">' + evLive.map(evItem).join('') + '</div>' +
         (evOff.length ? fold('evoff', t('evOffTitle'), evOff.length, '<div class="list">' + evOff.map(evItem).join('') + '</div>', false) : '') +
-        (evDone.length ? fold('evdone', t('evCompleted'), evDone.length, '<div class="list">' + evDone.map(evItem).join('') + '</div>', false) : '')) + (suVen ? venuesSetupHtml() : '') + (suFull ? importSetupHtml() + syncSetupHtml() : '');
+        (evDone.length ? fold('evdone', t('evCompleted'), evDone.length, '<div class="list">' + evDone.map(evItem).join('') + '</div>', false) : '')) + (suVen ? venuesSetupHtml() : '') + (suFull ? importSetupHtml() + syncSetupHtml() : '') + changesSetupHtml();
+      wireChanges();
       if (suEv) wireSessionsSetup($('setupBody')); if (suVen) wireVenuesSetup($('setupBody')); if (suFull) { wireFees($('setupBody')); wireImport($('setupBody')); } else if (suPay) wireFees($('setupBody'));
       if (suFull || suPay) { wireHours(); wireRefunds($('setupBody')); }
       if (!suEv) return;
