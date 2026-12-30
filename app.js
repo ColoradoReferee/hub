@@ -1,6 +1,8 @@
-// app.js · Colorado Referees Hub · 2026-12-23
+// app.js · Colorado Referees Hub · 2026-12-29
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (28 Dec a: a session that is canceled stays in Setup, marked Canceled,
+// (29 Dec a: Approve on an evaluation keeps the score and level typed on the
+// screen. Before, they were lost unless Save was pressed first.
+// 28 Dec a: a session that is canceled stays in Setup, marked Canceled,
 // where it can be reopened; its bulletin comes down with it. Before, it
 // left Setup too and could not be found again. Setup has What changed for
 // ADMIN: who changed what, and when (279).
@@ -237,7 +239,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.28-a';
+  var VERSION = '2026.12.29-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -1235,7 +1237,7 @@
     function evExtra() { var sc = $('evScore'), lv = $('evLevel'); var o = {}; if (sc) o.score = sc.value === '' ? null : Number(sc.value); if (lv) o.level = lv.value; return o; }
     var sv = $('evSave'); if (sv) sv.onclick = function () { var patch = evExtra(); patch.report = $('evText').value; patch.report_at = new Date().toISOString(); evUpdate(patch, t('evalSaved')); };
     var sub = $('evSubmit'); if (sub) sub.onclick = async function () { var txt = $('evText').value; if (!txt.trim()) { say('evMsg', t('evalEmpty'), 'bad'); return; } if (!window.confirm(t('evalSubmitConfirm'))) return; if (await evUpdate({ report: txt, report_at: new Date().toISOString(), report_status: 'submitted', review_note: null })) renderEval(id); };
-    var ap = $('evApprove'); if (ap) ap.onclick = async function () { if (await evUpdate({ report: $('evText').value, report_status: 'approved', reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), review_note: null })) renderEval(id); };
+    var ap = $('evApprove'); if (ap) ap.onclick = async function () { if (await evUpdate(Object.assign(evExtra(), { report: $('evText').value, report_status: 'approved', reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), review_note: null }))) renderEval(id); };
     var rt = $('evReturn'); if (rt) rt.onclick = async function () { var note = window.prompt(t('evalReturnPrompt'), ''); if (note === null) return; if (await evUpdate({ report_status: 'returned', reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), review_note: note.trim() || null })) renderEval(id); };
     var rc = $('evRecall'); if (rc) rc.onclick = async function () { var note = window.prompt(t('evalRecallPrompt'), ''); if (note === null) return; if (!note.trim()) { say('evMsg', t('evalRecallNeedsReason'), 'bad'); return; } if (await evUpdate({ report_status: 'returned', reviewed_by: S.me.person_id, reviewed_at: new Date().toISOString(), review_note: note })) renderEval(id); };
     var cp = $('evCopy'); if (cp) cp.onclick = async function () { try { await navigator.clipboard.writeText($('evText').value); say('evMsg', t('evalCopied'), 'good'); } catch (err) { $('evText').select(); } };
