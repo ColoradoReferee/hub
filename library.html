@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- library.html v2026.12.29-a · 2026-12-29 · Colorado Referees Library (29 Dec: RAP carries the penalties of the CSA policy revised December 29, with the PDF. 23 Dec c: small words and category colors read in both themes. 23 Dec: What is this screen is a small question mark in the top bar. 19 Dec: canceled games, the weekend notice is 2 hours, not 3, and the 6:30 am line is gone, as Referee Operations asked. 18 Dec: Canceled games, when you are paid, for referees, English and Spanish) -->
+<!-- library.html v2026.12.29-b · 2026-12-29 · Colorado Referees Library (29 Dec b: the two coach cards match how coaches work now: publish your own feedback, write your own evaluation, then submit for review. 29 Dec: RAP carries the penalties of the CSA policy revised December 29, with the PDF. 23 Dec c: small words and category colors read in both themes. 23 Dec: What is this screen is a small question mark in the top bar. 19 Dec: canceled games, the weekend notice is 2 hours, not 3, and the 6:30 am line is gone, as Referee Operations asked. 18 Dec: Canceled games, when you are paid, for referees, English and Spanish) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -483,7 +483,7 @@ a{color:inherit;text-decoration:none;}
       <img src="assets/co-referee-program.png" alt="Colorado Soccer Referee Program">
     </div>
     <div class="footer-text">
-      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.29-a<br>
+      <span data-l="foot1">Colorado Referees Library &middot; Colorado Soccer Association &middot; 2026/27 edition</span> &middot; Built with JAReferee &middot; v2026.12.29-b<br>
       <a href="https://coloradosoccer.org" class="footer-link">ColoradoSoccer.org</a> &middot;
       <span data-l="questions">Questions:</span> <a href="mailto:refeducation@coloradoreferees.com" class="footer-link">refeducation@coloradoreferees.com</a> &middot; 303.888.6863
     </div>
@@ -590,7 +590,7 @@ var MODULES = [
     iconBg:"rgba(200,146,26,.14)",
     title:"How a formal evaluation flows",
     sub:"For referee coaches: field to RefEval in one path",
-    eyebrow:"Using the Hub &middot; for referee coaches",
+    eyebrow:"Using the Hub · for referee coaches",
     keywords:"evaluation evaluator formal coach writer draft refeval video clips moments debrief save hub steps flow",
     build: function() {
       return ds("1 &middot; At the field",
@@ -601,11 +601,11 @@ var MODULES = [
         stp(2, "The <strong>Finish</strong> screen opens with a readiness card naming anyone still missing feedback. Tap <strong>Save to the Hub</strong> and it answers with the time saved. Generate the PDF for the debrief copy; Share sends it from your phone.")) +
       ds("3 &middot; When the video arrives",
         stp(1, "Open the <strong>Video review</strong> fold on Post-Match. Paste the match link, then type the two kickoff times from the video platform's own moments list and tap <strong>Fill video times</strong>: every incident gets its video time computed from its match minute. Confirm each one on film and nudge where needed.")) +
-      ds("4 &middot; Draft, verify, RefEval",
-        stp(1, "Tap <strong>Open this evaluation in the Hub</strong> at the bottom of Finish. The evaluation screen reads like the US Soccer form; tap <strong>Draft</strong> and the Writer builds the report from everything you logged, video citations included.") +
-        stp(2, "Verify every line. The STANDARDS CHECK block at the end is yours alone and lists anything the draft could not confirm. Edit the full text if a line is not what you would say.") +
-        stp(3, "Copy each box into its RefEval field: Positive Areas, Areas for Development, Brief Descriptions, Next Steps, Capacity. Then <strong>Submit</strong> in the Hub; once submitted, the evaluation joins the payment queue and the row shows Paid when it is paid.") +
-        callout("200,146,26","&#9733;","One path, every time: log it, walk the steps, save, confirm on film, draft, verify, copy, submit."));
+      ds("4 &middot; Write, submit, RefEval",
+        stp(1, "Tap <strong>Open this evaluation in the Hub</strong> at the bottom of Finish. The evaluation screen reads like the US Soccer form. <strong>Write it yourself</strong> from your log, the PDF and your notes, and save as you go. A coach whose Writer has been turned on also sees <strong>Draft the report</strong>; read every line and make it yours.") +
+        stp(2, "Tap <strong>Submit for review</strong>. The reviewer approves it or returns it with a note.") +
+        stp(3, "Once it is approved, copy each box into its RefEval field: Positive Areas, Areas for Development, Brief Descriptions, Next Steps, Capacity. The row in the Hub shows Paid when it is paid.") +
+        callout("200,146,26","&#9733;","One path, every time: log it, walk the steps, save, confirm on film, write, submit, copy."));
     }
   },
   {
@@ -717,10 +717,11 @@ var MODULES = [
     eyebrow:"Using the Hub · 7 of 8",
     keywords:"tutorial coach coaching notes observation evaluator live log post-match ratings debrief pdf formal evaluation write submit review refeval",
     build: function() {
-      return ds("Observation notes",
-        stp(1, "Open <strong>Coaching</strong> from Your day, pick the game, tap the referee.") +
-        stp(2, "Talk or type your notes during and after the game. Short and specific beats long.") +
-        stp(3, "Tap <strong>Send</strong>. The Hub tidies the wording, a reviewer approves it, and the referee gets it the same evening.")) +
+      return ds("Feedback after a game",
+        stp(1, "Open <strong>Coaching</strong>, pick the venue and the day, and tap the game.") +
+        stp(2, "During the game, jot moments under <strong>Game notes</strong>: the minute, which official, a few words. Only you see these.") +
+        stp(3, "After the game, write one paragraph for each official, or tap <strong>Draft from my notes</strong> and make it your own. Tap <strong>Save</strong>. The referee sees nothing yet.") +
+        stp(4, "Tap <strong>Publish to the referees</strong>. Each official gets it exactly as you saved it. A mentor saves the same way, and a reviewer releases it.")) +
       ds("A formal evaluation, start to finish",
         stp(1, "The Director of Referee Development assigns you to a referee's game. It shows under <strong>My evaluations</strong> on Coaching.") +
         stp(2, "<strong>Open in the Evaluator</strong> at the field. Log events live, with the coin toss and attacking direction so the app knows which goal is which.") +
@@ -2325,7 +2326,7 @@ var ES = {
   },
 
   "hub-eval-flow": {
-    title: "Cómo fluye una evaluación formal", sub: "Para coaches de árbitros: de la cancha a RefEval en un solo camino", eyebrow: "Cómo usar el Hub &middot; para coaches de árbitros",
+    title: "Cómo fluye una evaluación formal", sub: "Para coaches de árbitros: de la cancha a RefEval en un solo camino", eyebrow: "Cómo usar el Hub · para coaches de árbitros",
     keywords: "evaluación evaluador formal coach redactor borrador refeval video momentos charla guardar hub pasos flujo",
     build: function() {
       return ds("1 &middot; En la cancha",
@@ -2336,11 +2337,11 @@ var ES = {
         stp(2, "La pantalla <strong>Finalizar</strong> abre con una tarjeta que nombra a quien aún le falte retroalimentación. Toca <strong>Guardar en el Hub</strong> y responde con la hora guardada. Genera el PDF para la copia de la charla; Compartir lo envía desde tu teléfono.")) +
       ds("3 &middot; Cuando llega el video",
         stp(1, "Abre <strong>Revisión de video</strong> en Post-Match. Pega el enlace, escribe los dos tiempos de saque inicial de la lista de momentos del propio video y toca <strong>Llenar tiempos de video</strong>: cada incidente recibe su tiempo calculado desde su minuto. Confirma cada uno en la grabación y ajusta donde haga falta.")) +
-      ds("4 &middot; Redactar, verificar, RefEval",
-        stp(1, "Toca <strong>Abrir esta evaluación en el Hub</strong> al final de Finalizar. La pantalla se lee como el formulario de US Soccer; toca <strong>Redactar</strong> y el Redactor arma el informe con todo lo que registraste, citas de video incluidas.") +
-        stp(2, "Verifica cada línea. El bloque STANDARDS CHECK al final es solo tuyo y lista lo que el borrador no pudo confirmar. Edita el texto completo si una línea no es lo que tú dirías.") +
-        stp(3, "Copia cada caja en su campo de RefEval: Positive Areas, Areas for Development, Brief Descriptions, Next Steps, Capacity. Luego <strong>Enviar</strong> en el Hub; una vez enviada, la evaluación entra a la cola de pago y la fila muestra Pagada cuando se paga.") +
-        callout("200,146,26","&#9733;","Un solo camino, siempre: registra, recorre los pasos, guarda, confirma en video, redacta, verifica, copia, envía."));
+      ds("4 &middot; Redactar, enviar, RefEval",
+        stp(1, "Toca <strong>Abrir esta evaluación en el Hub</strong> al final de Finalizar. La pantalla se lee como el formulario de US Soccer. <strong>Redáctala tú mismo</strong> a partir de tu registro, el PDF y tus notas, y guarda conforme avances. Un coach con el Redactor activado también ve <strong>Redactar el informe</strong>; lee cada línea y hazla tuya.") +
+        stp(2, "Toca <strong>Enviar a revisión</strong>. El revisor la aprueba o la devuelve con una nota.") +
+        stp(3, "Una vez aprobada, copia cada caja en su campo de RefEval: Positive Areas, Areas for Development, Brief Descriptions, Next Steps, Capacity. La fila en el Hub muestra Pagada cuando se paga.") +
+        callout("200,146,26","&#9733;","Un solo camino, siempre: registra, recorre los pasos, guarda, confirma en video, redacta, envía, copia."));
     }
   },
 
@@ -2433,10 +2434,11 @@ var ES = {
     title: "Para coaches de árbitros", sub: "Notas, el Evaluador, el debrief, cómo redactar la evaluación", eyebrow: "Cómo usar el Hub · 7 de 8",
     keywords: "tutorial coach coaching notas observación evaluador registro en vivo post-partido calificaciones debrief pdf evaluación formal redactar enviar revisión refeval",
     build: function() {
-      return ds("Notas de observación",
-        stp(1, "Abre <strong>Coaching</strong> desde Tu día, elige el partido y toca al árbitro.") +
-        stp(2, "Dicta o escribe tus notas durante y después del partido. Corto y específico es mejor que largo.") +
-        stp(3, "Toca <strong>Enviar</strong>. El Hub pule la redacción, un revisor la aprueba y el árbitro la recibe esa misma tarde.")) +
+      return ds("Comentarios después de un partido",
+        stp(1, "Abre <strong>Coaching</strong>, elige la sede y el día, y toca el partido.") +
+        stp(2, "Durante el partido, anota momentos en <strong>Notas del partido</strong>: el minuto, qué oficial y unas palabras. Solo tú las ves.") +
+        stp(3, "Después del partido, escribe un párrafo para cada oficial, o toca <strong>Borrador con mis notas</strong> y hazlo tuyo. Toca <strong>Guardar</strong>. El árbitro todavía no ve nada.") +
+        stp(4, "Toca <strong>Publicar a los árbitros</strong>. Cada oficial lo recibe tal como lo guardaste. Un mentor guarda igual, y un revisor lo publica.")) +
       ds("Una evaluación formal, de principio a fin",
         stp(1, "El Director de Desarrollo Arbitral te asigna al partido de un árbitro. Aparece en <strong>Mis evaluaciones</strong> dentro de Coaching.") +
         stp(2, "<strong>Ábrela en el Evaluador</strong> en la cancha. Registra los eventos en vivo, con el sorteo y la dirección de ataque para que la app sepa cuál portería es cuál.") +
