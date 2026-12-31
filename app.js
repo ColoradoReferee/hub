@@ -1,6 +1,8 @@
-// app.js · Colorado Referees Hub · 2026-12-30
+// app.js · Colorado Referees Hub · 2026-12-31
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (30 Dec b: a parent leaves a name and phone for emergencies on Your
+// (31 Dec a: Keep my details private, a switch on Your day and on the
+// person card: phone, email, birth year and address are hidden (284).
+// 30 Dec b: a parent leaves a name and phone for emergencies on Your
 // family; emails and sign-in changes on the person card need Private
 // details or program settings (283).
 // 30 Dec a: private details are tighter. A referee's phone and email show
@@ -247,7 +249,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.30-b';
+  var VERSION = '2026.12.31-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -720,7 +722,7 @@
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
     AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
     HC.rows = []; HC.msg = ''; HC.watch = false; HC.sure = 0; hcPaint();
-    S.famC = null; S.famCAsked = false;
+    S.famC = null; S.famCAsked = false; KP = { on: null, busy: false, bad: false, who: 0 }; keepPaint();
   }
   function offWhen() {
     if (!OFF.at) return '';
@@ -4107,6 +4109,7 @@
       ((iCan('setup') || iCan('payments')) && !financeOnly() ? '<a class="rowbtn" href="#setup" id="finEntry" style="margin-top:8px"><span><span class="t">' + esc(t('finEntry')) + '</span><br><span class="s">' + esc(t('finEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '');
     var fe = $('finEntry'); if (fe) { fe.onclick = function () { FOLD.finance = true; }; refBadge(); }
     $('schedEntry').innerHTML = canSched() ? '<a class="rowbtn" href="#sched" style="margin-top:8px"><span><span class="t">' + esc(t('schedEntry')) + '</span><br><span class="s">' + esc(t('schedEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
+    keepCard();
     $('emergEntry').innerHTML = canEmerg() ? '<a class="rowbtn" href="#emerg" style="margin-top:8px"><span><span class="t">' + esc(t('emergEntry')) + '</span><br><span class="s">' + esc(t('emergEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     $('peopleEntry').innerHTML = iCan('people') ? '<a class="rowbtn" href="#people" style="margin-top:8px"><span><span class="t">' + esc(t('peopleEntry')) + '</span>' + pillBadge('names') + '<br><span class="s">' + esc(t('peopleEntryHint')) + '</span></span><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>' : '';
     wireFeedback();
@@ -4234,6 +4237,7 @@
   }
   function privDetail(d) {
     if (!d) return '<div class="hint">' + esc(t('privNone')) + '</div>';
+    if (d.kept_private) return '<div class="hint">' + esc(t('keepShown')) + '</div>';
     var row = function (label, v) { return v ? '<div style="margin-top:6px"><span class="hint" style="font-weight:700">' + esc(label) + '</span><br>' + v + '</div>' : ''; };
     var ph = emergDigits(d.phone);
     var cs = (d.contacts || []).filter(function (c) { return c.name || c.phone || c.email; });
@@ -5850,7 +5854,7 @@
     if (CC.drafts === null) return '';
     if (!CC.drafts.length) return '<div class="card"><div class="hint">' + esc(t('aiNone')) + '</div></div>';
     return CC.drafts.map(function (d, i) {
-      return '<div class="card" style="gap:8px"><div><b>' + esc(d.coach) + '</b>' + (d.grade ? ' <span class="pill">' + esc(d.grade) + '</span>' : '') + (d.email ? '<br><span class="hint">' + esc(d.email) + '</span>' : '<br><span class="hint" style="color:var(--badtext)">' + esc(t('aiNoEmail')) + '</span>') + '</div><div class="draft">' + esc(d.draft || '') + '</div>' + (d.email ? '<button class="btn outline small" data-send="' + i + '">' + esc(t('aiSend')) + ' ' + esc(d.coach) + '</button>' : '') + '</div>';
+      return '<div class="card" style="gap:8px"><div><b>' + esc(d.coach) + '</b>' + (d.grade ? ' <span class="pill">' + esc(d.grade) + '</span>' : '') + (d.email ? '' : '<br><span class="hint" style="color:var(--badtext)">' + esc(t('aiNoEmail')) + '</span>') + '</div><div class="draft">' + esc(d.draft || '') + '</div>' + (d.email ? '<button class="btn outline small" data-send="' + i + '">' + esc(t('aiSend')) + ' ' + esc(d.coach) + '</button>' : '') + '</div>';
     }).join('');
   }
 
@@ -6521,6 +6525,9 @@
       if (!mr.error && mr.data) kids = mr.data;
       else { var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids); if (!ag.error) kids = (ag.data || []).filter(function (x) { return x.green_badge; }).map(function (x) { return x.person_id; }); }
       if (kids) { var gm = {}; kids.forEach(function (x) { gm[String(x)] = true; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
+      // Someone who keeps their details private: no email (284).
+      var kr = await sb.rpc('people_kept_private', { p_ids: pids });
+      if (!kr.error && Array.isArray(kr.data)) PP.results.forEach(function (x) { x.kept = kr.data.map(String).indexOf(String(x.id)) >= 0; });
       // Emails come back only for those who may see them (283).
       if (canEmail()) {
         var er = await sb.rpc('people_emails', { p_ids: pids }), el = er.error ? null : er.data;
@@ -6630,10 +6637,11 @@
     var lc = PP.held.filter(function (h) { return h.source !== 'manual'; }), co = PP.held.filter(function (h) { return h.source === 'manual'; });
     var givable = PP.catalog.filter(function (c) { return !c.from_license.length && !co.some(function (h) { return h.title_code === c.code; }); });
     var minor = !!p.minor;
-    $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + esc(p.city || '') + (minor ? ', ' + esc(t('greenBadge')) : '') + '</div></div>' +
+    $('personCard').innerHTML = '<div class="card" style="gap:10px"><div><div class="disp" style="font-size:32px">' + esc(p.first_name + ' ' + p.last_name) + '</div><div class="hint">' + [esc(p.city || ''), minor ? esc(t('greenBadge')) : ''].filter(Boolean).join(', ') + '</div></div>' +
       certsHtml(PP.certs) +
       writerHtml(PP.writer) +
-      privHtml('pp') +
+      (p.kept == null || !canEmail() ? (p.kept ? '<div class="hint">' + esc(t('keepShown')) + '</div>' : '') : '<div><div class="hint" style="font-weight:700">' + esc(t('keepStaff')) + '</div><div class="hint">' + esc(t(p.kept ? 'keepShown' : 'keepStaffHint')) + '</div><button class="btn outline small" id="ppKeep" style="margin-top:6px">' + esc(t(p.kept ? 'keepTurnOff' : 'keepTurnOn')) + '</button></div>') +
+      (p.kept ? '' : privHtml('pp')) +
       areasHtml(PP.areas, PP.areaOpts) +
       '<div><div class="hint" style="font-weight:700">' + esc(t('lcTitles')) + '</div><div>' + (lc.length ? lc.map(function (h) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + '</span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('coTitles')) + '</div><div>' + (co.length ? co.map(function (h) { return '<span class="pill ok" style="margin:4px 4px 0 0">' + esc(byCode[h.title_code] ? byCode[h.title_code].label : h.title_code) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-take="' + esc(h.title_code) + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div></div>' +
@@ -6653,6 +6661,14 @@
         '<div class="go" style="margin-top:6px"><input id="ppAliasEmail" type="email" placeholder="' + esc(t('aliasPh')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppAliasAdd">' + esc(t('aliasAdd')) + '</button></div></div>') +
       '<div class="msg" id="ppMsg" hidden></div></div>';
     wirePriv($('personCard'), 'pp', p.id);
+    var pk = $('ppKeep'); if (pk) pk.onclick = async function () {
+      if (p.kept && !window.confirm(t('keepStaffOff'))) return;
+      pk.disabled = true;
+      var r = await sb.rpc('person_privacy_set', { p_person: p.id, p_on: !p.kept });
+      if (r.error || typeof r.data !== 'boolean') { pk.disabled = false; say('ppMsg', t('keepFail'), 'bad'); return; }
+      p.kept = r.data; if (p.kept) { p.email = ''; }
+      await openPerson(p.id); say('ppMsg', t(p.kept ? 'keepOnTitle' : 'keepOffDone'), 'good');
+    };
     if (PP.areas && PP.areaOpts) wireAreas(p.id, PP.areaOpts, async function () { await loadAreas(p.id); renderPerson(); });
     var wrT = $('wrToggle'); if (wrT) wrT.onclick = async function () {
       var on = !(PP.writer && PP.writer.ok);
@@ -6693,6 +6709,7 @@
       // The code is tied to the exact email it is minted for. A code made
       // for an address typed but never saved is a mismatch waiting to
       // happen on the next visit to this card.
+      if (p.kept && !p.email) { say('ppMsg', t('keepNoCode'), 'bad'); return; }
       if (em !== String(p.email || '').trim().toLowerCase()) { say('ppMsg', t('signinCodeSaveFirst'), 'bad'); return; }
       // One live code at a time. A second tap inside a day (as long as a
       // code can now last) must be a deliberate choice, because it kills
@@ -8155,6 +8172,34 @@
     var st = await pushState();
     if (!S.me || S.me.person_id !== me) return;
     PUSH.state = st; pushPaint();
+  }
+  // ── Keep my details private (284) ─────────────────────────────────
+  // The person's own switch. A database without it shows no card.
+  var KP = { on: null, busy: false, bad: false, who: 0 };
+  function keepPaint() {
+    var el = $('keepCard'); if (!el) return;
+    if (KP.on == null || !S.me || S.me.previewing) { el.innerHTML = ''; return; }
+    el.innerHTML = '<div class="card" style="gap:8px"><b>' + esc(t(KP.on ? 'keepOnTitle' : 'keepTitle')) + '</b><div class="hint">' + esc(t(KP.on ? 'keepOnHint' : 'keepHint')) + '</div>' +
+      '<button class="btn ' + (KP.on ? 'outline' : 'primary') + ' small" type="button" id="keepBtn"' + (KP.busy ? ' disabled' : '') + '>' + esc(t(KP.on ? 'keepTurnOff' : 'keepTurnOn')) + '</button>' + (KP.bad ? '<div class="msg bad">' + esc(t('keepFail')) + '</div>' : '') + '</div>';
+    $('keepBtn').onclick = async function () {
+      if (KP.on && !window.confirm(t('keepOffConfirm'))) return;
+      KP.busy = true; KP.bad = false; keepPaint();
+      var me = S.me.person_id, r = await sb.rpc('my_privacy_set', { p_on: !KP.on });
+      if (!S.me || S.me.person_id !== me) return;
+      KP.busy = false; if (r.error || typeof r.data !== 'boolean') KP.bad = true; else KP.on = r.data;
+      keepPaint();
+    };
+  }
+  async function keepCard() {
+    if (!$('keepCard')) return;
+    if (!S.me || S.me.previewing) { KP.on = null; keepPaint(); return; }
+    var me = S.me.person_id;
+    if (KP.who !== me) { KP = { on: null, busy: false, bad: false, who: me }; keepPaint(); }
+    if (KP.on != null) { keepPaint(); return; }
+    var r = await sb.rpc('my_privacy');
+    if (!S.me || S.me.person_id !== me) return;
+    if (!r.error && typeof r.data === 'boolean') KP.on = r.data;
+    keepPaint();
   }
   // ── The sides of Notes ───────────────────────────────────────────
   // One person can be a referee, a futsal referee and a coach. ref and fut
