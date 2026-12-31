@@ -1,6 +1,9 @@
 // app.js · Colorado Referees Hub · 2026-12-30
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (30 Dec a: private details are tighter. A referee's phone and email show
+// (30 Dec b: a parent leaves a name and phone for emergencies on Your
+// family; emails and sign-in changes on the person card need Private
+// details or program settings (283).
+// 30 Dec a: private details are tighter. A referee's phone and email show
 // only to a title that opens Private details; a birth date shows as the
 // year and age; a minor's own number has no Text anywhere, and a Call
 // only in Emergency contacts when no parent phone is on file; emergency contacts are for referees under 18 with a game
@@ -244,7 +247,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.30-a';
+  var VERSION = '2026.12.30-b';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -717,6 +720,7 @@
     S.coach = { games: [], venue: null, game: null, ref: null, area: null, notes: [] };
     AHEAD = { at: 0, rows: null, who: 0 }; OFF.day = false; OFF.at = 0;
     HC.rows = []; HC.msg = ''; HC.watch = false; HC.sure = 0; hcPaint();
+    S.famC = null; S.famCAsked = false;
   }
   function offWhen() {
     if (!OFF.at) return '';
@@ -6490,13 +6494,14 @@
     var r = await sb.from('titles').select('code,label,family,rank,from_license').order('family').order('rank', { ascending: false });
     PP.catalog = r.data || [];
   }
+  function canEmail() { return iCan('private') || iCan('setup'); }
   async function searchPeople(q) {
     PP.q = q;
     if (q.length < 2) { PP.results = []; renderPeople(); return; }
     var parts = q.split(/\s+/).filter(Boolean);
     // No date of birth here: the search only needs to know who is under
     // 18, and the birth date itself belongs behind Private details (192).
-    var query = sb.from('people').select('id,first_name,last_name,city,email,ussf_id').limit(20);
+    var query = sb.from('people').select('id,first_name,last_name,city,ussf_id').limit(20);
     // Josh finds Joshua, Duhl Josh finds Joshua Duhl, mid-name pieces match.
     var tok = function (v) { return String(v).replace(/[,()]/g, ' ').trim(); };
     if (parts.length >= 2) {
@@ -6516,6 +6521,12 @@
       if (!mr.error && mr.data) kids = mr.data;
       else { var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids); if (!ag.error) kids = (ag.data || []).filter(function (x) { return x.green_badge; }).map(function (x) { return x.person_id; }); }
       if (kids) { var gm = {}; kids.forEach(function (x) { gm[String(x)] = true; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
+      // Emails come back only for those who may see them (283).
+      if (canEmail()) {
+        var er = await sb.rpc('people_emails', { p_ids: pids }), el = er.error ? null : er.data;
+        if (!el) { er = await sb.from('people').select('id,email').in('id', pids); el = er.data; }
+        var em = {}; (el || []).forEach(function (x) { em[String(x.id)] = x.email; }); PP.results.forEach(function (x) { x.email = em[String(x.id)] || ''; });
+      }
       // The grade on each card (203). A database without it just shows no grade.
       var gr = await sb.rpc('people_grades', { p_ids: pids });
       if (gr && !gr.error) { var gg = {}; (gr.data || []).forEach(function (x) { gg[String(x.person_id)] = x; }); PP.results.forEach(function (x) { var y = gg[String(x.id)]; x.grade = y ? y.grade + (y.season ? ' ' + y.season : '') : ''; }); }
@@ -6634,11 +6645,12 @@
         '<input id="awYear" type="number" value="' + new Date().getFullYear() + '" style="font:inherit;width:84px;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink);text-align:center">' +
         '<button class="btn outline" id="awGive">' + esc(t('awGiveBtn')) + '</button></div>' +
         '<input id="awLabel" placeholder="' + esc(t('awLabelPh')) + '" hidden style="font:inherit;width:100%;margin-top:6px;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"></div>' +
+      (!canEmail() ? '' :
       '<div><div class="hint" style="font-weight:700">' + esc(t('signinHelp')) + '</div><div class="go" style="margin-top:6px"><input id="ppEmail" type="email" value="' + esc(p.email || '') + '" placeholder="' + esc(t('emailLabel')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppEmailSave">' + esc(t('save')) + '</button></div>' +
         (iCan('setup') ? '<button class="btn outline small" id="ppCode" style="margin-top:8px">' + esc(t('signinCodeBtn')) + '</button><div id="ppCodeBox"></div>' : '') + '</div>' +
       '<div><div class="hint" style="font-weight:700">' + esc(t('aliasTitle')) + '</div><div class="hint">' + esc(t('aliasLead')) + '</div><div>' +
         ((PP.aliases || []).length ? PP.aliases.map(function (a) { return '<span class="pill" style="margin:4px 4px 0 0">' + esc(a.email) + ' <button class="linkbtn" style="display:inline;min-height:0;padding:0 0 0 6px;color:inherit" data-altake="' + a.id + '">' + esc(t('remove')) + '</button></span>'; }).join('') : '<span class="hint">' + esc(t('noneYet')) + '</span>') + '</div>' +
-        '<div class="go" style="margin-top:6px"><input id="ppAliasEmail" type="email" placeholder="' + esc(t('aliasPh')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppAliasAdd">' + esc(t('aliasAdd')) + '</button></div></div>' +
+        '<div class="go" style="margin-top:6px"><input id="ppAliasEmail" type="email" placeholder="' + esc(t('aliasPh')) + '" style="font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)"><button class="btn outline" id="ppAliasAdd">' + esc(t('aliasAdd')) + '</button></div></div>') +
       '<div class="msg" id="ppMsg" hidden></div></div>';
     wirePriv($('personCard'), 'pp', p.id);
     if (PP.areas && PP.areaOpts) wireAreas(p.id, PP.areaOpts, async function () { await loadAreas(p.id); renderPerson(); });
@@ -7758,14 +7770,14 @@
     $('peopleResults').innerHTML = '<div class="pad" style="padding-top:12px"><div class="chips"><button class="chip-btn small' + (!REG.lapsed ? ' on' : '') + '" data-reg-mode="next">' + esc(t('regModeNext').replace('{y}', regSeason())) + '</button><button class="chip-btn small' + (REG.lapsed ? ' on' : '') + '" data-reg-mode="lapsed">' + esc(t('regModeLapsed').replace('{y}', regSeason() - 1)) + '</button></div>' +
       '<div class="disp" style="font-size:30px;margin-top:10px">' + esc((REG.lapsed ? t('regLapsedTitle') : t('regListTitle')).replace('{y}', REG.season)) + '</div><div class="disp" style="font-size:44px;color:var(--badtext)">' + fmtN(all.length) + '</div><div class="hint">' + esc((REG.lapsed ? t('regLapsedLead') : t('regListLead')).replace('{prev}', REG.season - 1).replace('{y}', REG.season)) + '</div>' +
       '<div class="chips" style="margin-top:8px">' + chip('all', t('regAll'), all.length) + chip('first', t('regFirstYear'), cnt(function (p) { return p.first_year; })) + chip('u18', t('regU18'), cnt(function (p) { return p.age_band === 'u18'; })) + chip('20_24', t('reg2024'), cnt(function (p) { return p.age_band === '20_24'; })) + chip('upgrade', t('regUpgrade'), cnt(function (p) { return p.level !== 'grassroots'; })) + '</div></div>' +
-      '<div class="card" style="gap:8px"><b>' + esc(t('regEmailTitle').replace('{n}', fmtN(emails.length))) + '</b><div class="hint">' + esc(t('regEmailHint')) + '</div>' +
-      '<div class="actions" style="padding:0;flex-wrap:wrap"><button class="btn primary small" id="regCopy">' + esc(nb > 1 ? t('regCopyBatch').replace('{i}', REG.batch + 1).replace('{n}', nb) : t('regCopy')) + '</button>' + (nb > 1 ? '<button class="btn outline small" id="regNext">' + esc(t('regNextBatch')) + '</button>' : '') + '<button class="btn outline small" id="regCsv">' + esc(t('regCsv')) + '</button></div><div class="msg" id="regMsg" hidden></div></div>' +
+      (!canEmail() ? '' : '<div class="card" style="gap:8px"><b>' + esc(t('regEmailTitle').replace('{n}', fmtN(emails.length))) + '</b><div class="hint">' + esc(t('regEmailHint')) + '</div>' +
+      '<div class="actions" style="padding:0;flex-wrap:wrap"><button class="btn primary small" id="regCopy">' + esc(nb > 1 ? t('regCopyBatch').replace('{i}', REG.batch + 1).replace('{n}', nb) : t('regCopy')) + '</button>' + (nb > 1 ? '<button class="btn outline small" id="regNext">' + esc(t('regNextBatch')) + '</button>' : '') + '<button class="btn outline small" id="regCsv">' + esc(t('regCsv')) + '</button></div><div class="msg" id="regMsg" hidden></div></div>') +
       (rows.length ? '<div class="list">' + rows.slice(0, 200).map(function (p) { return '<a class="item" href="#" data-person="' + p.id + '"><div><b>' + esc(p.first_name + ' ' + p.last_name) + '</b><br><span class="hint">' + esc([p.city, p.first_year ? t('regFirstYear') : (p.seasons + ' ' + t('regSeasons')), p.level !== 'grassroots' ? t('fitStd.' + p.level) : ''].filter(Boolean).join(', ')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>'; }).join('') + (rows.length > 200 ? '<div class="pad hint">' + esc(t('showingFirst').replace('{n}', 200)) + '</div>' : '') + '</div>' : '<div class="card"><div class="hint">' + esc(t('regNobody')) + '</div></div>');
     $('peopleResults').querySelectorAll('[data-reg-mode]').forEach(function (b) { b.onclick = function () { REG.lapsed = b.getAttribute('data-reg-mode') === 'lapsed'; REG.rows = null; REG.batch = 0; renderUnregistered(); }; });
     $('peopleResults').querySelectorAll('[data-reg-f]').forEach(function (b) { b.onclick = function () { REG.filter = b.getAttribute('data-reg-f'); REG.batch = 0; renderUnregistered(); }; });
-    $('regCopy').onclick = async function () { var slice = emails.slice(REG.batch * BATCH, (REG.batch + 1) * BATCH).join(', '); try { await navigator.clipboard.writeText(slice); say('regMsg', t('regCopied').replace('{n}', slice ? slice.split(', ').length : 0), 'good'); } catch (e) { window.prompt(t('regCopyManual'), slice); } };
+    if ($('regCopy')) $('regCopy').onclick = async function () { var slice = emails.slice(REG.batch * BATCH, (REG.batch + 1) * BATCH).join(', '); try { await navigator.clipboard.writeText(slice); say('regMsg', t('regCopied').replace('{n}', slice ? slice.split(', ').length : 0), 'good'); } catch (e) { window.prompt(t('regCopyManual'), slice); } };
     var nx = $('regNext'); if (nx) nx.onclick = function () { REG.batch = (REG.batch + 1) % nb; renderUnregistered(); };
-    $('regCsv').onclick = function () {
+    if ($('regCsv')) $('regCsv').onclick = function () {
       var head = ['first_name', 'last_name', 'email', 'phone', 'city', 'age_band', 'first_year', 'seasons', 'level'];
       var csv = head.join(',') + '\n' + rows.map(function (p) { return head.map(function (k) { var v = p[k] == null ? '' : String(p[k]); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = (REG.lapsed ? 'lapsed-' : 'not-registered-') + REG.season + '-' + REG.filter + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
@@ -8774,7 +8786,15 @@
   function famLinkCard() {
     return '<a class="item" href="#family"><div><b>' + esc(t('famTitle')) + '</b><br><span class="hint">' + esc(t('famLink')) + '</span></div><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M8 4l6 6-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>';
   }
+  var FAM_IN = 'font:inherit;width:100%;padding:10px;border:1px solid var(--muted);border-radius:8px;background:var(--surface);color:var(--ink)';
+  // The parent's own name and phone (283). A database without it shows no form.
+  async function loadFamC() {
+    var r = await sb.rpc('family_contacts'); if (r.error || !Array.isArray(r.data)) return;
+    S.famC = {}; r.data.forEach(function (x) { S.famC[x.person_id] = x; });
+    if ($('famBody') && location.hash === '#family') renderFamily();
+  }
   function renderFamily() {
+    if (!S.famC && !S.famCAsked) { S.famCAsked = true; loadFamC(); }
     var d = S.fam || { wards: [] };
     // sms timestamps are full timestamptz, which dayLong cannot take.
     var tsDay = function (ts) { return new Date(ts).toLocaleDateString(S.lang === 'es' ? 'es-US' : 'en-US', { month: 'short', day: 'numeric' }); };
@@ -8784,7 +8804,7 @@
     };
     $('famBody').innerHTML = ((d.wards || []).map(function (w) {
       var ok = w.consent && w.consent.ok;
-      var msgs = w.messages || [];
+      var msgs = (w.messages || []).filter(function (m) { return m.status !== 'skipped'; });   // only what really went or is waiting
       var pLabel = function (p) { var k = 'famP.' + p, v = t(k); return v === k ? p : v; };
       return '<div class="card" style="gap:8px">' +
         '<div class="disp" style="font-size:28px">' + esc(w.name) + '</div>' +
@@ -8794,11 +8814,26 @@
         '<div class="actions no-print" style="padding:0">' + (ok
           ? '<button class="btn outline" data-fam-rev="' + w.person_id + '">' + esc(t('famRevoke')) + '</button>'
           : '<button class="btn primary" data-fam-ok="' + w.person_id + '">' + esc(t('famApprove')) + '</button>') + '</div>' +
+        (S.famC ? '<div class="no-print" style="display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:8px"><b>' + esc(t('famPhone')) + '</b><div class="hint">' + esc(t('famPhoneHint')) + '</div>' +
+          '<input id="famN' + w.person_id + '" type="text" autocomplete="name" maxlength="80" aria-label="' + esc(t('famPhoneName')) + '" placeholder="' + esc(t('famPhoneName')) + '" value="' + esc((S.famC[w.person_id] || {}).name || '') + '" style="' + FAM_IN + '">' +
+          '<input id="famT' + w.person_id + '" type="tel" autocomplete="tel" maxlength="30" aria-label="' + esc(t('famPhoneNum')) + '" placeholder="' + esc(t('famPhoneNum')) + '" value="' + esc((S.famC[w.person_id] || {}).phone || '') + '" style="' + FAM_IN + '">' +
+          '<button class="btn outline" data-fam-ph="' + w.person_id + '">' + esc(t('famPhoneSave')) + '</button></div>' : '') +
         fold('fam-' + w.person_id, t('famMsgs'), msgs.length, msgs.length ? msgs.map(function (m) {
           return '<div class="note"><div class="who">' + esc(tsDay(m.at)) + ', ' + esc(clock(m.at)) + ', ' + esc(pLabel(m.purpose)) + (m.by ? ', ' + esc(m.by) : '') + '</div><div class="text">' + esc(m.body || '') + '</div></div>';
         }).join('') : '<div class="pad hint">' + esc(t('famNone')) + '</div>', false) +
         '<div class="msg" id="famMsg' + w.person_id + '" hidden></div></div>';
     }).join('')) || '<div class="card"><div class="hint">' + esc(t('famEmpty')) + '</div></div>';
+    $('famBody').querySelectorAll('[data-fam-ph]').forEach(function (b) {
+      b.onclick = async function () {
+        var pid = parseInt(b.getAttribute('data-fam-ph'), 10), nm = $('famN' + pid).value.trim(), ph = $('famT' + pid).value.trim();
+        if (ph ? nm.length < 2 || ph.replace(/\D/g, '').length < 10 : !(S.famC[pid] || {}).phone) { say('famMsg' + pid, t('famPhoneNeed'), 'bad'); return; }
+        b.disabled = true;
+        var r = await sb.rpc('family_contact_save', { p_person: pid, p_name: nm, p_phone: ph });
+        b.disabled = false;
+        if (r.error || r.data !== true) { say('famMsg' + pid, t('famPhoneFail'), 'bad'); return; }
+        S.famC[pid] = { person_id: pid, name: nm, phone: ph }; say('famMsg' + pid, t(ph ? 'famPhoneSaved' : 'famPhoneGone'), 'good');
+      };
+    });
     $('famBody').querySelectorAll('[data-fam-ok],[data-fam-rev]').forEach(function (b) {
       b.onclick = async function () {
         var grant = b.hasAttribute('data-fam-ok');
@@ -8806,7 +8841,7 @@
         if (!grant && !window.confirm(t('famRevokeConfirm'))) return;
         b.disabled = true;
         var r = await sb.rpc('guardian_consent', { p_person: pid, p_grant: grant });
-        if (r.error || r.data !== true) { b.disabled = false; say('famMsg' + pid, (r.error && r.error.message) || t('opsTextFail'), 'bad'); return; }
+        if (r.error || r.data !== true) { b.disabled = false; say('famMsg' + pid, (r.error && /parent or guardian has to approve/.test(r.error.message || '')) ? t('famShared') : (r.error && r.error.message) || t('opsTextFail'), 'bad'); return; }
         var g = await sb.rpc('guardian_overview');
         if (g.data) S.fam = g.data;
         renderFamily();
