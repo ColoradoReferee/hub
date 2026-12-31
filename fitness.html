@@ -1,354 +1,41 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Fitness test · Colorado Referees</title>
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="app.css?v=2026.12.23-c">
+<meta name="robots" content="noindex">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>Colorado Referees Hub: temporarily closed</title>
+<!-- closed.html · 2026-12-31 · every page of the Hub shows this while it is closed. Loads nothing, asks for nothing, saves nothing. -->
 <style>
-  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 20px 0; }
-  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
-  .tile b { display: block; font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 30px; line-height: 1; }
-  .tile i { font-style: normal; font-size: 13px; color: var(--muted); }
-  .rule { margin: 10px 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
-  .rule.gold { border-color: var(--gold); border-width: 2px; }
-  .rule.red { border-color: var(--red); border-width: 2px; }
-  .rule b { display: block; font-size: 17px; margin-bottom: 4px; }
-  .rule p { margin: 0; font-size: 15px; line-height: 1.45; }
-  .rules-h { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 26px; margin: 22px 20px 0; }
-  ul { margin: 8px 20px 0; padding-left: 20px; font-size: 15px; line-height: 1.5; }
-  li { margin-bottom: 6px; }
-  .jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 20px 0; }
-  .jump a { font-size: 14px; font-weight: 700; text-decoration: none; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
-  table.std { width: 100%; border-collapse: collapse; font-size: 14px; margin: 8px 20px 0; width: calc(100% - 40px); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  table.std th, table.std td { padding: 8px 8px; border-bottom: 1px solid var(--line); text-align: left; }
-  table.std th { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  table.std tr.co td { background: rgba(242,184,0,.18); font-weight: 700; }
-  table.std td.n { text-align: right; font-variant-numeric: tabular-nums; }
-  .pacer { margin: 10px 20px 0; background: var(--surface); border: 2px solid var(--navy); border-radius: 12px; padding: 14px 16px; }
-  .pacer .big { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 72px; line-height: 1; }
-  .pacer .phase { font-family: var(--disp); font-style: italic; font-weight: 800; font-size: 28px; }
-  .pacer .phase.run { color: var(--green); } .pacer .phase.walk { color: #8a6500; } .pacer .phase.rest { color: var(--muted); }
-  .diagram { margin: 10px 20px 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
-  .diagram svg { width: 100%; height: auto; display: block; }
-  .diagram text { font-family: var(--body); font-size: 11px; fill: var(--ink); }
-  .diagram .lane { fill: none; stroke: var(--muted); stroke-width: 1.5; }
-  .diagram .run { stroke: var(--green); stroke-width: 6; fill: none; }
-  .diagram .walk { stroke: #c9a227; stroke-width: 6; fill: none; stroke-dasharray: 6 5; }
-  .diagram .cone { fill: var(--red); }
+  :root { --bg: #15294B; --card: #FFFFFF; --ink: #15294B; --soft: #46566E; --line: #C8921A; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; background: var(--bg); color: var(--ink); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+  main { background: var(--card); max-width: 540px; width: 100%; border-radius: 14px; padding: 30px 26px; }
+  h1 { font-size: 26px; line-height: 1.2; margin-bottom: 12px; }
+  h2 { font-size: 20px; line-height: 1.25; margin-bottom: 10px; }
+  p { margin-bottom: 12px; color: var(--soft); }
+  p b { color: var(--ink); }
+  a { color: #1E4F9C; }
+  section + section { border-top: 1px solid #D9DFE8; margin-top: 20px; padding-top: 20px; }
 </style>
 </head>
 <body>
-<div class="app">
-  <div class="top">
-    <a class="backlink" href="index.html#day"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M12 4l-6 6 6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span data-t="back">Your day</span></a>
-    <div class="tools">
-      <button class="linkbtn" id="langBtn" style="background:none;border:0;cursor:pointer;color:var(--ink)">Español</button>
-      <button class="iconbtn" id="themeBtn" aria-label="Switch between light and dark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="5" stroke="currentColor" stroke-width="2"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></button>
-      <img src="assets/co-referee-program.png" alt="Colorado Soccer Referee Program" style="width:36px;height:40px;object-fit:contain">
-    </div>
-  </div>
-
-
-<style>
-/* What is this screen: the glance card, same as the Hub (v2026.11.08-b) */
-.sbx-guide{margin:10px 16px 0}
-.sbx-g-btn{width:44px;height:44px;flex:none;border:0;background:none;color:var(--ink,#1B1F2A);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.sbx-guide .sbx-g-body{font:14.5px/1.45 'Atkinson Hyperlegible',system-ui,sans-serif;color:var(--muted,#4A5060);padding:10px 2px 0}
-.sbx-guide .sbx-g-lead{font-weight:700;color:var(--ink,#1B1F2A);font-size:15px;padding-bottom:4px}
-.sbx-guide .sbx-g-pt{position:relative;padding:3px 0 0 18px}
-.sbx-guide .sbx-g-pt::before{content:"";position:absolute;left:2px;top:8px;width:7px;height:10px;border-radius:1.5px;background:var(--gold,#C8921A);transform:rotate(-8deg)}
-</style>
-<!-- WHAT IS THIS SCREEN: the glance card, matching the Hub's -->
-<div class="sbx-guide" id="pgGuide" hidden>
-  <button type="button" class="sbx-g-btn" id="pgGuideBtn" aria-expanded="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9.5" stroke="currentColor" stroke-width="2"></circle><path d="M9.3 9.4a2.8 2.8 0 1 1 4 2.6c-.9.5-1.3 1-1.3 2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="12" cy="17" r="1.2" fill="currentColor"></circle></svg></button>
-  <div class="sbx-g-body" id="pgGuideBody"></div>
-</div>
-<script>
-(function () {
-  var es = false; try { es = localStorage.getItem('hub-lang') === 'es'; } catch (e) {}
-  var G = es ? {"word": "Qué es esta pantalla", "lead": "Todo sobre la prueba física, antes de correrla.", "pts": ["Las dos pruebas explicadas paso a paso: seis sprints y luego las carreras de 75 metros.", "Los protocolos de diciembre de 2024 con los tiempos exactos de cada prueba de Colorado.", "El marcapasos reproduce los tonos reales: entrena en casa con el mismo audio del día de la prueba.", "Inscríbete desde Tu día en el Hub cuando se publique una sesión."]} : {"word": "What is this screen", "lead": "Everything about the fitness test, before you run it.", "pts": ["Both tests explained step by step: six sprints, then the 75 meter runs.", "The December 2024 protocols with the exact times each Colorado test uses.", "The pacer plays the real tones: train at home with the same audio as test day.", "Sign up from Your day in the Hub when a session is posted."]};
-  var wrap = document.getElementById('pgGuide');
-  var btn = document.getElementById('pgGuideBtn'), lang = document.getElementById('langBtn');
-  btn.title = G.word; btn.setAttribute('aria-label', G.word);
-  lang.parentNode.insertBefore(btn, lang);
-  var body = document.getElementById('pgGuideBody');
-  var esc = function (x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-  body.innerHTML = '<div class="sbx-g-lead">' + esc(G.lead) + '</div>' +
-    G.pts.map(function (p) { return '<div class="sbx-g-pt">' + esc(p) + '</div>'; }).join('');
-  btn.onclick = function () { wrap.hidden = !wrap.hidden; btn.setAttribute('aria-expanded', String(!wrap.hidden)); };
-})();
-</script>
-  <div class="pad" style="padding-top:16px">
-    <div class="lead" data-t="program">Colorado Soccer Referee Program</div>
-    <div class="disp" style="font-size:44px" data-t="title">FITNESS TEST</div>
-    <div class="lead" style="margin-top:6px" data-t="intro">The FIFA fitness test for referees: six sprints, then forty runs. Colorado uses two sets of times: the <b>FIFA men's international</b> standard for the National test and the <b>FIFA women's international</b> standard for the Regional test.</div>
-  </div>
-
-  <div class="jump"><a href="#rsa" data-t="j1">Test 1: sprints</a><a href="#interval" data-t="j2">Test 2: interval</a><a href="#standards" data-t="j3">All standards</a><a href="#pacer" data-t="j4">Pacer and audio</a><a href="#ar" data-t="j5">Assistant referees</a></div>
-
-  <div class="rules-h" id="rsa" data-t="h1">TEST 1: REPEATED SPRINT ABILITY (RSA)</div>
-  <div class="diagram"><svg viewBox="0 0 360 110" role="img" aria-label="Six 40 metre sprints with a walk back">
-    <line x1="30" y1="25" x2="30" y2="55" class="lane"/><line x1="330" y1="25" x2="330" y2="55" class="lane"/>
-    <line x1="18" y1="28" x2="18" y2="52" class="lane" stroke-dasharray="3 3"/>
-    <path d="M18 40 H330" class="run"/>
-    <path d="M330 70 H30" class="walk"/>
-    <polygon points="30,52 34,60 26,60" class="cone"/><polygon points="330,52 334,60 326,60" class="cone"/>
-    <text x="4" y="18" font-size="9" data-t="svg1a">Start line, 1.5 m before the gate</text><text x="258" y="18" data-t="svg1b">Gate at 40 m</text>
-    <text x="110" y="86" data-t="svg1c">Walk back within 60 seconds, then go again</text>
-    <text x="44" y="104" font-weight="700" data-t="svg1d">6 sprints. One miss earns a 7th. Two misses is a fail.</text>
-  </svg></div>
-  <div class="rule gold" data-t="r1"><b>6 × 40 m, maximum 60 seconds recovery</b><p>Timing gates at 0 and 40 m; the start line is 1.5 m before the first gate. Walk back to the start during the recovery. Every sprint must be at or under the reference time.</p></div>
-  <div class="rule" data-t="r2"><b>One missed sprint earns a 7th</b><p>A referee who misses the time on one of the six runs a 7th sprint straight after the 6th. Miss two and the test is failed. A fall or a trip earns an extra trial, not a fail.</p></div>
-  <div class="rule" data-t="r3"><b>Colorado reference times</b><p><b>National test: 6.0 s</b> (FIFA men's international). <b>Regional test: 6.4 s men, 6.6 s women</b>.</p></div>
-
-  <div class="rules-h" id="interval" data-t="h2">TEST 2: INTERVAL TEST</div>
-  <div class="diagram"><svg viewBox="0 0 360 170" role="img" aria-label="A 400 metre track with 75 metre runs and 25 metre walks">
-    <path d="M100 25 H260 A60 60 0 0 1 320 85 A60 60 0 0 1 260 145 H100 A60 60 0 0 1 40 85 A60 60 0 0 1 100 25 Z" class="lane"/>
-    <path d="M100 25 H260 A60 60 0 0 1 320 85 A60 60 0 0 1 260 145 H100 A60 60 0 0 1 40 85 A60 60 0 0 1 100 25 Z" class="run" pathLength="400" style="stroke-dasharray:75 25"/>
-    <path d="M100 25 H260 A60 60 0 0 1 320 85 A60 60 0 0 1 260 145 H100 A60 60 0 0 1 40 85 A60 60 0 0 1 100 25 Z" class="walk" pathLength="400" style="stroke-dasharray:0 75 25 0"/>
-    <polygon points="100,18 104,26 96,26" class="cone"/>
-    <text x="104" y="16" data-t="svg2a">Start. Run 75 m</text><text x="262" y="16" font-size="10" data-t="svg2b">Walk 25 m</text>
-    <text x="118" y="78" data-t="svg2c">4 runs and 4 walks per lap</text><text x="110" y="96" font-weight="700" data-t="svg2d">10 laps. 40 runs. 4,000 m.</text>
-    <line x1="120" y1="112" x2="150" y2="112" class="run"/><text x="156" y="116" data-t="svg2e">run</text><line x1="190" y1="112" x2="220" y2="112" class="walk" style="stroke-dasharray:none"/><text x="226" y="116" data-t="svg2f">walk</text>
-  </svg></div>
-  <div class="pad hint" style="padding-top:8px" data-t="fieldNote">On a field instead of a track: the 75 m run goes from one penalty area line to the other, and the 25 m walk is split into 12.5 m at each end, turning around before the next run. Same times, same count.</div>
-  <div class="diagram"><svg viewBox="0 0 360 130" role="img" aria-label="The interval test laid out on a soccer field">
-    <rect x="20" y="10" width="320" height="110" rx="4" style="fill:rgba(39,174,96,.12);stroke:var(--muted);stroke-width:1.5"/>
-    <line x1="180" y1="10" x2="180" y2="120" class="lane"/><circle cx="180" cy="55" r="14" class="lane"/>
-    <rect x="20" y="32" width="46" height="66" class="lane"/><rect x="294" y="32" width="46" height="66" class="lane"/>
-    <path d="M66 80 H294" class="run"/><path d="M294 96 H66" class="run"/>
-    <path d="M66 80 H34" class="walk" style="stroke-dasharray:none"/><path d="M294 80 H326" class="walk" style="stroke-dasharray:none"/>
-    <path d="M294 96 H326" class="walk" style="stroke-dasharray:none"/><path d="M66 96 H34" class="walk" style="stroke-dasharray:none"/>
-    <text x="100" y="74" font-size="10" data-t="svg3a">Run 75 m</text><text x="230" y="110" font-size="10" data-t="svg3b">Run 75 m</text>
-    <text x="24" y="22" font-size="9" data-t="svg3c">Walk 12.5 m</text><text x="288" y="22" font-size="9" data-t="svg3d">Walk 12.5 m</text>
-    <text x="40" y="128" font-size="9" font-weight="700" data-t="svg3e">Start / finish</text><text x="280" y="128" font-size="9" font-weight="700" data-t="svg3f">Start / finish</text>
-  </svg></div>
-  <div class="rule gold" data-t="r4"><b>40 × 75 m run, 25 m walk</b><p>Ten laps of a 400 m track. An audio signal starts each run and marks the end of each run and walk. Every run ends inside the walking area: a line 1.5 m before and 1.5 m after the 75 m mark.</p></div>
-  <div class="rule" data-t="r5"><b>One warning, then out</b><p>A foot late into the walking area once earns a clear warning. A second time and the test leader stops the referee: the test is failed.</p></div>
-  <div class="rule" data-t="r6"><b>Colorado reference times</b><p><b>National test: 15 s run, 18 s walk</b> (FIFA men's international). <b>Regional test: 17 s run; 20 s walk men, 24 s walk women</b>.</p></div>
-  <div class="rule" data-t="r7"><b>Between the tests</b><p>Test 1 to Test 2: 6 to 8 minutes. Warm up before Test 1 as you would for a match.</p></div>
-
-  <div class="rules-h" id="standards" data-t="h3">ALL STANDARDS, FOR REFERENCE</div>
-  <div class="pad hint" data-t="stdNote">The US Soccer December 2024 standard. The state records the protocol actually run on the day, never the badge held, so each Colorado test is listed with the protocol it is. Referee sprints are 6 x 40 m; a finished interval test is 40 runs of 75 m.</div>
-  <table class="std"><thead><tr><th data-t="thCat">Protocol</th><th data-t="thRsa">Sprints</th><th data-t="thRun">Interval run</th><th data-t="thWalk">Interval walk</th></tr></thead><tbody>
-    <tr class="co"><td data-t="c1">Referee, Men's Category 1. <b>Colorado National test</b></td><td class="n">6.0 s</td><td class="n">15 s</td><td class="n">18 s</td></tr>
-    <tr class="co"><td data-t="c2">Referee, Women's Category 1. <b>Colorado Regional test, men</b> (the state records the protocol run: Women's, Category 1)</td><td class="n">6.4 s</td><td class="n">17 s</td><td class="n">20 s</td></tr>
-    <tr class="co"><td data-t="c3">Referee, Women's Lower categories. <b>Colorado Regional test, women</b></td><td class="n">6.6 s</td><td class="n">17 s</td><td class="n">24 s</td></tr>
-    <tr><td data-t="c4">Assistant Referee, Men's Category 1</td><td class="n" data-t="c4t">10.0 s CODA, 4.7 s RSA 30 m</td><td class="n">15 s</td><td class="n">20 s</td></tr>
-    <tr><td data-t="c5">Assistant Referee, Women's Category 1</td><td class="n" data-t="c5t">11.0 s CODA, 5.1 s RSA 30 m</td><td class="n">17 s</td><td class="n">22 s</td></tr>
-    <tr class="co"><td data-t="c10"><b>Colorado Premium Pay Tier 3</b> (modified FIFA test; 24 interval runs, not 40)</td><td class="n">6.8 s</td><td class="n">17 s</td><td class="n">20/24 s</td></tr>
-  </tbody></table>
-  <div class="pad hint" data-t="t3Note">Premium Pay Tier 3, for the 2027 registration year: 6 sprints of 40 m in 6.8 s or less (one miss earns a 7th sprint; two misses of seven is a fail), then at least 24 runs of 75 m at the Regional times, 17 s per run with a 20 s walk for men and 24 s for women. Both parts pass in the same session, on grass or turf, not a track. Fee $50. Complete everything and apply by February 28, 2027; the premium group starts March 1. Sign up from Your day in the Hub when a session is posted.</div>
-
-  <div class="rules-h" id="ar" data-t="h4">ASSISTANT REFEREES</div>
-  <div class="pad hint" data-t="arNote">The AR test has three parts. Colorado runs the referee test above for everyone; this is here for referees heading to National AR or FIFA.</div>
-  <div class="rule" data-t="a1"><b>Test 1: CODA (change of direction)</b><p>10 m forward, 8 m sideways left, 8 m sideways right, 10 m forward. International reference: men 10.0 s, women 11.0 s. Two failed trials is a fail.</p></div>
-  <div class="rule" data-t="a2"><b>Test 2: RSA, 5 × 30 m</b><p>Maximum 30 seconds recovery. International reference: men 4.7 s, women 5.1 s. One miss earns a 6th trial; two misses is a fail.</p></div>
-  <div class="rule" data-t="a3"><b>Test 3: Interval, 40 × 75 m run and 25 m walk</b><p>Same track as the referees. International reference: men 15 s run, 20 s walk; women 17 s run, 22 s walk.</p></div>
-
-  <div class="rules-h" id="pacer" data-t="h5">PACER AND AUDIO</div>
-  <div class="pad hint" data-t="pacerNote">The interval test runs to a signal: a long tone starts each run, a short tone ends it, a short tone ends the walk. Play it here, or download the audio to your phone and play it from any speaker, for training or on test day. Pick the times first.</div>
-  <div class="pacer">
-    <div class="chips" id="pacerPick">
-      <button class="chip-btn on" data-run="15" data-walk="18" data-t="p1">National 15 / 18</button>
-      <button class="chip-btn" data-run="17" data-walk="20" data-t="p2">Regional 17 / 20</button>
-      <button class="chip-btn" data-run="17" data-walk="24" data-t="p3">Regional, women, 17 / 24</button>
-      <button class="chip-btn" data-run="15" data-walk="20">15 / 20</button>
-      <button class="chip-btn" data-run="17" data-walk="22">17 / 22</button>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px"><div><div class="hint" id="pacerLabel"></div><div class="phase rest" id="pacerPhase" data-t="ready">Ready</div></div><div class="big" id="pacerCount">0</div></div>
-    <div class="hint" style="text-align:right" data-t="of40">of 40 runs</div>
-    <div class="actions" style="padding:12px 0 0"><button class="btn primary" id="pacerStart" data-t="start">START</button><button class="btn outline" id="pacerStop" disabled data-t="stop">Stop</button><button class="btn outline" id="pacerDl" data-t="dl">Download audio</button></div>
-    <div class="hint" style="margin-top:8px" data-t="dlNote">Start plays a 10-second countdown first. The download is a 10 MB WAV file that plays on any phone or speaker.</div>
-  </div>
-
-  <div class="pad hint" style="margin-top:18px" data-t="foot">Standards from FIFA Fitness Tests for Referees (2016). Colorado's choice of the men's and women's international times for the National and Regional tests is set by the Referee Department. Questions: refeducation@coloradoreferees.com.</div>
-  <div class="foot" style="flex-direction:column"><a class="btn help" href="index.html#help" data-t="help">I NEED HELP</a></div>
-  <div class="credit"><span class="chip"><img src="assets/jareferee-mark.png" alt=""></span><a href="https://jareferee.com">Built with JAReferee</a><span class="ver">v2026.12.23-c</span></div>
-</div>
-<script src="pacer.js?v=2026.11.08-k"></script>
-<script>
-(function () {
-  var run = 15, walk = 18, $ = function (id) { return document.getElementById(id); };
-  // Two languages; the Hub's choice (hub-lang) carries over.
-  var T = { en: {
-    "program": "Colorado Soccer Referee Program",
-    "title": "FITNESS TEST",
-    "intro": "The FIFA fitness test for referees: six sprints, then forty runs. Colorado uses two sets of times: the <b>FIFA men's international</b> standard for the National test and the <b>FIFA women's international</b> standard for the Regional test.",
-    "j1": "Test 1: sprints",
-    "j2": "Test 2: interval",
-    "j3": "All standards",
-    "j4": "Pacer and audio",
-    "j5": "Assistant referees",
-    "h1": "TEST 1: REPEATED SPRINT ABILITY (RSA)",
-    "svg1a": "Start line, 1.5 m before the gate",
-    "svg1b": "Gate at 40 m",
-    "svg1c": "Walk back within 60 seconds, then go again",
-    "svg1d": "6 sprints. One miss earns a 7th. Two misses is a fail.",
-    "r1": "<b>6 × 40 m, maximum 60 seconds recovery</b><p>Timing gates at 0 and 40 m; the start line is 1.5 m before the first gate. Walk back to the start during the recovery. Every sprint must be at or under the reference time.</p>",
-    "r2": "<b>One missed sprint earns a 7th</b><p>A referee who misses the time on one of the six runs a 7th sprint straight after the 6th. Miss two and the test is failed. A fall or a trip earns an extra trial, not a fail.</p>",
-    "r3": "<b>Colorado reference times</b><p><b>National test: 6.0 s</b> (FIFA men's international). <b>Regional test: 6.4 s men, 6.6 s women</b>. <b>Premium Pay Tier 3: 6.8 s</b>.</p>",
-    "c10": "<b>Colorado Premium Pay Tier 3</b> (modified FIFA test; 24 interval runs, not 40)",
-    "t3Note": "Premium Pay Tier 3, for the 2027 registration year: 6 sprints of 40 m in 6.8 s or less (one miss earns a 7th sprint; two misses of seven is a fail), then at least 24 runs of 75 m at the Regional times, 17 s per run with a 20 s walk for men and 24 s for women. Both parts pass in the same session, on grass or turf, not a track. Fee $50. Complete everything and apply by February 28, 2027; the premium group starts March 1. Sign up from Your day in the Hub when a session is posted.",
-    "h2": "TEST 2: INTERVAL TEST",
-    "svg2a": "Start. Run 75 m",
-    "svg2b": "Walk 25 m",
-    "svg2c": "4 runs and 4 walks per lap",
-    "svg2d": "10 laps. 40 runs. 4,000 m.",
-    "svg2e": "run",
-    "svg2f": "walk",
-    "fieldNote": "On a field instead of a track: the 75 m run goes from one penalty area line to the other, and the 25 m walk is split into 12.5 m at each end, turning around before the next run. Same times, same count.",
-    "svg3a": "Run 75 m",
-    "svg3b": "Run 75 m",
-    "svg3c": "Walk 12.5 m",
-    "svg3d": "Walk 12.5 m",
-    "svg3e": "Start / finish",
-    "svg3f": "Start / finish",
-    "r4": "<b>40 × 75 m run, 25 m walk</b><p>Ten laps of a 400 m track. An audio signal starts each run and marks the end of each run and walk. Every run ends inside the walking area: a line 1.5 m before and 1.5 m after the 75 m mark.</p>",
-    "r5": "<b>One warning, then out</b><p>A foot late into the walking area once earns a clear warning. A second time and the test leader stops the referee: the test is failed.</p>",
-    "r6": "<b>Colorado reference times</b><p><b>National test: 15 s run, 18 s walk</b> (FIFA men's international). <b>Regional test: 17 s run; 20 s walk men, 24 s walk women</b>.</p>",
-    "r7": "<b>Between the tests</b><p>Test 1 to Test 2: 6 to 8 minutes. Warm up before Test 1 as you would for a match.</p>",
-    "h3": "ALL STANDARDS, FOR REFERENCE",
-    "stdNote": "The US Soccer December 2024 standard. The state records the protocol actually run on the day, never the badge held, so each Colorado test is listed with the protocol it is. Referee sprints are 6 x 40 m; a finished interval test is 40 runs of 75 m.",
-    "thCat": "Protocol",
-    "thRsa": "Sprints",
-    "thRun": "Interval run",
-    "thWalk": "Interval walk",
-    "c1": "Referee, Men's Category 1. <b>Colorado National test</b>",
-    "c2": "Referee, Women's Category 1. <b>Colorado Regional test, men</b> (the state records the protocol run: Women's, Category 1)",
-    "c3": "Referee, Women's Lower categories. <b>Colorado Regional test, women</b>",
-    "c4": "Assistant Referee, Men's Category 1",
-    "c4t": "10.0 s CODA, 4.7 s RSA 30 m",
-    "c5": "Assistant Referee, Women's Category 1",
-    "c5t": "11.0 s CODA, 5.1 s RSA 30 m",
-    "h4": "ASSISTANT REFEREES",
-    "arNote": "The AR test has three parts. Colorado runs the referee test above for everyone; this is here for referees heading to National AR or FIFA.",
-    "a1": "<b>Test 1: CODA (change of direction)</b><p>10 m forward, 8 m sideways left, 8 m sideways right, 10 m forward. International reference: men 10.0 s, women 11.0 s. Two failed trials is a fail.</p>",
-    "a2": "<b>Test 2: RSA, 5 × 30 m</b><p>Maximum 30 seconds recovery. International reference: men 4.7 s, women 5.1 s. One miss earns a 6th trial; two misses is a fail.</p>",
-    "a3": "<b>Test 3: Interval, 40 × 75 m run and 25 m walk</b><p>Same track as the referees. International reference: men 15 s run, 20 s walk; women 17 s run, 22 s walk.</p>",
-    "h5": "PACER AND AUDIO",
-    "pacerNote": "The interval test runs to a signal: a long tone starts each run, a short tone ends it, a short tone ends the walk. Play it here, or download the audio to your phone and play it from any speaker, for training or on test day. Pick the times first.",
-    "p1": "National 15 / 18",
-    "p2": "Regional 17 / 20",
-    "p3": "Regional, women, 17 / 24",
-    "ready": "Ready",
-    "of40": "of 40 runs",
-    "start": "START",
-    "stop": "Stop",
-    "dl": "Download audio",
-    "dlNote": "Start plays a 10-second countdown first. The download is a 10 MB WAV file that plays on any phone or speaker.",
-    "foot": "Standards from FIFA Fitness Tests for Referees (2016). Colorado's choice of the men's and women's international times for the National and Regional tests is set by the Referee Department. Questions: refeducation@coloradoreferees.com.",
-    "help": "I NEED HELP",
-    "back": "Your day",
-    "label": "Run {r} s, walk {w} s. 40 runs, about {m} minutes.",
-    "getReady": "Get ready {n}",
-    "run": "RUN {n}",
-    "walk": "WALK {n}",
-    "done": "Done",
-    "stopped": "Stopped",
-    "lang": "Español",
-    "docTitle": "Fitness test · Colorado Referees"
-  }, es: {
-    "back": "Tu día",
-    "program": "Programa de Árbitros de Colorado Soccer",
-    "title": "PRUEBA FÍSICA",
-    "intro": "La prueba física FIFA para árbitros: seis sprints y luego cuarenta carreras. Colorado usa dos juegos de tiempos: el estándar <b>internacional masculino FIFA</b> para la prueba Nacional y el estándar <b>internacional femenino FIFA</b> para la prueba Regional.",
-    "j1": "Prueba 1: sprints",
-    "j2": "Prueba 2: intervalos",
-    "j3": "Todos los estándares",
-    "j4": "Pacer y audio",
-    "j5": "Árbitros asistentes",
-    "h1": "PRUEBA 1: VELOCIDAD REPETIDA (RSA)",
-    "svg1a": "Línea de salida, 1.5 m antes de la puerta",
-    "svg1b": "Puerta a 40 m",
-    "svg1c": "Regresa caminando en 60 s y repite",
-    "svg1d": "6 sprints. Un fallo da un 7º. Dos fallos es reprobar.",
-    "r1": "<b>6 × 40 m, máximo 60 segundos de recuperación</b><p>Puertas de cronometraje en 0 y 40 m; la línea de salida está 1.5 m antes de la primera puerta. Regresa caminando a la salida durante la recuperación. Cada sprint debe estar en o por debajo del tiempo de referencia.</p>",
-    "r2": "<b>Un sprint fallado da un 7º</b><p>El árbitro que falla el tiempo en uno de los seis corre un 7º sprint justo después del 6º. Dos fallos y la prueba está reprobada. Una caída o un tropiezo da un intento extra, no un fallo.</p>",
-    "r3": "<b>Tiempos de referencia en Colorado</b><p><b>Prueba Nacional: 6.0 s</b> (internacional masculino FIFA). <b>Prueba Regional: 6.4 s hombres, 6.6 s mujeres</b>. <b>Pago Premium Nivel 3: 6.8 s</b>.</p>",
-    "c10": "<b>Pago Premium Nivel 3 de Colorado</b> (prueba FIFA modificada; 24 intervalos, no 40)",
-    "t3Note": "Pago Premium Nivel 3, para el año de registro 2027: 6 sprints de 40 m en 6.8 s o menos (un fallo da un 7º sprint; dos fallos de siete es reprobar), luego al menos 24 carreras de 75 m con los tiempos de Regional, 17 s por carrera con caminata de 20 s para hombres y 24 s para mujeres. Ambas partes se aprueban en la misma sesión, en pasto o sintético, no en pista. Cuota de $50. Completa todo y envía la solicitud antes del 28 de febrero de 2027; el grupo premium empieza el 1 de marzo. Inscríbete desde Tu día en el Hub cuando se publique una sesión.",
-    "h2": "PRUEBA 2: PRUEBA DE INTERVALOS",
-    "svg2a": "Salida. Corre 75 m",
-    "svg2b": "Camina 25 m",
-    "svg2c": "4 carreras y 4 caminatas por vuelta",
-    "svg2d": "10 vueltas. 40 carreras. 4,000 m.",
-    "svg2e": "correr",
-    "svg2f": "caminar",
-    "fieldNote": "En una cancha en lugar de una pista: la carrera de 75 m va de una línea del área penal a la otra, y la caminata de 25 m se divide en 12.5 m en cada extremo, dando la vuelta antes de la siguiente carrera. Mismos tiempos, misma cuenta.",
-    "svg3a": "Corre 75 m",
-    "svg3b": "Corre 75 m",
-    "svg3c": "Camina 12.5 m",
-    "svg3d": "Camina 12.5 m",
-    "svg3e": "Salida / meta",
-    "svg3f": "Salida / meta",
-    "r4": "<b>40 × 75 m corriendo, 25 m caminando</b><p>Diez vueltas a una pista de 400 m. Una señal de audio inicia cada carrera y marca el final de cada carrera y de cada caminata. Cada carrera termina dentro de la zona de caminata: una línea 1.5 m antes y 1.5 m después de la marca de 75 m.</p>",
-    "r5": "<b>Una advertencia y luego fuera</b><p>Llegar tarde con el pie a la zona de caminata una vez da una advertencia clara. La segunda vez el responsable de la prueba detiene al árbitro: la prueba está reprobada.</p>",
-    "r6": "<b>Tiempos de referencia en Colorado</b><p><b>Prueba Nacional: 15 s corriendo, 18 s caminando</b> (internacional masculino FIFA). <b>Prueba Regional: 17 s corriendo; 20 s caminando hombres, 24 s mujeres</b>.</p>",
-    "r7": "<b>Entre las pruebas</b><p>De la Prueba 1 a la Prueba 2: 6 a 8 minutos. Calienta antes de la Prueba 1 como lo harías para un partido.</p>",
-    "h3": "TODOS LOS ESTÁNDARES, COMO REFERENCIA",
-    "stdNote": "El est\u00e1ndar de US Soccer de diciembre de 2024. El estado registra el protocolo realmente corrido ese d\u00eda, nunca la insignia, as\u00ed que cada prueba de Colorado aparece con el protocolo que es. Los sprints de \u00e1rbitro son 6 x 40 m; una prueba de intervalos completa son 40 carreras de 75 m.",
-    "thCat": "Protocolo",
-    "thRsa": "Sprints",
-    "thRun": "Carrera",
-    "thWalk": "Caminata",
-    "c1": "\u00c1rbitro, Hombres Categor\u00eda 1. <b>Prueba Nacional de Colorado</b>",
-    "c2": "\u00c1rbitro, Mujeres Categor\u00eda 1. <b>Prueba Regional de Colorado, hombres</b> (el estado registra el protocolo corrido: Mujeres, Categor\u00eda 1)",
-    "c3": "\u00c1rbitro, Mujeres Categor\u00edas inferiores. <b>Prueba Regional de Colorado, mujeres</b>",
-    "c4": "\u00c1rbitro Asistente, Hombres Categor\u00eda 1",
-    "c4t": "CODA 10.0 s, RSA 30 m 4.7 s",
-    "c5": "\u00c1rbitro Asistente, Mujeres Categor\u00eda 1",
-    "c5t": "CODA 11.0 s, RSA 30 m 5.1 s",
-    "h4": "ÁRBITROS ASISTENTES",
-    "arNote": "La prueba de AA tiene tres partes. Colorado aplica la prueba de árbitros de arriba a todos; esto está aquí para quienes van hacia AA Nacional o FIFA.",
-    "a1": "<b>Prueba 1: CODA (cambio de dirección)</b><p>10 m al frente, 8 m lateral a la izquierda, 8 m lateral a la derecha, 10 m al frente. Referencia internacional: hombres 10.0 s, mujeres 11.0 s. Dos intentos fallados es reprobar.</p>",
-    "a2": "<b>Prueba 2: RSA, 5 × 30 m</b><p>Máximo 30 segundos de recuperación. Referencia internacional: hombres 4.7 s, mujeres 5.1 s. Un fallo da un 6º intento; dos fallos es reprobar.</p>",
-    "a3": "<b>Prueba 3: Intervalos, 40 × 75 m corriendo y 25 m caminando</b><p>La misma pista que los árbitros. Referencia internacional: hombres 15 s corriendo, 20 s caminando; mujeres 17 s corriendo, 22 s caminando.</p>",
-    "h5": "PACER Y AUDIO",
-    "pacerNote": "La prueba de intervalos corre con una señal: un tono largo inicia cada carrera, un tono corto la termina y un tono corto termina la caminata. Reprodúcela aquí o descarga el audio a tu teléfono y ponlo en cualquier bocina, para entrenar o el día de la prueba. Primero elige los tiempos.",
-    "p1": "Nacional 15 / 18",
-    "p2": "Regional 17 / 20",
-    "p3": "Regional, mujeres, 17 / 24",
-    "ready": "Listo",
-    "of40": "de 40 carreras",
-    "start": "INICIAR",
-    "stop": "Detener",
-    "dl": "Descargar audio",
-    "dlNote": "Iniciar reproduce primero una cuenta regresiva de 10 segundos. La descarga es un archivo WAV de 10 MB que suena en cualquier teléfono o bocina.",
-    "foot": "Estándares de las Pruebas Físicas FIFA para Árbitros (2016). La elección en Colorado de los tiempos internacionales masculinos y femeninos para las pruebas Nacional y Regional la fija el Departamento de Arbitraje. Preguntas: refeducation@coloradoreferees.com.",
-    "help": "NECESITO AYUDA",
-    "label": "Corre {r} s, camina {w} s. 40 carreras, unos {m} minutos.",
-    "getReady": "Prepárate {n}",
-    "run": "CORRE {n}",
-    "walk": "CAMINA {n}",
-    "done": "Listo",
-    "stopped": "Detenido",
-    "lang": "English",
-    "docTitle": "Prueba física · Árbitros de Colorado"
-  } };
-  var LANG = 'en'; try { LANG = localStorage.getItem('hub-lang') === 'es' ? 'es' : 'en'; } catch (e) {}
-  function t(k) { return T[LANG][k] || T.en[k] || k; }
-  function applyLang() { document.documentElement.lang = LANG; document.title = t('docTitle'); document.querySelectorAll('[data-t]').forEach(function (el) { el.innerHTML = t(el.getAttribute('data-t')); }); $('langBtn').textContent = t('lang'); label(); }
-  $('langBtn').onclick = function () { LANG = LANG === 'es' ? 'en' : 'es'; try { localStorage.setItem('hub-lang', LANG); } catch (e) {} applyLang(); };
-  function label() { $('pacerLabel').textContent = t('label').replace('{r}', run).replace('{w}', walk).replace('{m}', Math.round(40 * (run + walk) / 60)); }
-  function phase(cls, text) { var p = $('pacerPhase'); p.className = 'phase ' + cls; p.textContent = text; }
-  document.querySelectorAll('#pacerPick [data-run]').forEach(function (b) { b.onclick = function () { if (Pacer.state.on) return; run = +b.getAttribute('data-run'); walk = +b.getAttribute('data-walk'); document.querySelectorAll('#pacerPick .chip-btn').forEach(function (c) { c.classList.toggle('on', c === b); }); label(); }; });
-  Pacer.state.onTick = function (P) {
-    $('pacerCount').textContent = String(P.run);
-    if (P.phase === 'ready') phase('rest', t('getReady').replace('{n}', P.left));
-    else if (P.phase === 'run') phase('run', t('run').replace('{n}', P.left));
-    else if (P.phase === 'walk') phase('walk', t('walk').replace('{n}', P.left));
-    else { phase('rest', P.phase === 'done' ? t('done') : t('stopped')); $('pacerStart').disabled = false; $('pacerStop').disabled = true; }
-  };
-  $('pacerStart').onclick = function () { $('pacerStart').disabled = true; $('pacerStop').disabled = false; Pacer.start(run, walk, 40); };
-  $('pacerStop').onclick = function () { Pacer.stop(); };
-  $('pacerDl').onclick = function () { Pacer.download(run, walk, 40); };
-  applyLang();
-  try { var th = localStorage.getItem('hub-theme'); if (th) document.documentElement.setAttribute('data-theme', th); } catch (e) {}
-  $('themeBtn').onclick = function () { var cur = document.documentElement.getAttribute('data-theme'); var dark = cur ? cur === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches; var next = dark ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', next); try { localStorage.setItem('hub-theme', next); } catch (e) {} };
-})();
-</script>
+<main>
+  <section>
+    <h1>The Hub is temporarily closed</h1>
+    <p>We are reviewing how the Colorado Referees Hub handles personal information. It will stay closed until that review is finished.</p>
+    <p><b>Your games are not affected.</b> Use Assignr for your schedule, and contact your assignor about any game.</p>
+    <p><b>The Help button is off.</b> In an emergency call 911, then tell your site coordinator or assignor.</p>
+    <p>Questions: <a href="mailto:refeducation@coloradoreferees.com">refeducation@coloradoreferees.com</a></p>
+  </section>
+  <section lang="es">
+    <h2>El Hub está cerrado temporalmente</h2>
+    <p>Estamos revisando cómo el Colorado Referees Hub maneja la información personal. Permanecerá cerrado hasta terminar esa revisión.</p>
+    <p><b>Tus partidos no cambian.</b> Usa Assignr para ver tu calendario y habla con tu asignador sobre cualquier partido.</p>
+    <p><b>El botón de ayuda está apagado.</b> En una emergencia llama al 911 y luego avisa a tu coordinador de sede o asignador.</p>
+    <p>Preguntas: <a href="mailto:refeducation@coloradoreferees.com">refeducation@coloradoreferees.com</a></p>
+  </section>
+</main>
 </body>
 </html>
