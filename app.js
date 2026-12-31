@@ -1,6 +1,11 @@
-// app.js · Colorado Referees Hub · 2026-12-29
+// app.js · Colorado Referees Hub · 2026-12-30
 // Copyright (c) 2026 JAReferee LLC and Colorado Soccer Association. All rights reserved. See LICENSE.
-// (29 Dec a: Approve on an evaluation keeps the score and level typed on the
+// (30 Dec a: private details are tighter. A referee's phone and email show
+// only to a title that opens Private details; a birth date shows as the
+// year and age; a minor's own number has no Text anywhere, and a Call
+// only in Emergency contacts when no parent phone is on file; emergency contacts are for referees under 18 with a game
+// or class today; People search never reads a birth date (282).
+// 29 Dec a: Approve on an evaluation keeps the score and level typed on the
 // screen. Before, they were lost unless Save was pressed first.
 // 28 Dec a: a session that is canceled stays in Setup, marked Canceled,
 // where it can be reopened; its bulletin comes down with it. Before, it
@@ -239,7 +244,7 @@
 (function () {
   'use strict';
   // The version. Goes up with every change to any file in this folder.
-  var VERSION = '2026.12.29-a';
+  var VERSION = '2026.12.30-a';
   var C = window.HUB, L = window.LANG;
   var sb = window.supabase.createClient(C.supabaseUrl, C.publishableKey);
   // Unexpected client errors report themselves (135); five per page
@@ -4228,9 +4233,11 @@
     var row = function (label, v) { return v ? '<div style="margin-top:6px"><span class="hint" style="font-weight:700">' + esc(label) + '</span><br>' + v + '</div>' : ''; };
     var ph = emergDigits(d.phone);
     var cs = (d.contacts || []).filter(function (c) { return c.name || c.phone || c.email; });
-    var out = row(t('privPhone'), ph ? '<a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a>' : '') +
-      row(t('privEmail'), d.email ? '<a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a>' : '') +
-      row(t('privDob'), d.dob ? esc(String(d.dob)) + (d.age != null ? ' (' + esc(t('privAge')) + ' ' + esc(String(d.age)) + ')' : '') : '') +
+    // A minor's own phone and email are plain text: contact goes to the parent.
+    var kid = d.age == null || d.age < 18;
+    var out = row(t('privPhone'), ph ? (kid ? esc(d.phone) : '<a href="tel:' + esc(ph) + '">' + esc(d.phone) + '</a>') : '') +
+      row(t('privEmail'), d.email ? (kid ? esc(d.email) : '<a href="mailto:' + esc(d.email) + '">' + esc(d.email) + '</a>') : '') +
+      row(t('privDob'), d.dob ? 'XXX XX ' + esc(String(d.dob).slice(0, 4)) + (d.age != null ? ' (' + esc(t('privAge')) + ' ' + esc(String(d.age)) + ')' : '') : '') +
       row(t('privAddr'), esc([d.city, d.state, d.zip].filter(Boolean).join(', '))) +
       (cs.length ? row(t('privContacts'), cs.map(function (c) { var cp = emergDigits(c.phone); return esc(c.name || '') + (cp ? ' · <a href="tel:' + esc(cp) + '">' + esc(c.phone) + '</a>' : '') + (c.email ? ' · <a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>' : ''); }).join('<br>')) : '');
     return '<div class="hint" style="font-weight:700">' + esc(t('privTitle')) + '</div>' + (out || '<div class="hint">' + esc(t('privNone')) + '</div>');
@@ -4278,7 +4285,7 @@
   // parent or guardian. Searches run on the button, never as you type,
   // because every one is written to the audit log.
   function canEmerg() { return iCan('emergency') || iCan('private'); }
-  function emergWide() { return iCan('private') || iCan('command_center') || iCan('schedule_view') || iCan('state_view'); }
+  function emergWide() { return iCan('private'); }
   function emergDigits(p) { return String(p || '').replace(/[^\d+]/g, ''); }
   function emergPhone(label, phone) {
     var d = emergDigits(phone); if (!d) return '';
@@ -4288,7 +4295,7 @@
   function renderEmerg(list, note) {
     $('emergLead').textContent = t(emergWide() ? 'emergLead' : 'emergLeadClass');
     if (!list) { $('emergBody').innerHTML = note ? '<div class="msg bad">' + esc(note) + '</div>' : ''; return; }
-    if (!list.length) { $('emergBody').innerHTML = '<div class="card"><div class="hint">' + esc(t('emergNone')) + '</div></div>'; return; }
+    if (!list.length) { $('emergBody').innerHTML = '<div class="card"><div class="hint">' + esc(t(emergWide() ? 'emergNone' : 'emergNoneToday')) + '</div></div>'; return; }
     $('emergBody').innerHTML = list.map(function (p) {
       var cs = (p.contacts || []).filter(function (c) { return c.phone || c.email; });
       return '<div class="card"><div class="disp" style="font-size:24px">' + esc(p.name) + '</div><div class="hint">' + esc(t('emergAge')) + ' ' + esc(String(p.age)) + '</div>' +
@@ -4297,7 +4304,8 @@
           return (c.phone ? emergPhone(nm, c.phone) : '<div style="margin-top:8px"><b>' + esc(nm) + '</b></div>') +
             (c.email ? '<div class="hint"><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></div>' : '');
         }).join('') : '<div class="msg bad" style="margin-top:8px">' + esc(t('emergNoContact')) + '</div>') +
-        emergPhone(t('emergOwn'), p.phone) + '</div>';
+        // Only when no parent phone is on file; a call, never a text.
+        (emergDigits(p.phone) && !cs.some(function (c) { return emergDigits(c.phone); }) ? '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px"><span><b>' + esc(t('emergOwn')) + '</b><br><span class="hint">' + esc(p.phone) + '</span></span><a class="btn outline small" href="tel:' + esc(emergDigits(p.phone)) + '">' + esc(t('emergCall')) + '</a></div>' : '') + '</div>';
     }).join('');
   }
   async function searchEmerg() {
@@ -6501,13 +6509,13 @@
     busy(true); var r = await query.order('last_name').order('first_name'); busy(false);
     if (PP.q !== q) return;
     PP.results = r.data || [];
-    // Who is a minor, as a yes or no. If that view cannot be read, fall
-    // back to the birth dates so the green badge is never silently lost.
+    // Who is a minor, as a yes or no. No birth date is ever read here.
     var pids = PP.results.map(function (x) { return x.id; });
     if (pids.length) {
-      var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids);
-      if (!ag.error) { var gm = {}; (ag.data || []).forEach(function (x) { gm[String(x.person_id)] = !!x.green_badge; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
-      else { var db = await sb.from('people').select('id,dob').in('id', pids); var lim = new Date(Date.now() - 18 * 365.25 * 86400000); (db.data || []).forEach(function (x) { var hit = PP.results.filter(function (y) { return y.id === x.id; })[0]; if (hit) hit.minor = !!(x.dob && new Date(x.dob) > lim); }); }
+      var mr = await sb.rpc('people_minors', { p_ids: pids }), kids = null;
+      if (!mr.error && mr.data) kids = mr.data;
+      else { var ag = await sb.from('people_age').select('person_id,green_badge').in('person_id', pids); if (!ag.error) kids = (ag.data || []).filter(function (x) { return x.green_badge; }).map(function (x) { return x.person_id; }); }
+      if (kids) { var gm = {}; kids.forEach(function (x) { gm[String(x)] = true; }); PP.results.forEach(function (x) { x.minor = !!gm[String(x.id)]; }); }
       // The grade on each card (203). A database without it just shows no grade.
       var gr = await sb.rpc('people_grades', { p_ids: pids });
       if (gr && !gr.error) { var gg = {}; (gr.data || []).forEach(function (x) { gg[String(x.person_id)] = x; }); PP.results.forEach(function (x) { var y = gg[String(x.id)]; x.grade = y ? y.grade + (y.season ? ' ' + y.season : '') : ''; }); }
@@ -7545,10 +7553,12 @@
     } catch (e) {}
     busy(false);
     var c = card.data;
+    // Phone and email need Private details; a minor's own never get a button.
+    var seePriv = iCan('private');
     var contact = !ct ? '' : '<div class="card" style="gap:6px;border-color:var(--gold)"><b>' + esc(t('contactTitle')) + (ct.minor ? ' <span class="pill">' + esc(t('contactMinor')) + '</span>' : '') + '</b>' +
-      (ct.phone ? '<div class="actions" style="padding:0"><a class="btn primary" href="sms:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '?&body=' + encodeURIComponent(t('smsBody').replace('{venue}', REF.venue || '').replace('{who}', S.me.first_name)) + '">' + esc(t('contactText')) + '</a><a class="btn outline" href="tel:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '">' + esc(t('contactCall')) + '</a></div><div class="hint">' + esc(ct.phone) + '</div>' : '<div class="hint">' + esc(t('contactNoPhone')) + '</div>') +
-      (ct.email ? '<div class="hint"><a href="mailto:' + esc(ct.email) + '">' + esc(ct.email) + '</a></div>' : '') +
-      (ct.guardian_email ? '<div class="hint">' + esc(t('contactGuardian')) + ' <a href="mailto:' + esc(ct.guardian_email) + '">' + esc(ct.guardian_email) + '</a></div>' : '') +
+      (!seePriv ? '<div class="hint">' + esc(t('contactPrivate')) + '</div>' : ct.minor ? '' : ct.phone ? '<div class="actions" style="padding:0"><a class="btn primary" href="sms:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '?&body=' + encodeURIComponent(t('smsBody').replace('{venue}', REF.venue || '').replace('{who}', S.me.first_name)) + '">' + esc(t('contactText')) + '</a><a class="btn outline" href="tel:' + esc(String(ct.phone).replace(/[^\d+]/g, '')) + '">' + esc(t('contactCall')) + '</a></div><div class="hint">' + esc(ct.phone) + '</div>' : '<div class="hint">' + esc(t('contactNoPhone')) + '</div>') +
+      (seePriv && !ct.minor && ct.email ? '<div class="hint"><a href="mailto:' + esc(ct.email) + '">' + esc(ct.email) + '</a></div>' : '') +
+      (seePriv && ct.guardian_email ? '<div class="hint">' + esc(t('contactGuardian')) + ' <a href="mailto:' + esc(ct.guardian_email) + '">' + esc(ct.guardian_email) + '</a></div>' : '') +
       (ct.minor ? '<div class="hint" style="color:var(--badtext);font-weight:700">' + esc(t('contactMinorRule')) + '</div>' : '') + opsTextHtml(ct) + '</div>';
     if (!c) { $('refBody').innerHTML = '<div class="pad" style="padding-top:16px"><div class="disp" style="font-size:40px">' + esc(name) + '</div></div><div class="card"><div class="hint">' + esc(t('refNoRecord')) + '</div></div>'; return; }
     var titles = titlePills(c.titles);
